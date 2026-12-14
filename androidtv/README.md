@@ -19,6 +19,7 @@ The local-development manifest permits cleartext HTTP. Use the HTTPS host URL fo
 - Cancels its socket and retry callbacks when the Android activity is destroyed.
 - Follows the Host Stage clock and labels itself read-only.
 - Uses the same signed stage-session reconnect behavior as the Apple TV starter.
-- Does not yet play local media on the Android TV; native media playback is the next Android-specific milestone after WebSocket and focus validation.
+- Plays authorized local media IDs through Android `MediaPlayer`, while demo lyric fixtures remain metadata-only. The Host Stage remains the only playback writer.
+- Native playback still requires Android Studio/device validation, especially for LAN HTTP range streaming and TV audio output.
 
 The Windows workspace has the Android SDK installed, but Gradle and `adb` are not on PATH. Android Studio can supply the project sync and device tooling.

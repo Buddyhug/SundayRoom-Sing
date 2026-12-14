@@ -1,6 +1,7 @@
 package com.buddyhug.sundayroomsing.tv;
 
 import android.app.Activity;
+import android.media.MediaPlayer;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
@@ -9,6 +10,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.net.Uri;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -28,6 +30,9 @@ public final class MainActivity extends Activity implements RoomStageClient.List
     private TextView stageClock;
     private RoomStageClient.Snapshot snapshot;
     private String connectionStatus = "Ready";
+    private MediaPlayer mediaPlayer;
+    private boolean playerPrepared;
+    private String loadedMediaId = "";
 
     @Override
     public void onCreate(Bundle state) {
@@ -41,6 +46,7 @@ public final class MainActivity extends Activity implements RoomStageClient.List
     @Override
     protected void onDestroy() {
         if (client != null) client.disconnect();
+        releasePlayer();
         handler.removeCallbacksAndMessages(null);
         super.onDestroy();
     }
@@ -93,6 +99,54 @@ public final class MainActivity extends Activity implements RoomStageClient.List
             return;
         }
         super.onBackPressed();
+    }
+
+    private void syncMediaPlayer() {
+        if (snapshot == null || !snapshot.isLocalMedia || snapshot.mediaId.isEmpty()) {
+            releasePlayer();
+            return;
+        }
+        if (!snapshot.mediaId.equals(loadedMediaId)) {
+            releasePlayer();
+            loadedMediaId = snapshot.mediaId;
+            mediaPlayer = new MediaPlayer();
+            mediaPlayer.setOnPreparedListener(player -> {
+                playerPrepared = true;
+                syncMediaPlayerClock();
+            });
+            mediaPlayer.setOnErrorListener((player, what, extra) -> {
+                onStatus("Android TV media error");
+                releasePlayer();
+                return true;
+            });
+            try {
+                String base = client.savedServer().replaceAll("/$", "");
+                mediaPlayer.setDataSource(this, Uri.parse(base + "/media/" + Uri.encode(snapshot.mediaId)));
+                mediaPlayer.prepareAsync();
+            } catch (Exception error) {
+                onStatus("Could not load local media");
+                releasePlayer();
+            }
+            return;
+        }
+        syncMediaPlayerClock();
+    }
+
+    private void syncMediaPlayerClock() {
+        if (mediaPlayer == null || !playerPrepared) return;
+        int target = (int) Math.max(0, snapshot.positionSec * 1000);
+        if (Math.abs(mediaPlayer.getCurrentPosition() - target) > 1200) mediaPlayer.seekTo(target);
+        if (snapshot.isPlaying && !mediaPlayer.isPlaying()) mediaPlayer.start();
+        if (!snapshot.isPlaying && mediaPlayer.isPlaying()) mediaPlayer.pause();
+    }
+
+    private void releasePlayer() {
+        loadedMediaId = "";
+        playerPrepared = false;
+        if (mediaPlayer != null) {
+            mediaPlayer.release();
+            mediaPlayer = null;
+        }
     }
 
     private final Runnable clockTick = new Runnable() {
@@ -155,6 +209,7 @@ public final class MainActivity extends Activity implements RoomStageClient.List
     public void onSnapshot(RoomStageClient.Snapshot next) {
         runOnUiThread(() -> {
             snapshot = next;
+            syncMediaPlayer();
             updateStage();
         });
     }
