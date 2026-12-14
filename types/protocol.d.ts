@@ -337,6 +337,25 @@ export interface HealthResponse {
   roomCodes: string[];
 }
 
+export interface CapabilitiesResponse {
+  version: string;
+  capabilities: {
+    roomSessions: boolean;
+    fairQueue: boolean;
+    hostApproval: boolean;
+    localLibrary: boolean;
+    cdgPlayback: boolean;
+    musicLibrary: boolean;
+    appleTVStage: boolean;
+    experimentalMediaJobs: boolean;
+    downloader: boolean;
+    stemSeparation: boolean;
+    importedTrackPitchShift: boolean;
+    validatedVocalTwin: boolean;
+    rawAudioStorage: boolean;
+  };
+}
+
 export interface StemJobResponse {
   jobId: string;
   filename: string;

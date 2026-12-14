@@ -16,6 +16,7 @@
     catalog: [],
     library: [],
     profile: null,
+    serverCapabilities: null,
     search: '',
     genre: '',
     language: '',
@@ -141,6 +142,16 @@
   function socketUrl() {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     return `${protocol}//${window.location.host}`;
+  }
+
+  async function loadServerCapabilities() {
+    try {
+      const response = await fetch('/api/capabilities');
+      if (!response.ok) throw new Error('capabilities unavailable');
+      state.serverCapabilities = await response.json();
+    } catch {
+      state.serverCapabilities = null;
+    }
   }
 
   function send(message) {
@@ -1548,6 +1559,7 @@
   window.addEventListener('pagehide', () => stopPhoneMic());
   window.addEventListener('pagehide', () => stopHostSoundcheck(true));
   window.setInterval(updateStageClock, 250);
+  loadServerCapabilities();
   render();
   connect();
 })();

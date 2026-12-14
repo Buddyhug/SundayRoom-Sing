@@ -1720,6 +1720,27 @@ function createServerInstance(options = {}) {
     });
   });
 
+  app.get('/api/capabilities', (req, res) => {
+    res.json({
+      version: VERSION,
+      capabilities: {
+        roomSessions: true,
+        fairQueue: true,
+        hostApproval: true,
+        localLibrary: true,
+        cdgPlayback: true,
+        musicLibrary: true,
+        appleTVStage: true,
+        experimentalMediaJobs: enableExperimentalFeatures,
+        downloader: enableExperimentalFeatures,
+        stemSeparation: enableExperimentalFeatures,
+        importedTrackPitchShift: false,
+        validatedVocalTwin: false,
+        rawAudioStorage: false
+      }
+    });
+  });
+
   // REST: All-Time Hall of Fame
   app.get('/api/hall-of-fame', (req, res) => {
     res.json({ version: VERSION, entries: state.hallOfFame });

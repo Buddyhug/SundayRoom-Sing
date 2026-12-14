@@ -209,6 +209,18 @@ test('End-to-end REST API, WebSocket room lifecycle, cooldowns, and JSON persist
     assert.equal(health.status, 'ok');
     assert.equal(health.version, VERSION);
 
+    const capabilitiesRes = await fetch(`${baseUrl}/api/capabilities`);
+    const capabilities = await capabilitiesRes.json();
+    assert.equal(capabilities.version, VERSION);
+    assert.equal(capabilities.capabilities.roomSessions, true);
+    assert.equal(capabilities.capabilities.cdgPlayback, true);
+    assert.equal(capabilities.capabilities.experimentalMediaJobs, false);
+    assert.equal(capabilities.capabilities.downloader, false);
+    assert.equal(capabilities.capabilities.stemSeparation, false);
+    assert.equal(capabilities.capabilities.importedTrackPitchShift, false);
+    assert.equal(capabilities.capabilities.validatedVocalTwin, false);
+    assert.equal(capabilities.capabilities.rawAudioStorage, false);
+
     // 2. Host creates room
     const hostWs = new WebSocket(wsUrl);
     await new Promise((r) => hostWs.once('open', r));
@@ -454,6 +466,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(singJs, /stageCdgPlayer\.renderToTime\(position\)/);
   assert.match(singJs, /audio\.src = mediaUrl/);
   assert.match(singJs, /id = 'soundcheckPanel'/);
+  assert.match(singJs, /api\/capabilities/);
+  assert.match(protocolDts, /export interface CapabilitiesResponse/);
   assert.match(singJs, /samplePitch\(\)/);
   assert.match(singJs, /data-soundcheck-mic1/);
   assert.match(singJs, /data-soundcheck-mic2/);
@@ -598,6 +612,11 @@ test('End-to-end stem separation API splits stereo WAV into playable vocals & in
   const { port } = inst.server.address();
   const baseUrl = `http://127.0.0.1:${port}`;
   const wsUrl = `ws://127.0.0.1:${port}`;
+  const capabilitiesRes = await fetch(`${baseUrl}/api/capabilities`);
+  const capabilities = await capabilitiesRes.json();
+  assert.equal(capabilities.capabilities.experimentalMediaJobs, true);
+  assert.equal(capabilities.capabilities.downloader, true);
+  assert.equal(capabilities.capabilities.stemSeparation, true);
   const authWs = new WebSocket(wsUrl);
   let otherWs;
   await new Promise((resolve) => authWs.once('open', resolve));
