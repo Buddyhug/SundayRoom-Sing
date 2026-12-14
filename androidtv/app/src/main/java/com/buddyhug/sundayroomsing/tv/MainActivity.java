@@ -1,0 +1,145 @@
+package com.buddyhug.sundayroomsing.tv;
+
+import android.app.Activity;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.os.Bundle;
+import android.os.Handler;
+import android.view.Gravity;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import java.util.Locale;
+
+public final class MainActivity extends Activity implements RoomStageClient.Listener {
+    private final Handler handler = new Handler();
+    private RoomStageClient client;
+    private EditText serverInput;
+    private EditText roomInput;
+    private TextView status;
+    private TextView stageTitle;
+    private TextView stageArtist;
+    private TextView stageLyric;
+    private TextView stageClock;
+    private RoomStageClient.Snapshot snapshot;
+
+    @Override
+    public void onCreate(Bundle state) {
+        super.onCreate(state);
+        requestWindowFeature(Window.FEATURE_NO_TITLE);
+        getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        client = new RoomStageClient(this, this);
+        showSetup();
+    }
+
+    private void showSetup() {
+        LinearLayout root = baseLayout();
+        TextView title = text("SUNDAYROOM SING", 34, Color.WHITE);
+        TextView subtitle = text("Android TV read-only stage", 22, Color.rgb(102, 217, 255));
+        TextView help = text("Connect this TV to the Host Stage on the same private LAN. The TV displays room state and lyrics but never controls playback.", 18, Color.LTGRAY);
+        help.setMaxWidth(900);
+        serverInput = input("Host URL", client.savedServer());
+        roomInput = input("Room code", client.savedRoom());
+        Button connect = new Button(this);
+        connect.setText("START STAGE");
+        connect.setOnClickListener(view -> showStage());
+        status = text("Ready", 16, Color.LTGRAY);
+        root.addView(title);
+        root.addView(subtitle);
+        root.addView(help);
+        root.addView(serverInput);
+        root.addView(roomInput);
+        root.addView(connect);
+        root.addView(status);
+        setContentView(root);
+    }
+
+    private void showStage() {
+        LinearLayout root = baseLayout();
+        stageTitle = text("Stage ready", 48, Color.WHITE);
+        stageArtist = text("Choose a song from the Host Stage.", 24, Color.LTGRAY);
+        stageLyric = text("Waiting for the room to start.", 36, Color.WHITE);
+        stageClock = text("Connecting…", 16, Color.LTGRAY);
+        root.addView(text("SUNDAYROOM SING", 18, Color.rgb(102, 217, 255)));
+        root.addView(stageTitle);
+        root.addView(stageArtist);
+        root.addView(stageLyric);
+        root.addView(stageClock);
+        setContentView(root);
+        client.connect(serverInput.getText().toString(), roomInput.getText().toString());
+        handler.post(clockTick);
+    }
+
+    private final Runnable clockTick = new Runnable() {
+        @Override
+        public void run() {
+            updateStage();
+            handler.postDelayed(this, 500);
+        }
+    };
+
+    private LinearLayout baseLayout() {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setGravity(Gravity.CENTER_VERTICAL);
+        root.setPadding(72, 48, 72, 48);
+        root.setBackgroundColor(Color.rgb(9, 11, 18));
+        return root;
+    }
+
+    private EditText input(String hint, String value) {
+        EditText field = new EditText(this);
+        field.setHint(hint);
+        field.setText(value);
+        field.setTextColor(Color.WHITE);
+        field.setHintTextColor(Color.GRAY);
+        field.setSingleLine(true);
+        field.setTextSize(18);
+        return field;
+    }
+
+    private TextView text(String value, int size, int color) {
+        TextView view = new TextView(this);
+        view.setText(value);
+        view.setTextColor(color);
+        view.setTextSize(size);
+        view.setTypeface(Typeface.create("sans", Typeface.NORMAL));
+        view.setPadding(0, 12, 0, 12);
+        return view;
+    }
+
+    private void updateStage() {
+        if (snapshot == null || stageTitle == null) return;
+        stageTitle.setText(snapshot.title);
+        stageArtist.setText(snapshot.artist);
+        double position = snapshot.positionSec;
+        if (snapshot.isPlaying && snapshot.updatedAt > 0) position += Math.max(0, System.currentTimeMillis() - snapshot.updatedAt) / 1000.0;
+        String lyric = "Take the stage.";
+        for (RoomStageClient.LyricLine line : snapshot.lines) {
+            if (line.time <= position) lyric = line.text;
+        }
+        stageLyric.setText(lyric);
+        stageClock.setText(String.format(Locale.US, "Room %s · %s · %.1fs · read-only stage", snapshot.roomCode, snapshot.isPlaying ? "Playback live" : "Paused", position));
+    }
+
+    @Override
+    public void onSnapshot(RoomStageClient.Snapshot next) {
+        runOnUiThread(() -> {
+            snapshot = next;
+            updateStage();
+        });
+    }
+
+    @Override
+    public void onStatus(String message) {
+        runOnUiThread(() -> {
+            if (status != null) status.setText(message);
+            if (stageClock != null && snapshot == null) stageClock.setText(message);
+        });
+    }
+}

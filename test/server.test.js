@@ -461,6 +461,9 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   const recapHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'recap.html'), 'utf8');
   const dockerfile = fs.readFileSync(path.join(__dirname, '..', 'Dockerfile'), 'utf8');
   const composeYaml = fs.readFileSync(path.join(__dirname, '..', 'docker-compose.yml'), 'utf8');
+  const androidBuild = fs.readFileSync(path.join(__dirname, '..', 'androidtv', 'app', 'build.gradle.kts'), 'utf8');
+  const androidManifest = fs.readFileSync(path.join(__dirname, '..', 'androidtv', 'app', 'src', 'main', 'AndroidManifest.xml'), 'utf8');
+  const androidClient = fs.readFileSync(path.join(__dirname, '..', 'androidtv', 'app', 'src', 'main', 'java', 'com', 'buddyhug', 'sundayroomsing', 'tv', 'RoomStageClient.java'), 'utf8');
   assert.match(singHtml, /\/js\/cdg-player\.js/);
   assert.match(singHtml, /\/js\/audio-engine\.js/);
   assert.match(singHtml, /\/js\/vocal-range\.js/);
@@ -525,6 +528,10 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(dockerfile, /ENABLE_MDNS=false/);
   assert.match(composeYaml, /\.\/data:\/app\/data/);
   assert.match(composeYaml, /\.\/songs:\/app\/songs:ro/);
+  assert.match(androidBuild, /com\.squareup\.okhttp3:okhttp/);
+  assert.match(androidManifest, /android\.software\.leanback/);
+  assert.match(androidClient, /STAGE_JOIN/);
+  assert.match(androidClient, /PLAYBACK_STATE/);
   assert.match(audioEngineJs, /did not provide a video track/);
   assert.match(audioEngineJs, /highlightStopTimer/);
   assert.match(audioEngineJs, /videoTracks\.forEach/);

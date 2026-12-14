@@ -1,0 +1,22 @@
+# SundayRoom Sing Android TV stage
+
+This is a native Android TV read-only stage scaffold that follows the existing Apple TV stage contract. It joins a room with `STAGE_JOIN`, stores the signed stage token locally, consumes `ROOM_STATE` and `PLAYBACK_STATE`, and never sends playback or queue writes.
+
+## Open and run
+
+1. Open the `androidtv/` folder in Android Studio.
+2. Allow Gradle to resolve the Android Gradle Plugin and OkHttp dependency.
+3. Install or select Android API 37. The current Windows SDK has API 37 and Build Tools 36.0.0.
+4. Run the `app` configuration on an Android TV emulator or a physical Android TV device.
+5. Enter the host URL and room code. Use `http://10.0.2.2:3000` from the Android emulator or the Windows host LAN IP from a physical TV.
+
+The local-development manifest permits cleartext HTTP. Use the HTTPS host URL for microphone/camera-capable browser clients and for a trusted native deployment; do not expose the local server outside the private LAN.
+
+## Current scope
+
+- Displays room, title, artist, lyric lines, playback position, and connection state.
+- Follows the Host Stage clock and labels itself read-only.
+- Uses the same signed stage-session reconnect behavior as the Apple TV starter.
+- Does not yet play local media on the Android TV; native media playback is the next Android-specific milestone after WebSocket and focus validation.
+
+The Windows workspace has the Android SDK installed, but Gradle and `adb` are not on PATH. Android Studio can supply the project sync and device tooling.
