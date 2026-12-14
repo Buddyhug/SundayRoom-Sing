@@ -1,0 +1,23 @@
+{
+  "name": "karaoke-mvp",
+  "version": "10.0.0",
+  "description": "Local-first, zero-install living-room karaoke suite (v10.0 Gold Edition) with Web Audio DSP, live pitch detection, and mobile guest remote.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "karaoke",
+    "websocket",
+    "express",
+    "web-audio",
+    "party",
+    "lan"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.21.1",
+    "ws": "^8.18.0"
+  }
+}

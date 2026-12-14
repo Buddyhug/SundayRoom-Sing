@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#080a12" />
+  <title>SundayRoom Music Server</title>
+  <link rel="stylesheet" href="/css/sing.css" />
+  <link rel="stylesheet" href="/css/music.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="/sing.html?mode=host" aria-label="SundayRoom Sing home">
+        <span class="brand-mark">♪</span>
+        <span>SundayRoom <strong>Music</strong></span>
+      </a>
+      <div class="music-server-status" id="musicServerStatus">Connecting to library…</div>
+      <a class="ghost-button" href="/sing.html?mode=host">Host Stage</a>
+    </header>
+    <main class="music-page">
+      <section class="music-hero">
+        <div>
+          <div class="eyebrow">Central music server</div>
+          <h1>One library.<br><span>Every room.</span></h1>
+          <p>Browse authorized tracks stored on the host PC. Browser clients and the Apple TV stage use stable stream URLs; the karaoke host remains the playback authority.</p>
+        </div>
+        <div class="music-capabilities" id="musicCapabilities">Loading capabilities…</div>
+      </section>
+
+      <section class="panel">
+        <form class="search-row" id="musicSearchForm">
+          <input id="musicSearch" name="q" type="search" placeholder="Search title, artist, genre" aria-label="Search music" />
+          <select id="musicGenre" name="genre" aria-label="Filter by genre"><option value="">All genres</option></select>
+          <button class="primary-button" type="submit">Search</button>
+          <button class="ghost-button" type="button" id="musicRefresh">Refresh</button>
+        </form>
+        <div class="music-summary" id="musicSummary">Loading tracks…</div>
+        <div class="music-grid" id="musicGrid"></div>
+      </section>
+
+      <section class="panel music-handoff" aria-labelledby="musicHandoffTitle">
+        <div class="panel-header">
+          <div>
+            <div class="eyebrow">Room handoff</div>
+            <h2 id="musicHandoffTitle">Queue from the music server</h2>
+          </div>
+          <span class="pill" id="musicHandoffPill">Not connected</span>
+        </div>
+        <p id="musicHandoffStatus">Open Host Stage or Guest Remote first, then connect this page to queue tracks without leaving the library.</p>
+        <div class="stage-controls">
+          <button class="primary-button" type="button" id="musicConnectRoom">Connect current room</button>
+          <a class="ghost-button" href="/sing.html?mode=host">Open Host Stage</a>
+          <a class="ghost-button" id="musicGuestLink" href="/sing.html?mode=guest">Open Guest Remote</a>
+        </div>
+      </section>
+
+      <section class="panel music-help">
+        <div class="eyebrow">How the server connects</div>
+        <h2>Browser, Apple TV, and Sonos</h2>
+        <p>Browser and Apple TV clients can stream from this server over the private LAN. Sonos does not browse this HTTP page as a music-library source; for native Sonos browsing, share the same music folder over SMBv2 or SMBv3 and add that network path in the Sonos app.</p>
+        <div class="stage-controls"><a class="ghost-button" href="/host.html">Open Host Studio</a><a class="ghost-button" href="/sing.html?mode=guest">Open Guest Remote</a></div>
+      </section>
+    </main>
+  </div>
+  <audio id="musicPreview" controls preload="none" class="music-preview"></audio>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/js/music.js"></script>
+</body>
+</html>

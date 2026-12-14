@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <title>Guest Remote — karaoke-mvp v10.0 Gold Edition</title>
+  <meta name="description" content="Zero-install mobile karaoke remote for queueing songs, rhythm pads, Mad Libs, and party sabotage cards." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/stage.css" />
+  <style>
+    .guest-wrap {
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 16px 14px calc(92px + env(safe-area-inset-bottom));
+    }
+    .join-card {
+      margin-top: 28px;
+      padding: 28px 24px;
+      background:
+        radial-gradient(circle at 85% 10%, rgba(245, 184, 65, 0.14), transparent 55%),
+        var(--bg-surface);
+      border-color: rgba(245, 184, 65, 0.28);
+    }
+    .guest-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(11, 14, 20, 0.88);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 12px 14px;
+      margin: -16px -14px 16px;
+    }
+    .points-pill {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.9rem;
+      padding: 6px 13px;
+      border-radius: var(--radius-pill);
+      background: linear-gradient(180deg, rgba(245,184,65,0.24), rgba(245,184,65,0.1));
+      border: 1px solid var(--gold-ring);
+      color: var(--gold-bright);
+      box-shadow: 0 4px 14px rgba(245, 184, 65, 0.18);
+      flex-shrink: 0;
+    }
+    .song-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 11px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.025), transparent) var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 11px 12px;
+      margin-top: 8px;
+      box-shadow: var(--shadow-sm);
+    }
+    .song-monogram {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 0.92rem;
+      flex-shrink: 0;
+      background: var(--gold-dim);
+      border: 1px solid var(--gold-ring);
+      color: var(--gold-bright);
+    }
+    .song-monogram.teal {
+      background: var(--teal-dim);
+      border-color: rgba(46, 196, 182, 0.35);
+      color: var(--teal-bright);
+    }
+    .song-monogram.coral {
+      background: var(--coral-dim);
+      border-color: rgba(242, 95, 92, 0.35);
+      color: var(--coral-bright);
+    }
+    .fx-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .fx-card {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 5px;
+      padding: 15px 14px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(180deg, rgba(255,255,255,0.03), transparent) var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      cursor: pointer;
+      text-align: left;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.1s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .fx-card:active { transform: scale(0.95); }
+    .fx-card.sabotage { border-color: rgba(242, 95, 92, 0.32); }
+    .fx-card.sabotage:hover { border-color: var(--coral); box-shadow: 0 8px 20px rgba(242, 95, 92, 0.18); }
+    .fx-card.hype { border-color: rgba(46, 196, 182, 0.32); }
+    .fx-card.hype:hover { border-color: var(--teal); box-shadow: 0 8px 20px rgba(46, 196, 182, 0.18); }
+
+    .rhythm-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .rhythm-pad {
+      aspect-ratio: 1 / 0.96;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--gold-ring);
+      background:
+        radial-gradient(circle at 50% 30%, rgba(245, 184, 65, 0.2), transparent 68%),
+        var(--bg-elevated);
+      color: var(--text-primary);
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 0.96rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+      user-select: none;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      transition: transform 0.08s ease, background 0.1s ease, box-shadow 0.1s ease;
+    }
+    .rhythm-pad:active {
+      transform: scale(0.92);
+      background: linear-gradient(180deg, var(--gold-bright), var(--gold));
+      color: #12100b;
+      box-shadow: 0 0 24px rgba(245, 184, 65, 0.55);
+    }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      background: rgba(12, 15, 22, 0.94);
+      backdrop-filter: blur(16px);
+      border-top: 1px solid var(--border-strong);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      max-width: 520px;
+      margin: 0 auto;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .nav-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 10px 6px 11px;
+      font-family: var(--font-body);
+      font-size: 0.72rem;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      transition: color 0.15s ease;
+    }
+    .nav-btn.active {
+      color: var(--gold-bright);
+      box-shadow: inset 0 2px 0 var(--gold);
+    }
+
+    .hotpotato-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 900;
+      background: radial-gradient(circle at 50% 40%, #ffe08a, var(--gold));
+      color: #12100b;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px;
+    }
+    .toast-stack {
+      bottom: calc(76px + env(safe-area-inset-bottom));
+      left: 14px;
+      right: 14px;
+      align-items: center;
+    }
+    .reaction-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .reaction-btn {
+      padding: 10px 6px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      font-size: 1.45rem;
+      line-height: 1;
+      cursor: pointer;
+      transition: transform 0.08s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .reaction-btn:active {
+      transform: scale(0.88);
+      border-color: var(--gold);
+      background: var(--gold-dim);
+    }
+    .avatar-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .avatar-chip {
+      padding: 9px 4px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-elevated);
+      font-size: 1.35rem;
+      text-align: center;
+      cursor: pointer;
+    }
+    .avatar-chip.selected {
+      border-color: var(--gold);
+      background: var(--gold-dim);
+      box-shadow: 0 0 0 2px rgba(245, 184, 65, 0.25);
+    }
+    .color-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .color-chip {
+      flex: 1;
+      height: 30px;
+      border-radius: var(--radius-pill);
+      border: 2px solid transparent;
+      cursor: pointer;
+    }
+    .color-chip.selected {
+      border-color: #fff;
+      transform: scale(1.04);
+    }
+  </style>
+</head>
+<body>
+  <main class="guest-wrap">
+    <!-- JOIN SCREEN -->
+    <section id="join-screen" class="panel join-card">
+      <div class="text-xs mono" style="color:var(--gold);letter-spacing:0.14em;">KARAOKE-MVP v10.0 GOLD</div>
+      <h1 style="font-size:2rem;margin-top:6px;">Join the Living Room</h1>
+      <p class="text-sm text-muted mt-sm">Enter the 4-letter code on the TV Stage to queue songs, play rhythm pads, and drop party FX.</p>
+
+      <div class="mt-md">
+        <label for="join-code-input">Room Code</label>
+        <input type="text" id="join-code-input" maxlength="6" placeholder="GOLD" style="text-transform:uppercase;font-family:var(--font-mono);font-size:1.35rem;font-weight:700;letter-spacing:0.2em;text-align:center;" />
+      </div>
+      <div class="mt-md">
+        <label for="join-name-input">Your Stage Name</label>
+        <input type="text" id="join-name-input" maxlength="28" placeholder="e.g. Alex" />
+      </div>
+      <button id="btn-join-room" class="btn btn-gold btn-lg mt-lg" style="width:100%;">Connect to Stage</button>
+      <div id="join-error" class="text-sm mt-sm hidden" style="color:var(--coral-bright);"></div>
+      <div class="mt-md text-xs text-dim" style="text-align:center;">
+        <a href="/">Back to Launch Hub</a>
+      </div>
+    </section>
+
+    <!-- CONNECTED REMOTE UI -->
+    <section id="remote-screen" class="hidden">
+      <header class="guest-header">
+        <div class="flex items-center justify-between gap-sm">
+          <div style="min-width:0;">
+            <div class="text-xs text-muted">ROOM <strong class="mono" style="color:var(--gold-bright);" id="hdr-room-code">----</strong> · <span id="hdr-guest-name">Guest</span></div>
+            <div class="text-sm" style="font-weight:600;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="hdr-now-playing">Waiting for next song...</div>
+          </div>
+          <div class="points-pill" id="hdr-points">60 pts</div>
+        </div>
+      </header>
+
+      <!-- TAB 1: SONGS & QUEUE -->
+      <div class="remote-tab" id="tab-songs">
+        <div class="panel-sm">
+          <div class="flex gap-xs">
+            <input type="search" id="catalog-search" placeholder="Search songs &amp; PC..." aria-label="Search catalog" />
+            <button id="btn-filter-local" class="btn btn-sm">Local</button>
+            <button id="btn-filter-favs" class="btn btn-sm">Favs</button>
+          </div>
+          <div class="flex gap-xs mt-sm">
+            <select id="queue-mode-select" aria-label="Performance mode" style="width:45%;">
+              <option value="single">Solo</option>
+              <option value="duet">Duet (A/B)</option>
+              <option value="multi">Group / Multi</option>
+            </select>
+            <input type="text" id="queue-partner-input" placeholder="Partner (optional)" />
+          </div>
+          <div class="mt-sm">
+            <input type="text" id="queue-dedication-input" maxlength="100" placeholder="Add a song dedication (optional)" />
+          </div>
+          <div class="flex gap-xs mt-sm flex-wrap">
+            <button id="btn-guest-mystery" class="btn btn-gold btn-sm" style="flex:1 1 130px;">Mystery (+25 pts)</button>
+            <button id="btn-toggle-custom" class="btn btn-sm">+ Custom</button>
+            <button id="btn-toggle-ytdlp" class="btn btn-sm">Download</button>
+          </div>
+        </div>
+
+        <div id="guest-ytdlp-box" class="panel-sm mt-sm hidden">
+          <div class="flex justify-between items-center">
+            <label for="guest-ytdlp-input" style="margin:0;">Download Song to PC (yt-dlp)</label>
+            <span class="badge" id="guest-ytdlp-badge">Checking...</span>
+          </div>
+          <div class="flex gap-xs mt-sm">
+            <input type="text" id="guest-ytdlp-input" placeholder="Search karaoke or paste URL..." />
+            <button id="btn-guest-ytdlp-fetch" class="btn btn-gold btn-sm">Get</button>
+          </div>
+          <div class="text-xs text-dim mt-sm" id="guest-ytdlp-status">Downloads &amp; auto-queues onto the TV stage.</div>
+        </div>
+
+        <div id="custom-song-box" class="panel-sm mt-sm hidden">
+          <label for="custom-title">Custom Song Title</label>
+          <input type="text" id="custom-title" placeholder="My Custom Anthem" />
+          <label for="custom-artist" class="mt-sm">Artist</label>
+          <input type="text" id="custom-artist" placeholder="Artist Name" />
+          <label for="custom-lyrics" class="mt-sm">Lyrics or .lrc text (one line per line)</label>
+          <textarea id="custom-lyrics" rows="3" placeholder="[00:02.00] First lyric line..."></textarea>
+          <button id="btn-submit-custom" class="btn btn-teal btn-sm mt-sm" style="width:100%;">Queue Custom Song</button>
+        </div>
+
+        <div id="catalog-list" class="mt-sm"></div>
+
+        <div class="panel-sm mt-md">
+          <div class="flex justify-between items-center">
+            <strong class="text-sm">Up Next (Round-Robin)</strong>
+            <span class="text-xs text-dim" id="guest-queue-count">0 queued</span>
+          </div>
+          <div id="guest-queue-list" class="mt-sm text-sm text-dim">Queue is empty.</div>
+        </div>
+      </div>
+
+      <!-- TAB 2: STAGE FX & SABOTAGE -->
+      <div class="remote-tab hidden" id="tab-fx">
+        <div class="panel-sm">
+          <div class="flex justify-between items-center">
+            <strong class="text-sm">Floating Reaction Cannon</strong>
+            <span class="badge badge-gold">+2 pts · Free</span>
+          </div>
+          <div class="reaction-bar" id="reaction-cannon">
+            <button class="reaction-btn" data-reaction="🔥" aria-label="Fire reaction">🔥</button>
+            <button class="reaction-btn" data-reaction="🎤" aria-label="Mic reaction">🎤</button>
+            <button class="reaction-btn" data-reaction="👏" aria-label="Clap reaction">👏</button>
+            <button class="reaction-btn" data-reaction="🎸" aria-label="Guitar reaction">🎸</button>
+            <button class="reaction-btn" data-reaction="💃" aria-label="Dance reaction">💃</button>
+            <button class="reaction-btn" data-reaction="🏆" aria-label="Trophy reaction">🏆</button>
+            <button class="reaction-btn" data-reaction="⭐" aria-label="Star reaction">⭐</button>
+            <button class="reaction-btn" data-reaction="🎉" aria-label="Party reaction">🎉</button>
+          </div>
+        </div>
+
+        <div class="panel-sm mt-md">
+          <div class="flex justify-between items-center">
+            <strong class="text-sm">Crowd Boosters (Earn Party Points)</strong>
+            <span class="badge badge-teal">Free</span>
+          </div>
+          <div class="fx-grid">
+            <button class="fx-card hype" data-event="FIRE">
+              <strong>Stage Fire</strong>
+              <span class="text-xs text-muted">+10 pts · Boost Hype</span>
+            </button>
+            <button class="fx-card hype" data-event="AIR_GUITAR">
+              <strong>Air Guitar</strong>
+              <span class="text-xs text-muted">+10 pts · Crowd Roar</span>
+            </button>
+            <button class="fx-card hype" id="btn-choir-swell">
+              <strong>Choir Swell</strong>
+              <span class="text-xs text-muted">+15 pts · Fill Choir Bar</span>
+            </button>
+            <button class="fx-card hype" data-event="JOIN_STAGE">
+              <strong>Jump In Stage</strong>
+              <span class="text-xs text-muted">+15 pts · Join as Duet</span>
+            </button>
+            <button class="fx-card hype hidden" id="btn-turn-chair">
+              <strong>Turn Chair!</strong>
+              <span class="text-xs text-muted">Blind Audition Judge</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="panel-sm mt-md">
+          <div class="flex justify-between items-center">
+            <strong class="text-sm">Sabotage Cards (30s Cooldown)</strong>
+            <span class="badge badge-coral mono" id="cooldown-badge">Ready</span>
+          </div>
+          <div class="fx-grid">
+            <button class="fx-card sabotage" data-event="AIRHORN">
+              <strong>Airhorn Blast</strong>
+              <span class="text-xs text-muted">20 pts</span>
+            </button>
+            <button class="fx-card sabotage" data-event="MIRROR">
+              <strong>Mirror Lyrics</strong>
+              <span class="text-xs text-muted">30 pts · 8s flip</span>
+            </button>
+            <button class="fx-card sabotage" data-event="BLACKOUT">
+              <strong>Blackout</strong>
+              <span class="text-xs text-muted">35 pts · 5s dim</span>
+            </button>
+            <button class="fx-card sabotage" data-event="SPEED_UP">
+              <strong>Speed Up 1.25x</strong>
+              <span class="text-xs text-muted">35 pts · 10s turbo</span>
+            </button>
+            <button class="fx-card sabotage" data-event="CHIPMUNK">
+              <strong>Chipmunk Pitch</strong>
+              <span class="text-xs text-muted">35 pts · 10s shift</span>
+            </button>
+            <button class="fx-card sabotage" id="btn-guest-roleswap">
+              <strong>Role-Swap</strong>
+              <span class="text-xs text-muted">Swap A/B Singers</span>
+            </button>
+          </div>
+          <button id="btn-vote-skip" class="btn btn-coral mt-sm" style="width:100%;">Radio Edit — Vote to Skip</button>
+        </div>
+      </div>
+
+      <!-- TAB 3: RHYTHM PADS, MAD LIBS & VOTING -->
+      <div class="remote-tab hidden" id="tab-rhythm">
+        <div class="panel-sm">
+          <strong class="text-sm">Phone Rhythm Pads (+2 pts / hit)</strong>
+          <p class="text-xs text-muted" style="margin:4px 0 0;">Tap along with the beat — triggers live percussion on the TV Stage!</p>
+          <div class="rhythm-grid">
+            <button class="rhythm-pad" data-pad="tambourine">
+              <svg class="icon icon-lg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="4" r="1.5"/><circle cx="19" cy="9" r="1.5"/><circle cx="19" cy="15" r="1.5"/><circle cx="5" cy="9" r="1.5"/><circle cx="5" cy="15" r="1.5"/></svg>
+              <span>Tambourine</span>
+              <span class="text-xs text-muted">Shake</span>
+            </button>
+            <button class="rhythm-pad" data-pad="clap">
+              <svg class="icon icon-lg" viewBox="0 0 24 24"><path d="M11 2v6"/><path d="M7 4l2 5"/><path d="M15 4l-2 5"/><path d="M5 13c0 4 3 8 7 8s7-4 7-8l-2-4H7l-2 4Z"/></svg>
+              <span>Clap</span>
+              <span class="text-xs text-muted">Crowd</span>
+            </button>
+            <button class="rhythm-pad" data-pad="cowbell">
+              <svg class="icon icon-lg" viewBox="0 0 24 24"><path d="M8 5h8l2 14H6L8 5Z"/><path d="M10 5V3h4v2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+              <span>Cowbell</span>
+              <span class="text-xs text-muted">More!</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="panel-sm mt-md">
+          <strong class="text-sm">Live Mad Libs Word Swap (+10 pts)</strong>
+          <div class="flex gap-xs mt-sm">
+            <input type="text" id="madlib-target" placeholder="Find word (night)" />
+            <input type="text" id="madlib-replace" placeholder="Swap to (taco)" />
+          </div>
+          <button id="btn-send-madlib" class="btn btn-gold btn-sm mt-sm" style="width:100%;">Swap Word on TV Stage</button>
+        </div>
+
+        <div class="panel-sm mt-md">
+          <strong class="text-sm">Send Stage Dedication Banner (+5 pts)</strong>
+          <div class="flex gap-xs mt-sm">
+            <input type="text" id="dedication-input" maxlength="110" placeholder="Happy Birthday Sam!!" />
+            <button id="btn-send-dedication" class="btn btn-teal btn-sm">Send</button>
+          </div>
+        </div>
+
+        <div class="panel-sm mt-md">
+          <strong class="text-sm">Team Medley / Battle Vote (+5 pts)</strong>
+          <div class="flex gap-sm mt-sm">
+            <button id="btn-vote-a" class="btn btn-coral" style="flex:1;">Vote Team A</button>
+            <button id="btn-vote-b" class="btn btn-teal" style="flex:1;">Vote Team B</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: PROFILE -->
+      <div class="remote-tab hidden" id="tab-profile">
+        <div class="panel-sm">
+          <strong class="text-sm">Persistent Singer Profile</strong>
+          <p class="text-xs text-muted" style="margin:4px 0 12px;">Saved across sessions in <code>data/profiles.json</code>.</p>
+          <label for="prof-name">Display Name</label>
+          <input type="text" id="prof-name" maxlength="28" />
+
+          <div class="mt-sm">
+            <label>Stage Avatar</label>
+            <div class="avatar-grid" id="avatar-picker">
+              <button type="button" class="avatar-chip selected" data-avatar="🎤">🎤</button>
+              <button type="button" class="avatar-chip" data-avatar="🎸">🎸</button>
+              <button type="button" class="avatar-chip" data-avatar="👑">👑</button>
+              <button type="button" class="avatar-chip" data-avatar="🌟">🌟</button>
+              <button type="button" class="avatar-chip" data-avatar="🔥">🔥</button>
+              <button type="button" class="avatar-chip" data-avatar="🎧">🎧</button>
+              <button type="button" class="avatar-chip" data-avatar="🦊">🦊</button>
+              <button type="button" class="avatar-chip" data-avatar="🚀">🚀</button>
+              <button type="button" class="avatar-chip" data-avatar="⚡">⚡</button>
+              <button type="button" class="avatar-chip" data-avatar="🎷">🎷</button>
+            </div>
+          </div>
+
+          <div class="mt-sm">
+            <label>Badge Accent</label>
+            <div class="color-row" id="badge-color-picker">
+              <button type="button" class="color-chip selected" data-color="gold" style="background:#f5b841;" title="Gold"></button>
+              <button type="button" class="color-chip" data-color="coral" style="background:#f25f5c;" title="Coral"></button>
+              <button type="button" class="color-chip" data-color="teal" style="background:#2ec4b6;" title="Teal"></button>
+              <button type="button" class="color-chip" data-color="emerald" style="background:#10b981;" title="Emerald"></button>
+              <button type="button" class="color-chip" data-color="amber" style="background:#fb923c;" title="Amber"></button>
+            </div>
+          </div>
+
+          <div class="mt-sm">
+            <label for="prof-tempo">Preferred Tempo: <span class="mono" id="prof-tempo-val">1.00x</span></label>
+            <input type="range" id="prof-tempo" min="0.85" max="1.25" step="0.05" value="1.0" />
+          </div>
+          <div class="mt-sm">
+            <label for="prof-key">Preferred Key Shift: <span class="mono" id="prof-key-val">0 st</span></label>
+            <input type="range" id="prof-key" min="-4" max="4" step="1" value="0" />
+          </div>
+          <button id="btn-save-profile" class="btn btn-gold mt-md" style="width:100%;">Save Preferences</button>
+        </div>
+
+        <div class="panel-sm mt-md">
+          <strong class="text-sm">Session Info</strong>
+          <div class="text-xs text-muted mt-sm">Guest ID: <span class="mono" id="prof-guest-id">--</span></div>
+          <div class="text-xs text-muted mt-sm">Favorite Songs: <span class="mono" id="prof-fav-count">0</span></div>
+          <button id="btn-leave-room" class="btn btn-sm mt-md">Switch Room</button>
+        </div>
+      </div>
+
+      <!-- BOTTOM NAVIGATION -->
+      <nav class="bottom-nav" aria-label="Guest Remote Tabs">
+        <button class="nav-btn active" data-tab="songs">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          <span>Songs</span>
+        </button>
+        <button class="nav-btn" data-tab="fx">
+          <svg class="icon" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>Stage FX</span>
+        </button>
+        <button class="nav-btn" data-tab="rhythm">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
+          <span>Rhythm</span>
+        </button>
+        <button class="nav-btn" data-tab="profile">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span>Profile</span>
+        </button>
+      </nav>
+    </section>
+  </main>
+
+  <!-- HOT POTATO HAPTIC ALERT -->
+  <div id="hotpotato-overlay" class="hotpotato-overlay hidden">
+    <div class="mono" style="font-weight:700;letter-spacing:0.15em;">PASS THE MIC!</div>
+    <h2 style="font-size:2.6rem;margin:12px 0;color:#12100b;">YOU HAVE THE MIC!</h2>
+    <p style="font-size:1.1rem;max-width:340px;">Step up and sing the next verse right now!</p>
+    <button id="btn-dismiss-hotpotato" class="btn btn-lg" style="background:#12100b;color:#f5b841;margin-top:18px;">Got It — Singing!</button>
+  </div>
+
+  <div class="toast-stack" id="toast-stack"></div>
+
+  <script src="/js/guest.js"></script>
+</body>
+</html>

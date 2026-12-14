@@ -1,0 +1,183 @@
+import Combine
+import Foundation
+
+struct TVPlaybackState: Codable, Equatable {
+    let revision: Int
+    let trackId: String?
+    let queueId: String?
+    let isPlaying: Bool
+    let positionSec: Double
+    let durationSec: Double
+    let updatedAt: Double
+
+    static let empty = TVPlaybackState(
+        revision: 0,
+        trackId: nil,
+        queueId: nil,
+        isPlaying: false,
+        positionSec: 0,
+        durationSec: 0,
+        updatedAt: 0
+    )
+}
+
+struct TVLyricLine: Decodable, Equatable, Identifiable {
+    let time: Double
+    let text: String
+
+    var id: String { "\(time)-\(text)" }
+}
+
+struct TVNowPlaying: Decodable, Equatable {
+    let id: String?
+    let queueId: String?
+    let title: String?
+    let artist: String?
+    let singerName: String?
+    let isLocalMedia: Bool?
+    let durationSec: Double?
+    let lines: [TVLyricLine]?
+}
+
+private struct TVRoomSnapshot: Decodable {
+    let code: String?
+    let nowPlaying: TVNowPlaying?
+    let playback: TVPlaybackState?
+}
+
+private struct TVIncomingMessage: Decodable {
+    let type: String
+    let token: String?
+    let roomCode: String?
+    let room: TVRoomSnapshot?
+    let playback: TVPlaybackState?
+    let message: String?
+}
+
+@MainActor
+final class RoomClient: ObservableObject {
+    @Published var serverURLText: String
+    @Published var roomCode: String
+    @Published private(set) var isConnected = false
+    @Published private(set) var nowPlaying: TVNowPlaying?
+    @Published private(set) var playback = TVPlaybackState.empty
+    @Published var errorMessage: String?
+
+    private var sessionToken: String
+    private var socket: URLSessionWebSocketTask?
+
+    init() {
+        serverURLText = UserDefaults.standard.string(forKey: "sundayroom.tv.server") ?? "http://192.168.1.234:3000"
+        roomCode = UserDefaults.standard.string(forKey: "sundayroom.tv.room") ?? ""
+        sessionToken = UserDefaults.standard.string(forKey: "sundayroom.tv.session") ?? ""
+    }
+
+    func connect() {
+        guard let serverURL = URL(string: serverURLText.trimmingCharacters(in: .whitespacesAndNewlines)),
+              var components = URLComponents(url: serverURL, resolvingAgainstBaseURL: false) else {
+            errorMessage = "Enter a valid server URL."
+            return
+        }
+
+        components.scheme = serverURL.scheme == "https" ? "wss" : "ws"
+        components.path = ""
+        components.query = nil
+        components.fragment = nil
+        guard let socketURL = components.url else {
+            errorMessage = "The server URL could not be opened."
+            return
+        }
+
+        UserDefaults.standard.set(serverURLText, forKey: "sundayroom.tv.server")
+        UserDefaults.standard.set(roomCode, forKey: "sundayroom.tv.room")
+        socket?.cancel(with: .goingAway, reason: nil)
+        let task = URLSession.shared.webSocketTask(with: socketURL)
+        socket = task
+        task.resume()
+        receiveNextMessage()
+        var payload: [String: Any] = ["type": "STAGE_JOIN"]
+        if !roomCode.isEmpty { payload["code"] = roomCode }
+        if !sessionToken.isEmpty { payload["sessionToken"] = sessionToken }
+        task.send(.string(jsonString(payload))) { [weak self] error in
+            Task { @MainActor [weak self] in
+                if let error { self?.errorMessage = error.localizedDescription }
+            }
+        }
+    }
+
+    func disconnect() {
+        socket?.cancel(with: .goingAway, reason: nil)
+        socket = nil
+        isConnected = false
+    }
+
+    private func receiveNextMessage() {
+        socket?.receive { [weak self] result in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                switch result {
+                case .failure(let error):
+                    self.isConnected = false
+                    self.errorMessage = error.localizedDescription
+                case .success(let message):
+                    self.handle(message)
+                    self.receiveNextMessage()
+                }
+            }
+        }
+    }
+
+    private func handle(_ message: URLSessionWebSocketTask.Message) {
+        let data: Data?
+        switch message {
+        case .data(let value): data = value
+        case .string(let value): data = value.data(using: .utf8)
+        @unknown default: data = nil
+        }
+        guard let data, let incoming = try? JSONDecoder().decode(TVIncomingMessage.self, from: data) else { return }
+
+        switch incoming.type {
+        case "SESSION":
+            if let token = incoming.token {
+                sessionToken = token
+                UserDefaults.standard.set(token, forKey: "sundayroom.tv.session")
+            }
+            if let roomCode = incoming.roomCode {
+                self.roomCode = roomCode
+                UserDefaults.standard.set(roomCode, forKey: "sundayroom.tv.room")
+            }
+        case "ROOM_STATE":
+            isConnected = true
+            if let room = incoming.room {
+                nowPlaying = room.nowPlaying
+                playback = room.playback ?? .empty
+                if let code = room.code {
+                    roomCode = code
+                    UserDefaults.standard.set(code, forKey: "sundayroom.tv.room")
+                }
+            }
+        case "PLAYBACK_STATE":
+            if let playback = incoming.playback { self.playback = playback }
+        case "ERROR":
+            errorMessage = incoming.message ?? "The room rejected the request."
+        default:
+            break
+        }
+    }
+
+    private func send(_ payload: [String: Any]) {
+        guard let socket, isConnected else { return }
+        var enriched = payload
+        if !sessionToken.isEmpty { enriched["sessionToken"] = sessionToken }
+        socket.send(.string(jsonString(enriched))) { [weak self] error in
+            if let error {
+                Task { @MainActor [weak self] in self?.errorMessage = error.localizedDescription }
+            }
+        }
+    }
+
+    private func jsonString(_ object: [String: Any]) -> String {
+        guard let data = try? JSONSerialization.data(withJSONObject: object, options: []) else { return "{}" }
+        return String(decoding: data, as: UTF8.self)
+    }
+}

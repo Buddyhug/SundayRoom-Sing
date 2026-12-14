@@ -1,0 +1,69 @@
+# SundayRoom Sing
+
+A local-first, zero-install living-room karaoke suite built with Node.js, Express, and WebSockets. The milestone-one surface is the new `sing.html` Host Stage and Guest Remote; the original donor pages remain available for comparison but are not the active product shell.
+
+## Quick Start
+
+```bash
+npm install
+npm start
+```
+
+Or on Windows LANs, double-click **`start-karaoke.bat`** or run **`start-karaoke.ps1`** (auto-detects your local IPv4 address and prints all URLs).
+
+### Entry URLs
+- **Launch Hub:** `http://<LAN-IP>:3000/`
+- **Sing Host Stage:** `http://<LAN-IP>:3000/sing.html?mode=host`
+- **Sing Guest Remote:** `http://<LAN-IP>:3000/sing.html?mode=guest&room=<CODE>`
+- **Music Server:** `http://<LAN-IP>:3000/music.html`
+- **TV Host Stage:** `http://<LAN-IP>:3000/host.html`
+- **Guest Remote:** `http://<LAN-IP>:3000/guest.html`
+- **Road Trip Mode:** `http://<LAN-IP>:3000/roadtrip.html`
+- **Party Recap:** `http://<LAN-IP>:3000/recap.html?room=<CODE>`
+
+## Key Features
+- **Milestone-one Sing surface (`public/sing.html`):** Midnight/violet stage UI, signed host and guest sessions, QR join, room-scoped WebSocket actions, fair queueing, host approval, bounded host setlists, guest dedications, local-library rescan, language/difficulty/duet/format filters with capability badges, guest duet requests, Host Stage-only audio/video/CD+G playback with guest clock-and-lyrics view, enhanced word-fill and bilingual lyrics, saved singer profiles/favorites, revisioned playback state, phone pitch/level summaries, observed local vocal-range snapshots with optional profile persistence, optional peer-to-peer phone mic audio for direct/wired Host Stage output, an active four-beat sync test, a host-only muted-by-default dual-microphone soundcheck with device selection, independent level/pitch feedback, local Mic 1/Mic 2 observed range snapshots, a browser-reported latency estimate, truthful local-media playback-speed control, and explicit demo-fixture versus authorized-media labels.
+- **Safety defaults:** Downloader and stem routes are disabled unless the server is created with `enableExperimentalFeatures: true`. When enabled, media jobs require a signed room session, stay room-scoped, stem files use job-scoped access URLs, and stem separation is host-only; guest downloads follow the room approval setting. WebSocket actions are allowlisted with action-specific top-level fields, bounded nested playlist/signaling data, bounded profile vocal-range snapshots, and bounded measured metrics. Client-submitted performance scores and hype are recorded as `unscored` and use server room state by default; `allowUnverifiedScoring: true` is explicitly limited to legacy tests. Ghost vocal takes and composed highlights require an explicit per-page room-consent checkbox, show an active recording state, and remain local browser downloads rather than automatic uploads; vocal-range calibration stores only measured bounds, never raw audio.
+- **TV Host Stage (`public/host.html`):** Offline-scannable QR room join, **word-by-word gold karaoke lyric fill** (Enhanced `.lrc` `<mm:ss.xx>` + auto-word sweep), **Dual-Mic Duet Mixer** with Audio Input & HDMI/Speaker Output device pickers, **4-Beat A/V Sync Calibration Test**, direct-versus-network output profiles, saved lyric offset calibration, network-safe mic monitoring, **Auto-DJ Intermission Lounge Music**, **Floating Crowd Reaction Cannon** overlay, Web Audio mic monitoring with 7 Voice FX presets (*Clean*, *Stadium*, *Megaphone*, *Robot*, *50s Vinyl*, *80s Arena*, *2000s Radio*), 3.1kHz Acoustic Feedback Guard, High-Note Safety Net (>440Hz), Ambient Auto-Ducking, built-in Test Beats (*Pop*, *Lo-Fi*, *80s Synth*) with synth-only key shifting, 10s Vocal Warm-Up Scale, live autocorrelation pitch guide bar, synchronized vocal/instrumental stem clocks, Ghost Duet vocal recorder, composed 15s local Highlight `.webm` recorder with stage/media/lyrics/camera/visualizer and mixed audio, AR Camera Backdrop (*Neon*, *VHS*, *Spotlight*), `.lrc` importer, cancellable bounded stem jobs, measured-only pitch wrap-up fields, explicit unscored fallback, MC Roast/Toast, and downloadable PNG Single Cover Art. Imported-track pitch shifting and validated Vocal Twin matching remain unavailable.
+- **Zero-Install Guest Remote (`public/guest.html`):** Mobile-first remote with persistent `guestId` reconnects, **Singer Avatars & Badge Colors**, searchable 20-song catalog + local PC library, **Floating Reaction Cannon**, **On-Demand `yt-dlp` Song Downloader**, favorites & tempo/key profile persistence, Party Points economy, 30s cooldown sabotage cards, Phone Rhythm Pads (*Tambourine*, *Clap*, *Cowbell*), Crowd Choir Swell, live Mad Libs word swapping, Blind Audition *Turn Chair*, and Hot Potato haptics.
+- **Fair Sync & Persistence (`server.js`):** 4-letter room codes, fair round-robin queueing, optional host queue approval, profanity filter, measured-only competitive recap/brackets, and versioned atomic JSON persistence with backup recovery (`data/rooms.json`, `data/profiles.json`, `data/hall-of-fame.json`).
+- **Apple TV starter (`tvos/`):** Native SwiftUI/tvOS stage scaffold using a read-only signed stage session, WebSocket room state, revisioned playback updates, and AVPlayer-compatible authorized media URLs. It follows the Host Stage over the LAN clock instead of creating a second room or writing playback; the server allows one active Apple TV stage per room with signed-token reconnect handoff. It requires Xcode on macOS for compilation and hardware validation; the browser app remains the supported path until that pass is complete.
+- **Music Server (`public/music.html`):** Central host-PC library browser with title/artist/genre filtering, browser previews, stable stream URLs, HTTP Range support, LRC/CD+G metadata, Apple TV handoff, and signed-session queue handoff into the active Host Stage or Guest Remote. For native Sonos Music Library browsing, share `songs/` over SMBv2/v3 and add that network path in the Sonos app; the HTTP page is for SundayRoom and Apple TV clients.
+
+## Setting Up Your Windows PC as a Dedicated Karaoke Server
+
+To turn a Windows PC into an always-ready home LAN karaoke server:
+
+1. Double-click **`setup-windows-server.bat`** (or run `powershell -ExecutionPolicy Bypass -File setup-windows-server.ps1`).
+2. Approve the Administrator prompt so it can:
+   - Verify Node.js LTS & install dependencies (`npm install`).
+   - Add a **Windows Defender Firewall** inbound allow rule for **TCP port `3000`** (and `3443`) on your **Private** home Wi-Fi profile (so phones and TVs can connect).
+   - Optionally register a **Windows Scheduled Task** (`karaoke-mvp-server`) to start `server.js` automatically whenever you log in and auto-restart if it ever exits.
+3. Access the server from any TV or phone on the same Wi-Fi using either:
+   - `http://<LAN-IP>:3000/` (e.g. `http://192.168.1.234:3000/`)
+   - `http://karaoke.local:3000/` or `http://<PC-NAME>:3000/` (works even if your router changes the PC's IP)
+4. **Recommended PC tips:**
+   - Make sure your Wi-Fi network profile in Windows Settings is set to **Private** (not Public), otherwise Windows Firewall blocks LAN traffic.
+   - Set a **DHCP IP reservation** for this PC in your router settings if you want the IP address to stay fixed.
+   - In Windows Power settings, set **Sleep -> Never** while plugged in during parties.
+5. **To uninstall** the firewall rule and auto-start task anytime:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File setup-windows-server.ps1 -Uninstall
+   ```
+
+## Advanced Modules (Included)
+
+- **Local Media Library & Classic Karaoke CD+G (`songs/` + `lib/library.js` + `public/js/cdg-player.js`):** Drop `.mp3`, `.wav`, `.ogg`, `.m4a`, `.flac`, `.mp4`, `.webm`, paired **`.mp3` + `.cdg`**, or classic **`.zip` (MP3+CDG)** karaoke bundles (plus optional `.lrc` Enhanced or standard lyrics) into `songs/` (or set `SONGS_DIR=D:\MySongs`) and click **Rescan**. Track IDs are stable within the library, symlink escapes are rejected, LRC metadata is bounded, public payloads omit filesystem paths, and ZIP parsing has size limits. Classic CD+G graphics decode natively on an HTML5 `<canvas>` with zero plugins. For Sonos native library browsing, share that folder from Windows using SMBv2/v3, then add a path such as `\\PC-NAME\SundayRoomSongs` in the Sonos app.
+- **On-Demand Song Downloader (`lib/downloader.js` + `install-ytdlp.bat`):** Double-click **`install-ytdlp.bat`** on Windows to install `yt-dlp` via `winget`, then use an authenticated Host Stage or Guest Remote session to request a karaoke search or an approved media-host URL. Direct URLs are restricted to known public media hosts, DNS-checked, redirect-checked, room-scoped, limited to two concurrent jobs, verified inside `songs/`, and guest requests respect host approval before entering the stage queue.
+- **All-Time Hall of Fame & Persistent Singer Avatars (`data/hall-of-fame.json`):** Every finished performance records into a persistent cross-night Hall of Fame shown on the Launch Hub and Host Battle tab, complete with each guest's chosen stage avatar and badge color.
+- **20-Song Built-In Catalog:** Includes bilingual Spanish (*Despacito*, *La Bamba*) and Korean (*Gangnam Style*) tracks with phonetics & English translations.
+- **Real Audio Stem Separation (`stem-worker/separate.py` + `install-ai-stems.bat`):** Works out-of-the-box with built-in bass-preserving Mid-Side DSP, or double-click **`install-ai-stems.bat`** on Windows to install FFmpeg + Meta's neural **Demucs** (`htdemucs`) into an isolated `.venv` that `server.js` detects automatically.
+- **Built-In Local HTTPS (`:3443`) & `karaoke.local` mDNS (`lib/self-signed.js`, `lib/mdns.js`):** Auto-generates a zero-dependency local TLS cert so remote TVs/laptops can unlock Mic & Camera at `https://<LAN-IP>:3443/host.html`, while guest QR codes stay on frictionless `http://<LAN-IP>:3000/guest.html`.
+- **Native Desktop / TV Kiosk App (`desktop/`):** Run `cd desktop && npm install && npm run start:kiosk` for a native fullscreen Electron TV app with embedded server and auto-granted mic/camera permissions.
+- **TypeScript Protocol Contracts (`types/protocol.d.ts`)** and **One-Click GitHub Push (`push-to-github.bat`)**.
+
+## Tests
+
+```bash
+npm test
+```

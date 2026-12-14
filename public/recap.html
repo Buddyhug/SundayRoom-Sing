@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Party Recap — karaoke-mvp v10.0 Gold Edition</title>
+  <meta name="description" content="Shareable end-of-night karaoke setlist, superlatives, and guest performance stats." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/stage.css" />
+  <style>
+    .recap-wrap {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 36px 22px 72px;
+    }
+    .recap-hero {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 18px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 24px;
+    }
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin: 20px 0 24px;
+    }
+    .stat-card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.03), transparent) var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 18px;
+      box-shadow: var(--shadow-sm);
+    }
+    .stat-val {
+      font-family: var(--font-display);
+      font-size: 2.2rem;
+      font-weight: 800;
+      color: var(--gold-bright);
+      margin-top: 4px;
+    }
+    .award-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
+      margin-top: 16px;
+    }
+    .award-card {
+      background:
+        radial-gradient(circle at 90% 10%, var(--gold-dim), transparent 60%),
+        var(--bg-elevated);
+      border: 1px solid var(--gold-ring);
+      border-radius: var(--radius-md);
+      padding: 18px;
+      box-shadow: var(--shadow-sm);
+    }
+    .setlist-item {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 15px 18px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      margin-top: 10px;
+    }
+    .setlist-num {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: var(--bg-well);
+      border: 1px solid var(--border-subtle);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--gold-bright);
+      font-size: 0.82rem;
+      flex-shrink: 0;
+    }
+    .lookup-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .lookup-bar input {
+      width: 130px;
+      text-transform: uppercase;
+      font-family: var(--font-mono);
+      letter-spacing: 0.14em;
+      font-weight: 700;
+    }
+    @media print {
+      .lookup-bar, .no-print { display: none !important; }
+      body { background: #101218 !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="recap-wrap">
+    <header class="recap-hero">
+      <div>
+        <a href="/" class="text-xs text-muted no-print">&larr; Back to Launch Hub</a>
+        <div class="mono text-xs" style="color:var(--gold);letter-spacing:0.12em;margin-top:10px;">NIGHT IN REVIEW · OFFICIAL SETLIST</div>
+        <h1 style="font-size:clamp(1.9rem,4vw,2.75rem);margin-top:4px;">Party Recap <span class="mono" style="color:var(--gold-bright);" id="recap-code-title"></span></h1>
+      </div>
+      <div class="lookup-bar">
+        <input type="text" id="recap-room-input" maxlength="6" placeholder="ROOM" aria-label="Room code" />
+        <button class="btn btn-gold" id="btn-load-recap">Load</button>
+        <button class="btn" id="btn-copy-link">Copy Link</button>
+        <button class="btn btn-ghost" id="btn-print-poster">Print Poster</button>
+      </div>
+    </header>
+
+    <div id="recap-error" class="panel hidden" style="border-color:rgba(242,95,92,0.4);">
+      <h3 style="color:var(--coral-bright);">Room Not Found</h3>
+      <p class="text-sm text-muted mt-sm" id="recap-error-msg">Enter a valid 4-letter room code above to view its setlist and awards.</p>
+    </div>
+
+    <div id="recap-content" class="hidden">
+      <div class="stat-row">
+        <div class="stat-card">
+          <div class="text-xs text-muted mono">SONGS PERFORMED</div>
+          <div class="stat-val" id="stat-songs">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="text-xs text-muted mono">AVERAGE HYPE</div>
+          <div class="stat-val" id="stat-hype" style="color:var(--coral-bright);">0%</div>
+        </div>
+        <div class="stat-card">
+          <div class="text-xs text-muted mono">GUESTS JOINED</div>
+          <div class="stat-val" id="stat-guests" style="color:var(--teal-bright);">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="text-xs text-muted mono">ROOM VIBE</div>
+          <div class="stat-val" id="stat-vibe" style="text-transform:uppercase;font-size:1.45rem;padding-top:8px;">GOLD</div>
+        </div>
+      </div>
+
+      <section class="panel">
+        <div class="flex items-center justify-between">
+          <h2>End-of-Night Superlatives</h2>
+          <span class="badge badge-gold">Gold Edition Awards</span>
+        </div>
+        <div class="award-grid" id="superlatives-grid"></div>
+      </section>
+
+      <section class="panel mt-md">
+        <h2>Official Setlist &amp; Stage Scores</h2>
+        <div id="setlist-list" class="mt-sm"></div>
+      </section>
+
+      <section class="panel mt-md">
+        <h2>Guest Standings &amp; Party Points</h2>
+        <div id="guest-stats-list" class="mt-sm"></div>
+      </section>
+    </div>
+  </main>
+
+  <div class="toast-stack" id="toast-stack"></div>
+
+  <script>
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      const input = document.getElementById('recap-room-input');
+      const codeTitle = document.getElementById('recap-code-title');
+      const errorBox = document.getElementById('recap-error');
+      const errorMsg = document.getElementById('recap-error-msg');
+      const contentBox = document.getElementById('recap-content');
+
+      function toast(msg) {
+        const stack = document.getElementById('toast-stack');
+        const el = document.createElement('div');
+        el.className = 'toast';
+        el.textContent = msg;
+        stack.appendChild(el);
+        setTimeout(() => el.remove(), 3000);
+      }
+
+      const formatPitch = (value) => typeof value === 'number' && Number.isFinite(value) ? `${value}% pitch` : 'pitch not measured';
+      const formatScore = (value) => typeof value === 'number' && Number.isFinite(value) ? `${value} pts` : 'Unscored';
+
+      async function loadRecap(code) {
+        const clean = (code || '').trim().toUpperCase();
+        if (!clean) {
+          errorBox.classList.remove('hidden');
+          contentBox.classList.add('hidden');
+          errorMsg.textContent = 'Enter a room code (for example from the TV Host screen) to load the party recap.';
+          return;
+        }
+
+        input.value = clean;
+        codeTitle.textContent = `#${clean}`;
+        window.history.replaceState({}, '', `/recap.html?room=${encodeURIComponent(clean)}`);
+
+        try {
+          const res = await fetch(`/api/recap/${encodeURIComponent(clean)}`);
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error || 'Room not found');
+          }
+          const data = await res.json();
+          document.documentElement.setAttribute('data-vibe', data.vibe || 'gold');
+          errorBox.classList.add('hidden');
+          contentBox.classList.remove('hidden');
+
+          document.getElementById('stat-songs').textContent = data.totalSongs;
+          document.getElementById('stat-hype').textContent = `${data.averageHype}%`;
+          document.getElementById('stat-guests').textContent = data.guestStats.length;
+          document.getElementById('stat-vibe').textContent = data.vibe || 'gold';
+
+          const awardsEl = document.getElementById('superlatives-grid');
+          if (data.superlatives && data.superlatives.length > 0) {
+            awardsEl.innerHTML = data.superlatives.map((s) => `
+              <div class="award-card">
+                <div class="badge badge-gold">${s.award}</div>
+                <h3 style="margin-top:12px;font-size:1.25rem;">${s.winner}</h3>
+                <p class="text-xs text-muted" style="margin:6px 0 0;">${s.detail}</p>
+              </div>
+            `).join('');
+          } else {
+            awardsEl.innerHTML = '<p class="text-sm text-dim">Complete at least one song to unlock end-of-night superlatives.</p>';
+          }
+
+          const setlistEl = document.getElementById('setlist-list');
+          if (data.history && data.history.length > 0) {
+            setlistEl.innerHTML = data.history.map((h, i) => `
+              <div class="setlist-item">
+                <div class="flex items-center gap-md" style="flex:1;min-width:240px;">
+                  <span class="setlist-num">#${i + 1}</span>
+                  <div>
+                    <div class="text-xs text-dim mono">${(h.mode || 'single').toUpperCase()}</div>
+                    <strong style="font-size:1.02rem;">${h.title}</strong> <span class="text-muted text-sm">— ${h.artist}</span>
+                    <div class="text-sm" style="margin-top:3px;color:var(--gold-bright);">
+                      ${h.singerAvatar || '🎤'} ${h.singerName}${h.partnerName ? ` &amp; ${h.partnerName}` : ''}
+                    </div>
+                    ${h.mcLine ? `<div class="text-xs text-muted" style="margin-top:4px;font-style:italic;">"${h.mcLine}"</div>` : ''}
+                  </div>
+                </div>
+                <div class="flex gap-xs items-center flex-wrap">
+                  <span class="badge badge-gold mono">${formatScore(h.score)}</span>
+                  <span class="badge badge-teal mono">${formatPitch(h.pitchAccuracy)}</span>
+                  <span class="badge badge-coral mono">${h.hype}% hype</span>
+                </div>
+              </div>
+            `).join('');
+          } else {
+            setlistEl.innerHTML = '<p class="text-sm text-dim mt-sm">No finished songs recorded in this room yet.</p>';
+          }
+
+          const guestEl = document.getElementById('guest-stats-list');
+          if (data.guestStats && data.guestStats.length > 0) {
+            const sorted = [...data.guestStats].sort((a, b) => (b.points || 0) - (a.points || 0));
+            guestEl.innerHTML = sorted.map((g, idx) => `
+              <div class="setlist-item">
+                <div class="flex items-center gap-sm">
+                  <span class="setlist-num">#${idx + 1}</span>
+                  <div>
+                    <strong>${g.avatar || '🎤'} ${g.name}</strong>
+                    <div class="text-xs text-muted">Sabotages: ${g.sabotagesUsed || 0} · Hype Drops: ${g.hypeSent || 0}</div>
+                  </div>
+                </div>
+                <span class="badge badge-gold mono">${g.points || 0} Party Pts</span>
+              </div>
+            `).join('');
+          } else {
+            guestEl.innerHTML = '<p class="text-sm text-dim mt-sm">No guests recorded yet.</p>';
+          }
+        } catch (err) {
+          contentBox.classList.add('hidden');
+          errorBox.classList.remove('hidden');
+          errorMsg.textContent = err.message;
+        }
+      }
+
+      document.getElementById('btn-load-recap').addEventListener('click', () => loadRecap(input.value));
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') loadRecap(input.value); });
+      document.getElementById('btn-copy-link').addEventListener('click', () => {
+        navigator.clipboard?.writeText(window.location.href).then(() => toast('Recap link copied!'))
+          .catch(() => toast(window.location.href));
+      });
+      document.getElementById('btn-print-poster').addEventListener('click', () => window.print());
+
+      const initialCode = params.get('room');
+      if (initialCode) {
+        loadRecap(initialCode);
+      } else {
+        fetch('/api/health').then((r) => r.json()).then((d) => {
+          if (d.roomCodes && d.roomCodes.length > 0) loadRecap(d.roomCodes[0]);
+          else loadRecap('');
+        }).catch(() => loadRecap(''));
+      }
+    })();
+  </script>
+</body>
+</html>

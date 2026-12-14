@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#080a12" />
+  <title>SundayRoom Sing</title>
+  <link rel="stylesheet" href="/css/sing.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="/sing.html?mode=host" aria-label="SundayRoom Sing home">
+        <span class="brand-mark">♪</span>
+        <span>SundayRoom <strong>Sing</strong></span>
+      </a>
+      <div class="mode-switch" role="tablist" aria-label="View mode">
+        <button class="mode-button" data-mode="host" role="tab">Host Stage</button>
+        <button class="mode-button" data-mode="guest" role="tab">Guest Remote</button>
+      </div>
+      <div class="connection" id="connectionBadge"><span class="status-dot"></span><span>Connecting</span></div>
+    </header>
+    <main id="screen" tabindex="-1"></main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/js/qr.js"></script>
+  <script src="/js/lyrics-utils.js"></script>
+  <script src="/js/cdg-player.js"></script>
+  <script src="/js/audio-engine.js"></script>
+  <script src="/js/vocal-range.js"></script>
+  <script src="/js/sing.js"></script>
+</body>
+</html>

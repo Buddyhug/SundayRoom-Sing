@@ -1,0 +1,6 @@
+# Optional neural stem separation (htdemucs).
+# Without these packages installed, separate.py automatically falls back to
+# built-in bass-preserving Mid-Side DSP vocal separation (zero extra installs).
+demucs>=4.0.1
+torch>=2.1.0
+torchaudio>=2.1.0

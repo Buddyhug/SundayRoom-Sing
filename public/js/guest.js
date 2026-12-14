@@ -1,0 +1,578 @@
+/**
+ * karaoke-mvp v10.0 Gold Edition — Mobile Guest Remote Controller
+ */
+(function () {
+  'use strict';
+
+  let ws = null;
+  let roomState = null;
+  let catalog = [];
+  let localLibrary = [];
+  let favoritesOnly = false;
+  let localOnly = false;
+  let cooldownUntil = 0;
+  let sessionToken = localStorage.getItem('sundayroom.sing.guest.token') || '';
+
+  let guestId = localStorage.getItem('karaoke_guest_id');
+  if (!guestId) {
+    guestId = 'g_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+    localStorage.setItem('karaoke_guest_id', guestId);
+  }
+
+  let profile = {
+    guestId,
+    displayName: localStorage.getItem('karaoke_guest_name') || '',
+    avatar: localStorage.getItem('karaoke_guest_avatar') || '🎤',
+    badgeColor: localStorage.getItem('karaoke_guest_color') || 'gold',
+    favorites: [],
+    preferredTempo: 1.0,
+    preferredKey: 0
+  };
+
+  let currentCode = new URLSearchParams(window.location.search).get('room')
+    || localStorage.getItem('karaoke_last_room')
+    || '';
+
+  // Local mini Web Audio click feedback for rhythm pads
+  let padCtx = null;
+  function localPadClick(inst) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!padCtx) padCtx = new AC();
+      if (padCtx.state === 'suspended') padCtx.resume();
+      const osc = padCtx.createOscillator();
+      const g = padCtx.createGain();
+      osc.frequency.value = inst === 'cowbell' ? 560 : inst === 'tambourine' ? 1400 : 320;
+      g.gain.setValueAtTime(0.1, padCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, padCtx.currentTime + 0.08);
+      osc.connect(g);
+      g.connect(padCtx.destination);
+      osc.start();
+      osc.stop(padCtx.currentTime + 0.09);
+    } catch {}
+    if (navigator.vibrate) navigator.vibrate(25);
+  }
+
+  const els = {
+    joinScreen: document.getElementById('join-screen'),
+    remoteScreen: document.getElementById('remote-screen'),
+    codeInput: document.getElementById('join-code-input'),
+    nameInput: document.getElementById('join-name-input'),
+    joinError: document.getElementById('join-error'),
+    hdrCode: document.getElementById('hdr-room-code'),
+    hdrName: document.getElementById('hdr-guest-name'),
+    hdrNowPlaying: document.getElementById('hdr-now-playing'),
+    hdrPoints: document.getElementById('hdr-points'),
+    catalogSearch: document.getElementById('catalog-search'),
+    catalogList: document.getElementById('catalog-list'),
+    queueList: document.getElementById('guest-queue-list'),
+    queueCount: document.getElementById('guest-queue-count'),
+    cooldownBadge: document.getElementById('cooldown-badge'),
+    turnChairBtn: document.getElementById('btn-turn-chair'),
+    hotPotatoOverlay: document.getElementById('hotpotato-overlay')
+  };
+
+  els.codeInput.value = currentCode.toUpperCase();
+  els.nameInput.value = profile.displayName;
+  document.getElementById('prof-guest-id').textContent = guestId;
+
+  function toast(msg) {
+    const stack = document.getElementById('toast-stack');
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = msg;
+    stack.appendChild(el);
+    setTimeout(() => el.remove(), 3000);
+  }
+
+  function escapeHtml(s) {
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function sendWs(payload) {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(payload));
+    }
+  }
+
+  function renderCatalog() {
+    const q = (els.catalogSearch.value || '').trim().toLowerCase();
+    const favSet = new Set(profile.favorites || []);
+    const combined = [
+      ...localLibrary.map((t) => ({ ...t, isLocal: true })),
+      ...catalog
+    ];
+    const filtered = combined.filter((s) => {
+      if (localOnly && !s.isLocal) return false;
+      if (favoritesOnly && !favSet.has(s.id)) return false;
+      if (!q) return true;
+      return `${s.title} ${s.artist} ${s.genre} ${s.language || ''}`.toLowerCase().includes(q);
+    });
+
+    if (filtered.length === 0) {
+      els.catalogList.innerHTML = localOnly
+        ? '<div class="text-sm text-dim mt-sm">No local PC tracks yet. Drop MP3/MP4/CD+G files into the PC\'s songs/ folder!</div>'
+        : '<div class="text-sm text-dim mt-sm">No songs match your search.</div>';
+      return;
+    }
+
+    const tones = ['', 'teal', 'coral'];
+    els.catalogList.innerHTML = filtered.map((s, idx) => {
+      const isFav = favSet.has(s.id);
+      const initials = (s.title || 'KM').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+      const tone = s.bilingual ? 'teal' : tones[idx % tones.length];
+      return `
+        <div class="song-row">
+          <div class="flex items-center gap-sm" style="min-width:0;flex:1;">
+            <div class="song-monogram ${tone}">${escapeHtml(initials)}</div>
+            <div style="min-width:0;">
+              <div>
+                <strong>${escapeHtml(s.title)}</strong>
+                ${s.isLocal ? `<span class="badge badge-gold" style="margin-left:4px;">${s.hasCdg ? 'CD+G' : `LOCAL ${(s.mediaType || 'AUDIO').toUpperCase()}`}</span>` : ''}
+                ${s.bilingual ? `<span class="badge badge-teal" style="margin-left:4px;">${escapeHtml(s.language || 'Bilingual')}</span>` : ''}
+              </div>
+              <div class="text-xs text-muted">${escapeHtml(s.artist)} · ${escapeHtml(s.genre)}${s.isLocal ? (s.hasLrc ? ' · Synced LRC' : '') : ` · ${s.bpm} BPM`}</div>
+            </div>
+          </div>
+          <div class="flex gap-xs items-center">
+            <button class="btn btn-sm ${isFav ? 'active-toggle' : ''}" data-fav="${s.id}" title="Toggle Favorite">${isFav ? '★' : '☆'}</button>
+            <button class="btn btn-sm btn-gold" data-queue="${s.id}">Queue</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderRoom() {
+    if (!roomState) return;
+    document.documentElement.setAttribute('data-vibe', roomState.vibe || 'gold');
+    els.hdrCode.textContent = roomState.code;
+    const me = roomState.guests?.[guestId];
+    const myAvatar = me?.avatar || profile.avatar || '🎤';
+    els.hdrName.textContent = `${myAvatar} ${me ? me.name : profile.displayName || 'Guest'}`;
+    els.hdrPoints.textContent = `${me ? me.points : 0} pts`;
+
+    if (roomState.nowPlaying) {
+      els.hdrNowPlaying.textContent = `Now: ${roomState.nowPlaying.title} (${roomState.nowPlaying.singerAvatar || '🎤'} ${roomState.nowPlaying.singerName})`;
+    } else {
+      els.hdrNowPlaying.textContent = 'Stage open — queue the next song!';
+    }
+
+    // Blind Audition chair button visibility
+    els.turnChairBtn.classList.toggle('hidden', !roomState.settings?.blindAudition);
+
+    // Queue list
+    const q = roomState.queue || [];
+    const pending = roomState.pendingQueue || [];
+    els.queueCount.textContent = `${q.length} queued${pending.length ? ` · ${pending.length} pending` : ''}`;
+
+    const rows = [
+      ...q.map((item, i) => `
+        <div class="song-row">
+          <div>
+            <span class="mono text-xs" style="color:var(--gold);">#${i + 1}</span>
+            <strong>${item.mystery ? '??? Mystery Track' : escapeHtml(item.title)}</strong>
+            <div class="text-xs text-muted">${escapeHtml(item.singerAvatar || '🎤')} ${escapeHtml(item.singerName)}${item.partnerName ? ` &amp; ${escapeHtml(item.partnerName)}` : ''}</div>
+          </div>
+          <span class="badge">${(item.mode || 'single').toUpperCase()}</span>
+        </div>
+      `),
+      ...pending.map((item) => `
+        <div class="song-row" style="border-color:rgba(242,95,92,0.35);">
+          <div>
+            <strong>${escapeHtml(item.title)}</strong>
+            <div class="text-xs text-muted">${escapeHtml(item.singerAvatar || '🎤')} ${escapeHtml(item.singerName)}</div>
+          </div>
+          <span class="badge badge-coral">Pending</span>
+        </div>
+      `)
+    ];
+    els.queueList.innerHTML = rows.length ? rows.join('') : '<div class="text-xs text-dim">Queue is empty.</div>';
+    renderCatalog();
+  }
+
+  function renderProfileForm() {
+    document.getElementById('prof-name').value = profile.displayName || '';
+    document.getElementById('prof-tempo').value = profile.preferredTempo || 1.0;
+    document.getElementById('prof-tempo-val').textContent = `${Number(profile.preferredTempo || 1).toFixed(2)}x`;
+    document.getElementById('prof-key').value = profile.preferredKey || 0;
+    document.getElementById('prof-key-val').textContent = `${(profile.preferredKey || 0) > 0 ? '+' : ''}${profile.preferredKey || 0} st`;
+    document.getElementById('prof-fav-count').textContent = (profile.favorites || []).length;
+
+    const curAvatar = profile.avatar || '🎤';
+    document.querySelectorAll('#avatar-picker .avatar-chip').forEach((btn) => {
+      btn.classList.toggle('selected', btn.dataset.avatar === curAvatar);
+    });
+    const curColor = profile.badgeColor || 'gold';
+    document.querySelectorAll('#badge-color-picker .color-chip').forEach((btn) => {
+      btn.classList.toggle('selected', btn.dataset.color === curColor);
+    });
+  }
+
+  function connectAndJoin(code, name) {
+    const cleanCode = code.trim().toUpperCase();
+    const cleanName = name.trim() || 'Guest Singer';
+    if (!cleanCode) {
+      els.joinError.textContent = 'Enter a 4-letter room code first.';
+      els.joinError.classList.remove('hidden');
+      return;
+    }
+
+    els.joinError.classList.add('hidden');
+    currentCode = cleanCode;
+    profile.displayName = cleanName;
+    localStorage.setItem('karaoke_last_room', cleanCode);
+    localStorage.setItem('karaoke_guest_name', cleanName);
+
+    if (ws) {
+      try { ws.close(); } catch {}
+    }
+
+    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    ws = new WebSocket(`${proto}//${window.location.host}`);
+
+    ws.addEventListener('open', () => {
+      sendWs({
+        type: 'GUEST_JOIN',
+        code: cleanCode,
+        guestId,
+        name: cleanName,
+        sessionToken,
+        avatar: profile.avatar || '🎤',
+        badgeColor: profile.badgeColor || 'gold'
+      });
+    });
+
+    ws.addEventListener('message', (event) => {
+      let msg;
+      try { msg = JSON.parse(event.data); } catch { return; }
+
+      if (msg.type === 'SESSION') {
+        sessionToken = msg.token || sessionToken;
+        if (sessionToken) localStorage.setItem('sundayroom.sing.guest.token', sessionToken);
+      } else if (msg.type === 'ROOM_STATE') {
+        roomState = msg.room;
+        if (Array.isArray(msg.catalog)) catalog = msg.catalog;
+        if (Array.isArray(msg.library)) localLibrary = msg.library;
+        els.joinScreen.classList.add('hidden');
+        els.remoteScreen.classList.remove('hidden');
+        renderRoom();
+      } else if (msg.type === 'PROFILE_DATA' && msg.profile) {
+        profile = { ...profile, ...msg.profile };
+        renderProfileForm();
+        renderCatalog();
+        if (roomState) renderRoom();
+      } else if (msg.type === 'COOLDOWN') {
+        cooldownUntil = Date.now() + (msg.remainingMs || 30000);
+        toast(`FX Cooldown: wait ${Math.ceil((msg.remainingMs || 1000) / 1000)}s`);
+      } else if (msg.type === 'HOT_POTATO_ASSIGN') {
+        if (msg.guestId === guestId) {
+          els.hotPotatoOverlay.classList.remove('hidden');
+          if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 400]);
+        } else {
+          toast(`Hot Potato Mic -> ${msg.name}!`);
+        }
+      } else if (msg.type === 'CALLOUT_PROMPT') {
+        toast(`STAGE: ${msg.prompt}`);
+      } else if (msg.type === 'ERROR') {
+        if (els.remoteScreen.classList.contains('hidden')) {
+          els.joinError.textContent = msg.message;
+          els.joinError.classList.remove('hidden');
+        } else {
+          toast(msg.message);
+        }
+      }
+    });
+  }
+
+  // Cooldown badge ticker
+  setInterval(() => {
+    const rem = Math.max(0, cooldownUntil - Date.now());
+    if (rem > 0) {
+      els.cooldownBadge.textContent = `${Math.ceil(rem / 1000)}s wait`;
+    } else {
+      els.cooldownBadge.textContent = 'Ready';
+    }
+  }, 500);
+
+  // Join button
+  document.getElementById('btn-join-room').addEventListener('click', () => {
+    connectAndJoin(els.codeInput.value, els.nameInput.value);
+  });
+  els.nameInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') connectAndJoin(els.codeInput.value, els.nameInput.value);
+  });
+
+  // Bottom navigation
+  document.querySelectorAll('.nav-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
+      document.querySelectorAll('.remote-tab').forEach((t) => t.classList.add('hidden'));
+      btn.classList.add('active');
+      document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
+    });
+  });
+
+  // Catalog search & actions
+  els.catalogSearch.addEventListener('input', renderCatalog);
+  document.getElementById('btn-filter-local')?.addEventListener('click', (e) => {
+    localOnly = !localOnly;
+    e.currentTarget.classList.toggle('active-toggle', localOnly);
+    renderCatalog();
+  });
+  document.getElementById('btn-filter-favs').addEventListener('click', (e) => {
+    favoritesOnly = !favoritesOnly;
+    e.currentTarget.classList.toggle('active-toggle', favoritesOnly);
+    renderCatalog();
+  });
+
+  els.catalogList.addEventListener('click', (e) => {
+    const favId = e.target.getAttribute('data-fav');
+    if (favId) {
+      const set = new Set(profile.favorites || []);
+      if (set.has(favId)) set.delete(favId);
+      else set.add(favId);
+      profile.favorites = Array.from(set);
+      sendWs({ type: 'SAVE_PROFILE', favorites: profile.favorites });
+      renderCatalog();
+      return;
+    }
+
+    const songId = e.target.getAttribute('data-queue');
+    if (songId) {
+      sendWs({
+        type: 'QUEUE_SONG',
+        songId,
+        mode: document.getElementById('queue-mode-select').value,
+        partnerName: document.getElementById('queue-partner-input').value.trim(),
+        dedication: document.getElementById('queue-dedication-input').value.trim()
+      });
+      document.getElementById('queue-dedication-input').value = '';
+      toast('Added to the queue (+15 pts)!');
+    }
+  });
+
+  document.getElementById('btn-guest-mystery').addEventListener('click', () => {
+    sendWs({ type: 'QUEUE_MYSTERY' });
+    toast('Mystery Roulette queued (+25 pts)!');
+  });
+
+  document.getElementById('btn-toggle-custom').addEventListener('click', () => {
+    document.getElementById('custom-song-box').classList.toggle('hidden');
+  });
+
+  // Guest yt-dlp Song Downloader
+  async function checkGuestYtDlp() {
+    const badge = document.getElementById('guest-ytdlp-badge');
+    if (!badge) return;
+    try {
+      const res = await fetch('/api/downloader/status');
+      const data = await res.json();
+      badge.textContent = data.available ? 'Ready' : 'Not Installed';
+      badge.className = data.available ? 'badge badge-teal' : 'badge';
+    } catch {}
+  }
+  document.getElementById('btn-toggle-ytdlp')?.addEventListener('click', () => {
+    const box = document.getElementById('guest-ytdlp-box');
+    box?.classList.toggle('hidden');
+    if (box && !box.classList.contains('hidden')) checkGuestYtDlp();
+  });
+  document.getElementById('btn-guest-ytdlp-fetch')?.addEventListener('click', async () => {
+    const inp = document.getElementById('guest-ytdlp-input');
+    const st = document.getElementById('guest-ytdlp-status');
+    const btn = document.getElementById('btn-guest-ytdlp-fetch');
+    const queryOrUrl = (inp?.value || '').trim();
+    if (!queryOrUrl) return toast('Enter a karaoke search or URL');
+
+    btn.disabled = true;
+    if (st) st.textContent = 'Starting PC download...';
+    try {
+      const res = await fetch('/api/downloader/fetch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-SundayRoom-Session': sessionToken },
+        body: JSON.stringify({
+          queryOrUrl,
+          mode: 'video',
+          roomCode: roomState?.code || currentCode,
+          singerName: profile.displayName || 'Guest',
+          autoQueue: true
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Download failed');
+      for (let i = 0; i < 120; i++) {
+        await new Promise((r) => setTimeout(r, 1200));
+        const jr = await fetch(`/api/downloader/${encodeURIComponent(data.jobId)}`, { headers: { 'X-SundayRoom-Session': sessionToken } });
+        const job = await jr.json();
+        if (st) st.textContent = `Downloading on PC: ${job.progress || 0}%`;
+        if (job.status === 'ready') {
+          if (st) st.textContent = `Queued onto TV stage: ${job.title}`;
+          if (inp) inp.value = '';
+          toast(`Downloaded & queued: ${job.title}`);
+          btn.disabled = false;
+          return;
+        }
+        if (job.status === 'error') throw new Error(job.error || 'Download failed');
+      }
+      throw new Error('Download timed out');
+    } catch (err) {
+      if (st) st.textContent = err.message;
+      toast(err.message);
+      btn.disabled = false;
+    }
+  });
+
+  document.getElementById('btn-submit-custom').addEventListener('click', () => {
+    const title = document.getElementById('custom-title').value.trim();
+    const artist = document.getElementById('custom-artist').value.trim();
+    const raw = document.getElementById('custom-lyrics').value.trim();
+    if (!title) return toast('Enter a song title');
+    const isLrc = /\[\d{1,2}:\d{2}/.test(raw);
+    sendWs({
+      type: 'QUEUE_SONG',
+      title,
+      artist,
+      lrcText: isLrc ? raw : undefined,
+      customLyrics: isLrc ? undefined : raw
+    });
+    document.getElementById('custom-song-box').classList.add('hidden');
+    toast('Custom song queued!');
+  });
+
+  // Floating Reaction Cannon
+  document.querySelectorAll('#reaction-cannon .reaction-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const emoji = btn.dataset.reaction;
+      sendWs({ type: 'REACTION_BURST', emoji });
+      if (navigator.vibrate) navigator.vibrate(15);
+      toast(`Launched ${emoji} onto TV Stage (+2 pts)!`);
+    });
+  });
+
+  // FX & Sabotage buttons
+  document.querySelectorAll('.fx-card[data-event]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const ev = btn.dataset.event;
+      sendWs({ type: 'CROWD_EVENT', event: ev });
+      if (btn.classList.contains('sabotage')) {
+        cooldownUntil = Date.now() + 30000;
+      }
+      toast(`Sent ${ev}!`);
+    });
+  });
+
+  document.getElementById('btn-choir-swell').addEventListener('click', () => {
+    sendWs({ type: 'CHOIR_SWELL' });
+    toast('Choir Swell boosted (+15 pts)!');
+  });
+  document.getElementById('btn-turn-chair').addEventListener('click', () => {
+    sendWs({ type: 'TURN_CHAIR' });
+    toast('You turned your chair!');
+  });
+  document.getElementById('btn-guest-roleswap').addEventListener('click', () => {
+    sendWs({ type: 'ROLE_SWAP' });
+    toast('Role-Swap triggered!');
+  });
+  document.getElementById('btn-vote-skip').addEventListener('click', () => {
+    sendWs({ type: 'VOTE_SKIP' });
+    toast('Voted Radio Edit Skip');
+  });
+
+  // Rhythm Pads, Mad Libs, Dedications, Battle Votes
+  document.querySelectorAll('.rhythm-pad').forEach((pad) => {
+    pad.addEventListener('click', () => {
+      const inst = pad.dataset.pad;
+      localPadClick(inst);
+      sendWs({ type: 'RHYTHM_HIT', instrument: inst });
+    });
+  });
+
+  document.getElementById('btn-send-madlib').addEventListener('click', () => {
+    const target = document.getElementById('madlib-target').value.trim();
+    const replacement = document.getElementById('madlib-replace').value.trim();
+    if (!target || !replacement) return toast('Enter both target & replacement words');
+    sendWs({ type: 'ADD_MADLIB', target, replacement });
+    document.getElementById('madlib-target').value = '';
+    document.getElementById('madlib-replace').value = '';
+    toast(`Swapped "${target}" -> "${replacement}" (+10 pts)!`);
+  });
+
+  document.getElementById('btn-send-dedication').addEventListener('click', () => {
+    const text = document.getElementById('dedication-input').value.trim();
+    if (!text) return;
+    sendWs({ type: 'SEND_DEDICATION', text });
+    document.getElementById('dedication-input').value = '';
+    toast('Dedication sent to TV Stage (+5 pts)!');
+  });
+
+  document.getElementById('btn-vote-a').addEventListener('click', () => {
+    sendWs({ type: 'BATTLE_VOTE', team: 'A' });
+    toast('Voted for Team A (+5 pts)!');
+  });
+  document.getElementById('btn-vote-b').addEventListener('click', () => {
+    sendWs({ type: 'BATTLE_VOTE', team: 'B' });
+    toast('Voted for Team B (+5 pts)!');
+  });
+
+  // Profile tab — Avatar & Badge Color pickers + Tempo/Key
+  document.querySelectorAll('#avatar-picker .avatar-chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      profile.avatar = btn.dataset.avatar;
+      localStorage.setItem('karaoke_guest_avatar', profile.avatar);
+      renderProfileForm();
+    });
+  });
+  document.querySelectorAll('#badge-color-picker .color-chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      profile.badgeColor = btn.dataset.color;
+      localStorage.setItem('karaoke_guest_color', profile.badgeColor);
+      renderProfileForm();
+    });
+  });
+
+  document.getElementById('prof-tempo').addEventListener('input', (e) => {
+    document.getElementById('prof-tempo-val').textContent = `${Number(e.target.value).toFixed(2)}x`;
+  });
+  document.getElementById('prof-key').addEventListener('input', (e) => {
+    document.getElementById('prof-key-val').textContent = `${e.target.value > 0 ? '+' : ''}${e.target.value} st`;
+  });
+  document.getElementById('btn-save-profile').addEventListener('click', () => {
+    const displayName = document.getElementById('prof-name').value.trim() || profile.displayName;
+    const preferredTempo = Number(document.getElementById('prof-tempo').value);
+    const preferredKey = Number(document.getElementById('prof-key').value);
+    localStorage.setItem('karaoke_guest_name', displayName);
+    localStorage.setItem('karaoke_guest_avatar', profile.avatar || '🎤');
+    localStorage.setItem('karaoke_guest_color', profile.badgeColor || 'gold');
+    sendWs({
+      type: 'SAVE_PROFILE',
+      displayName,
+      avatar: profile.avatar || '🎤',
+      badgeColor: profile.badgeColor || 'gold',
+      preferredTempo,
+      preferredKey,
+      favorites: profile.favorites
+    });
+    toast('Profile & avatar saved!');
+  });
+
+  document.getElementById('btn-leave-room').addEventListener('click', () => {
+    if (ws) ws.close();
+    els.remoteScreen.classList.add('hidden');
+    els.joinScreen.classList.remove('hidden');
+  });
+
+  document.getElementById('btn-dismiss-hotpotato').addEventListener('click', () => {
+    els.hotPotatoOverlay.classList.add('hidden');
+  });
+
+  renderProfileForm();
+
+  // Auto-reconnect if ?room= is present and we already have a name
+  if (new URLSearchParams(window.location.search).get('room') && profile.displayName) {
+    connectAndJoin(currentCode, profile.displayName);
+  }
+})();

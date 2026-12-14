@@ -1,0 +1,31 @@
+{
+  "name": "karaoke-mvp-desktop",
+  "version": "10.0.0",
+  "description": "Native Electron TV Kiosk wrapper for karaoke-mvp v10.0 Gold Edition with embedded server and karaoke.local mDNS.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "start:kiosk": "KARAOKE_KIOSK=1 electron .",
+    "dist:win": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.karaokemvp.gold",
+    "productName": "Karaoke MVP Gold",
+    "win": {
+      "target": ["nsis", "portable"]
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "../server.js",
+      "../lib/**/*",
+      "../public/**/*",
+      "../sample-lyrics/**/*",
+      "../stem-worker/**/*"
+    ]
+  }
+}

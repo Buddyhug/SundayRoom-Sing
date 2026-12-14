@@ -1,0 +1,29 @@
+.music-server-status { color: var(--muted); font-size: .82rem; margin-left: auto; }
+.music-page { margin: 0 auto; max-width: 1440px; padding: clamp(28px, 5vw, 72px) clamp(18px, 4vw, 60px) 120px; }
+.music-hero { align-items: end; display: flex; gap: 30px; justify-content: space-between; margin-bottom: 34px; }
+.music-hero h1 { font-size: clamp(2.2rem, 6vw, 5.7rem); letter-spacing: -.065em; line-height: .95; margin: 10px 0 16px; }
+.music-hero h1 span { color: var(--pink); }
+.music-hero p { color: var(--muted); line-height: 1.6; margin: 0; max-width: 700px; }
+.music-capabilities { background: rgba(99,230,189,.08); border: 1px solid rgba(99,230,189,.24); border-radius: 16px; color: var(--green); line-height: 1.5; max-width: 270px; padding: 14px; }
+.music-summary { color: var(--muted); font-size: .82rem; margin: 18px 0; }
+.music-handoff { margin-top: 20px; }
+.music-handoff p { color: var(--muted); line-height: 1.6; margin: 10px 0 18px; max-width: 900px; }
+.music-handoff .stage-controls { flex-wrap: wrap; }
+.music-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.music-card { background: linear-gradient(155deg, var(--surface-3), rgba(32,39,66,.45)); border: 1px solid var(--border); border-radius: 17px; display: flex; flex-direction: column; min-height: 210px; padding: 16px; position: relative; }
+.music-card::before { background: linear-gradient(135deg, var(--blue), var(--pink)); content: ""; height: 5px; inset: 0 0 auto; position: absolute; }
+.music-card h2 { font-size: 1.05rem; line-height: 1.15; margin: 14px 0 5px; }
+.music-card p { color: var(--muted); font-size: .82rem; margin: 0; }
+.music-card .music-meta { color: var(--violet); font-size: .74rem; margin-top: auto; padding: 18px 0 11px; }
+.music-card .stage-controls { flex-wrap: wrap; margin-top: 0; }
+.music-card button { flex: 1 1 110px; font-size: .76rem; padding: 8px 10px; }
+.music-card button:disabled { cursor: wait; opacity: .6; }
+.music-help { margin-top: 20px; }
+.music-help h2 { margin-top: 8px; }
+.music-help p { color: var(--muted); line-height: 1.6; max-width: 900px; }
+.music-preview { background: var(--surface-2); bottom: 0; box-shadow: 0 -10px 30px rgba(0,0,0,.35); display: block; left: 0; padding: 10px 18px; position: fixed; width: 100%; z-index: 5; }
+@media (max-width: 700px) {
+  .music-hero { align-items: start; flex-direction: column; }
+  .music-capabilities { max-width: none; width: 100%; }
+  .music-server-status { order: 3; width: 100%; }
+}

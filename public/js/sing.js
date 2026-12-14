@@ -1,0 +1,1553 @@
+'use strict';
+
+(() => {
+  const params = new URLSearchParams(window.location.search);
+  const initialMode = params.get('mode') === 'guest' ? 'guest' : 'host';
+  const storageKey = 'sundayroom.sing.';
+  const state = {
+    mode: initialMode,
+    ws: null,
+    connected: false,
+    reconnect: true,
+    token: localStorage.getItem(`${storageKey}${initialMode}.token`) || '',
+    code: params.get('room') || localStorage.getItem(`${storageKey}${initialMode}.code`) || '',
+    name: localStorage.getItem(`${storageKey}guest.name`) || '',
+    room: null,
+    catalog: [],
+    library: [],
+    profile: null,
+    search: '',
+    genre: '',
+    language: '',
+    difficulty: '',
+    format: '',
+    duetOnly: false,
+    dedication: '',
+    partnerName: localStorage.getItem(`${storageKey}guest.partner`) || '',
+    favoriteOnly: false,
+    playback: { startedAt: 0, mediaId: '', queueId: '', demo: false, lastSyncAt: 0, mediaError: '' },
+    phoneMic: { active: false, stream: null, context: null, source: null, analyser: null, timer: null, peer: null, audioEnabled: false },
+    vocalRange: loadSavedVocalRange(),
+    remoteMic: null,
+    stageOutputProfile: localStorage.getItem('karaoke_audio_output_profile') === 'network' ? 'network' : 'direct',
+    stageOffsetMs: Number.isFinite(Number(localStorage.getItem('karaoke_lyric_offset_ms'))) ? Math.max(-1500, Math.min(1500, Number(localStorage.getItem('karaoke_lyric_offset_ms')))) : 0,
+    stageTempo: Number.isFinite(Number(localStorage.getItem('karaoke_stage_tempo'))) ? Math.max(0.75, Math.min(1.25, Number(localStorage.getItem('karaoke_stage_tempo')))) : 1,
+    soundcheck: {
+      active: false,
+      status: 'Mic monitoring is muted by default.',
+      latency: 'Browser latency not measured.',
+      micId: localStorage.getItem('karaoke_soundcheck_mic') || '',
+      mic2Id: localStorage.getItem('karaoke_soundcheck_mic2') || '',
+      outputId: localStorage.getItem('karaoke_soundcheck_output') || '',
+      devices: { inputs: [], outputs: [] },
+      range1: loadSoundcheckRange(1),
+      range2: loadSoundcheckRange(2)
+    }
+  };
+
+  const screen = document.getElementById('screen');
+  const connectionBadge = document.getElementById('connectionBadge');
+  const toast = document.getElementById('toast');
+  let toastTimer = null;
+  let syncTestContext = null;
+  let connectionAttempt = 0;
+  const phoneAudioPeers = new Map();
+  let stageCdgPlayer = null;
+  let stageCdgCanvas = null;
+  let stageCdgKey = '';
+  let stageCdgBuffer = null;
+  let stageCdgBufferKey = '';
+  let hostAudioEngine = null;
+  let hostSoundcheckTimer = null;
+  let soundcheckDevicesLoaded = false;
+  let soundcheckDeviceListenerBound = false;
+
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>'"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
+  }
+
+  function normalizeVocalRange(value) {
+    return window.KaraokeVocalRange?.normalize ? window.KaraokeVocalRange.normalize(value) : { lowHz: 0, highHz: 0, sampleCount: 0, updatedAt: '' };
+  }
+
+  function vocalRangeStorageKey() {
+    const guestId = localStorage.getItem(`${storageKey}guest.id`) || 'anonymous';
+    return `${storageKey}guest.${guestId}.vocal-range`;
+  }
+
+  function soundcheckRangeStorageKey(channel) {
+    return `${storageKey}host.soundcheck-range-${channel}`;
+  }
+
+  function readStoredVocalRange(key) {
+    try {
+      return normalizeVocalRange(JSON.parse(localStorage.getItem(key) || 'null'));
+    } catch {
+      return normalizeVocalRange(null);
+    }
+  }
+
+  function loadSavedVocalRange() {
+    return readStoredVocalRange(vocalRangeStorageKey());
+  }
+
+  function loadSoundcheckRange(channel) {
+    return readStoredVocalRange(soundcheckRangeStorageKey(channel));
+  }
+
+  function persistVocalRange() {
+    localStorage.setItem(vocalRangeStorageKey(), JSON.stringify(normalizeVocalRange(state.vocalRange)));
+  }
+
+  function persistSoundcheckRange(channel) {
+    localStorage.setItem(soundcheckRangeStorageKey(channel), JSON.stringify(normalizeVocalRange(state.soundcheck[`range${channel}`])));
+  }
+
+  function describeRangeValue(value) {
+    return window.KaraokeVocalRange?.describe
+      ? window.KaraokeVocalRange.describe(value)
+      : { label: 'Not measured', detail: 'Sing a few clear notes with the phone mic enabled.' };
+  }
+
+  function describeVocalRange() {
+    return describeRangeValue(state.vocalRange);
+  }
+
+  function setStatus(label, status = '') {
+    connectionBadge.className = `connection ${status}`;
+    connectionBadge.innerHTML = `<span class="status-dot"></span><span>${escapeHtml(label)}</span>`;
+  }
+
+  function showToast(message) {
+    toast.textContent = message;
+    toast.classList.add('visible');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('visible'), 3600);
+  }
+
+  function saveSession(payload) {
+    if (!payload.token) return;
+    state.token = payload.token;
+    state.code = payload.roomCode || state.code;
+    localStorage.setItem(`${storageKey}${state.mode}.token`, state.token);
+    localStorage.setItem(`${storageKey}${state.mode}.code`, state.code);
+    if (payload.guestId) {
+      localStorage.setItem(`${storageKey}guest.id`, payload.guestId);
+      const savedRange = loadSavedVocalRange();
+      if (state.vocalRange.sampleCount < savedRange.sampleCount) state.vocalRange = savedRange;
+    }
+  }
+
+  function socketUrl() {
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    return `${protocol}//${window.location.host}`;
+  }
+
+  function send(message) {
+    if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
+      showToast('Waiting for the room connection.');
+      return;
+    }
+    const payload = { ...message };
+    if (state.token && !payload.sessionToken) payload.sessionToken = state.token;
+    state.ws.send(JSON.stringify(payload));
+  }
+
+  function connect() {
+    state.reconnect = true;
+    const attempt = ++connectionAttempt;
+    if (state.ws) {
+      const previousSocket = state.ws;
+      state.ws = null;
+      previousSocket.close();
+    }
+    setStatus('Connecting');
+    const socket = new WebSocket(socketUrl());
+    state.ws = socket;
+    socket.addEventListener('open', () => {
+      if (state.ws !== socket || attempt !== connectionAttempt) return;
+      state.connected = true;
+      setStatus('Connected', 'online');
+      if (state.mode === 'host') {
+        send({ type: 'HOST_CREATE_ROOM', code: state.code || undefined });
+      } else if (state.code) {
+        send({
+          type: 'GUEST_JOIN',
+          code: state.code,
+          guestId: localStorage.getItem(`${storageKey}guest.id`) || undefined,
+          name: state.name || 'Singer'
+        });
+      }
+    });
+    socket.addEventListener('message', (event) => {
+      if (state.ws !== socket || attempt !== connectionAttempt) return;
+      let message;
+      try { message = JSON.parse(event.data); } catch { return; }
+      if (message.type === 'SESSION') {
+        saveSession(message);
+        if (state.mode === 'host') render();
+      }
+      if (message.type === 'PROFILE_DATA') {
+        state.profile = message.profile;
+        const savedRange = normalizeVocalRange(message.profile?.vocalRange);
+        if (state.vocalRange.sampleCount < savedRange.sampleCount) {
+          state.vocalRange = savedRange;
+          persistVocalRange();
+        }
+        if (state.mode === 'guest') render();
+      }
+      if (message.type === 'ROOM_STATE') {
+        const previousQueueId = state.room?.nowPlaying?.queueId || '';
+        state.room = message.room;
+        state.catalog = Array.isArray(message.catalog) ? message.catalog : state.catalog;
+        state.library = Array.isArray(message.library) ? message.library : state.library;
+        if (previousQueueId !== (state.room?.nowPlaying?.queueId || '')) {
+          state.playback = { startedAt: 0, mediaId: '', queueId: '', demo: false, lastSyncAt: 0, mediaError: '' };
+        }
+        if (state.room?.code) {
+          state.code = state.room.code;
+          localStorage.setItem(`${storageKey}${state.mode}.code`, state.code);
+        }
+        render();
+      }
+      if (message.type === 'PLAYBACK_STATE' && state.room) {
+        state.room.playback = message.playback;
+        if (state.playback.demo && state.playback.queueId === message.playback.queueId) {
+          state.playback.startedAt = Date.now() - Number(message.playback.positionSec || 0) * 1000;
+        }
+        updateStageControls();
+        updateStageClock();
+      }
+      if (message.type === 'PHONE_MIC_STATE' && state.mode === 'host') {
+        state.remoteMic = message.active ? message : null;
+        refreshRemoteMicPanel();
+      }
+      if (message.type === 'PHONE_MIC_SIGNAL') handlePhoneMicSignal(message);
+      if (message.type === 'SONG_WRAPUP') showToast(message.wrapup?.scoringStatus === 'unscored' ? 'Song wrapped — crowd hype only.' : 'Song wrapped.');
+      if (message.type === 'ERROR') showToast(message.message || 'The room rejected that action.');
+    });
+    socket.addEventListener('close', () => {
+      if (state.ws !== socket || attempt !== connectionAttempt) return;
+      state.ws = null;
+      state.connected = false;
+      setStatus('Offline', 'offline');
+      if (state.reconnect) window.setTimeout(() => { if (!state.connected && state.reconnect) connect(); }, 1800);
+    });
+    socket.addEventListener('error', () => {
+      if (state.ws === socket) setStatus('Connection error', 'offline');
+    });
+  }
+
+  function songCard(song, actionLabel = 'Request song') {
+    const isLibrary = Boolean(song.isLocalMedia || String(song.id || '').startsWith('lib_'));
+    const id = escapeHtml(song.id || '');
+    const favorite = state.profile?.favorites?.includes(song.id);
+    const capabilities = [formatLabel(trackFormat(song))];
+    if (song.hasLrc || (!isLibrary && Array.isArray(song.lines) && song.lines.length)) capabilities.push('Timed lyrics');
+    if (song.duetFriendly) capabilities.push('Duet-ready');
+    if (song.bilingual) capabilities.push('Bilingual');
+    const capabilityMarkup = capabilities.map((capability) => `<span class="song-capability">${escapeHtml(capability)}</span>`).join('');
+    const queueButton = (mode, label, className = 'primary-button') => '<button class="' + className + '" data-action="queue" data-song-id="' + id + '" data-library="' + (isLibrary ? 'true' : 'false') + '" data-mode="' + mode + '">' + label + '</button>';
+    const queueControls = state.mode === 'guest' && song.duetFriendly
+      ? '<div class="song-actions">' + queueButton('single', actionLabel) + queueButton('duet', 'Request duet', 'ghost-button') + '</div>'
+      : queueButton('single', actionLabel);
+    const favoriteButton = state.mode === 'guest'
+      ? `<button class="favorite-button${favorite ? ' active' : ''}" data-action="toggle-favorite" data-song-id="${id}" aria-label="${favorite ? 'Remove from favorites' : 'Add to favorites'}" aria-pressed="${favorite ? 'true' : 'false'}">★</button>`
+      : '';
+    return `<article class="song-card">
+      ${favoriteButton}
+      <h3>${escapeHtml(song.title || 'Untitled')}</h3>
+      <p>${escapeHtml(song.artist || 'Local track')}</p>
+      <div class="song-meta">${isLibrary ? 'Authorized local media' : 'Demo lyric fixture'} · ${escapeHtml(song.language || song.genre || 'Sing')}</div>
+      <div class="song-capabilities" aria-label="Track capabilities">${capabilityMarkup}</div>
+      ${queueControls}
+    </article>`;
+  }
+
+  function isLocalTrack(track) {
+    return Boolean(track?.isLocalMedia || String(track?.id || '').startsWith('lib_'));
+  }
+
+  function isVideoTrack(track) {
+    return track?.mediaType === 'video' || /\.(mp4|webm|mkv)$/i.test(String(track?.ext || ''));
+  }
+
+  function trackFormat(track) {
+    if (!isLocalTrack(track)) return 'demo';
+    if (track?.hasCdg || track?.cdgUrl) return 'cdg';
+    if (isVideoTrack(track)) return 'video';
+    return 'audio';
+  }
+
+  function formatLabel(format) {
+    return ({ audio: 'Audio', video: 'Video', cdg: 'CD+G', demo: 'Demo' })[format] || format;
+  }
+
+  function localTrackUrl(track) {
+    return `/media/${encodeURIComponent(track.id)}`;
+  }
+
+  function filteredSongs(songs) {
+    const query = state.search.trim().toLowerCase();
+    return songs.filter((song) => {
+      const matchesQuery = !query || [song.title, song.artist, song.genre, song.language].some((value) => String(value || '').toLowerCase().includes(query));
+      const matchesGenre = !state.genre || song.genre === state.genre;
+      const matchesLanguage = !state.language || song.language === state.language;
+      const matchesDifficulty = !state.difficulty || song.difficulty === state.difficulty;
+      const matchesFormat = !state.format || trackFormat(song) === state.format;
+      const matchesDuet = !state.duetOnly || Boolean(song.duetFriendly);
+      const matchesFavorites = !state.favoriteOnly || state.profile?.favorites?.includes(song.id);
+      return matchesQuery && matchesGenre && matchesLanguage && matchesDifficulty && matchesFormat && matchesDuet && matchesFavorites;
+    });
+  }
+
+  function filterOptions(songs, field, emptyLabel) {
+    const values = Array.from(new Set(songs.map((song) => song[field]).filter(Boolean))).sort();
+    return `<option value="">${escapeHtml(emptyLabel)}</option>${values.map((value) => `<option value="${escapeHtml(value)}" ${state[field] === value ? 'selected' : ''}>${escapeHtml(value)}</option>`).join('')}`;
+  }
+
+  function formatOptions(songs) {
+    const formats = Array.from(new Set(songs.map((song) => trackFormat(song)))).sort();
+    return `<option value="">All formats</option>${formats.map((format) => `<option value="${escapeHtml(format)}" ${state.format === format ? 'selected' : ''}>${escapeHtml(formatLabel(format))}</option>`).join('')}`;
+  }
+
+  function hasActiveFilters() {
+    return state.search || state.genre || state.language || state.difficulty || state.format || state.duetOnly || state.favoriteOnly;
+  }
+
+  function songBrowserControls(includeSetlist = false) {
+    const setlistButton = includeSetlist
+      ? '<button class="ghost-button" type="button" data-action="queue-setlist">Queue visible setlist · max 8</button>'
+      : '';
+    const songs = [...state.library, ...state.catalog];
+    const clearButton = hasActiveFilters() ? '<button class="ghost-button" type="button" data-action="clear-filters">Clear filters</button>' : '';
+    return `<form class="search-row" data-form="search"><input name="query" type="search" placeholder="Search title, artist, genre" value="${escapeHtml(state.search)}" aria-label="Search songs" /><select name="genre" data-filter-genre data-filter-key="genre" aria-label="Filter by genre">${filterOptions(songs, 'genre', 'All genres')}</select><select name="language" data-filter-key="language" aria-label="Filter by language">${filterOptions(songs, 'language', 'All languages')}</select><select name="difficulty" data-filter-key="difficulty" aria-label="Filter by difficulty">${filterOptions(songs, 'difficulty', 'All difficulties')}</select><select name="format" data-filter-key="format" aria-label="Filter by format">${formatOptions(songs)}</select><label class="filter-toggle"><input name="duetOnly" type="checkbox" data-filter-key="duetOnly" ${state.duetOnly ? 'checked' : ''} /> Duet-ready</label><button class="ghost-button" type="submit">Search</button>${clearButton}${setlistButton}</form>`;
+  }
+
+  function browseCatalog(songs) {
+    return hasActiveFilters() ? songs : songs.slice(0, 8);
+  }
+
+  function songGrid(songs, actionLabel) {
+    const visible = filteredSongs(songs);
+    if (!visible.length) return '<div class="muted-box">No songs match this view yet. Try another search or clear the favorites filter.</div>';
+    return `<div class="library-grid">${visible.map((song) => songCard(song, actionLabel)).join('')}</div>`;
+  }
+
+  function profileMarkup() {
+    const profile = state.profile || {};
+    const vocalRange = describeVocalRange();
+    const avatars = ['🎤', '🎸', '👑', '🌟', '🔥', '🎧', '🦊', '🚀', '⚡', '🎷'];
+    const badgeColors = ['gold', 'coral', 'teal', 'emerald', 'amber'];
+    const keyOptions = Array.from({ length: 13 }, (_, index) => index - 6).map((key) => `<option value="${key}" ${Number(profile.preferredKey || 0) === key ? 'selected' : ''}>${key > 0 ? `+${key}` : key} semitones</option>`).join('');
+    return `<form class="form-stack" data-form="profile">
+      <div class="profile-preview"><span class="profile-avatar">${escapeHtml(profile.avatar || '🎤')}</span><div><strong>${escapeHtml(profile.displayName || state.name || 'Singer')}</strong><small>${profile.favorites?.length || 0} saved favorites</small></div></div>
+      <label class="field-label">Stage name<input name="displayName" maxlength="30" value="${escapeHtml(profile.displayName || state.name || '')}" required /></label>
+      <div class="form-row"><label class="field-label">Avatar<select name="avatar">${avatars.map((avatar) => `<option value="${avatar}" ${profile.avatar === avatar ? 'selected' : ''}>${avatar}</option>`).join('')}</select></label><label class="field-label">Badge<select name="badgeColor">${badgeColors.map((color) => `<option value="${color}" ${profile.badgeColor === color ? 'selected' : ''}>${color}</option>`).join('')}</select></label></div>
+      <label class="field-label">Preferred key<select name="preferredKey">${keyOptions}</select></label>
+      <div class="small-note">Key preference is saved for future compatible playback; imported-track key shifting is not active yet.</div>
+      <label class="field-label">Preferred tempo <span class="range-value" data-tempo-value>${Number(profile.preferredTempo || 1).toFixed(2)}×</span><input name="preferredTempo" type="range" min="0.7" max="1.4" step="0.05" value="${Number(profile.preferredTempo || 1)}" data-tempo-range /></label>
+      <div class="small-note">Observed vocal range: <strong data-profile-range>${escapeHtml(vocalRange.label)}</strong>. This is a local pitch snapshot, not a medical or full-range classification.</div>
+      <button class="primary-button" type="submit">Save singer profile</button>
+    </form>`;
+  }
+
+  function queueItem(item, pending = false) {
+    const guestId = localStorage.getItem(`${storageKey}guest.id`);
+    const canCancel = state.mode === 'guest' && item.guestId === guestId;
+    const actions = state.mode === 'host'
+      ? (pending
+        ? `<button class="primary-button" data-action="approve" data-queue-id="${escapeHtml(item.queueId)}">Approve</button><button class="danger-button" data-action="reject" data-queue-id="${escapeHtml(item.queueId)}">Reject</button>`
+        : `<button class="ghost-button" data-action="remove" data-queue-id="${escapeHtml(item.queueId)}">Remove</button>`)
+      : (canCancel ? `<button class="ghost-button" data-action="remove" data-queue-id="${escapeHtml(item.queueId)}">Cancel</button>` : '');
+    const dedication = item.dedication ? ` · “${escapeHtml(item.dedication)}”` : '';
+    const performanceMode = item.mode === 'duet' ? ` · Duet${item.partnerName ? ` with ${escapeHtml(item.partnerName)}` : ''}` : item.mode === 'multi' ? ' · Group' : '';
+    return `<li class="queue-item"><div><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.singerName || 'Singer')}${performanceMode} · ${pending ? 'Awaiting host approval' : 'Queued'}${dedication}</small></div><div class="item-actions">${actions}</div></li>`;
+  }
+
+  function roomCodeCard() {
+    const code = state.room?.code || state.code;
+    if (!code) return `<div class="muted-box">Create a room to reveal the join code and QR.</div>`;
+    return `<div class="room-card"><div><div class="eyebrow">Join this room</div><div class="room-code">${escapeHtml(code)}</div><div class="room-note">Scan the QR or enter the code at <strong>${escapeHtml(window.location.host)}/sing.html?mode=guest</strong>. Room codes discover rooms; signed sessions control them.</div><div class="stage-controls"><button class="ghost-button" data-action="copy-link">Copy guest link</button><a class="ghost-button" href="/music.html">Music Server</a><button class="ghost-button" data-action="reset-host">New room</button></div></div><div class="qr-wrap"><canvas id="qrCanvas" width="150" height="150" aria-label="Guest join QR code"></canvas></div></div>`;
+  }
+
+  function phoneMicMarkup() {
+    const active = state.phoneMic.active;
+    const audioSupported = Boolean(window.RTCPeerConnection);
+    let audioButton = active && audioSupported
+      ? `<button class="ghost-button" data-action="toggle-phone-audio">${state.phoneMic.audioEnabled ? 'Stop live mic audio' : 'Send live mic audio to Host Stage'}</button>`
+      : `<button class="ghost-button" type="button" disabled>${audioSupported ? 'Enable phone mic first' : 'Live mic audio unavailable'}</button>`;
+    if (state.mode === 'guest' && state.room?.nowPlaying?.mode === 'duet' && !state.room?.nowPlaying?.partnerName) {
+      audioButton += '<button class="primary-button" data-action="join-stage">Join current duet</button>';
+    }
+    return `<section class="panel section-gap"><div class="panel-header"><div><div class="eyebrow">Remote mic</div><h2>Use this phone as a mic</h2></div><span class="pill">${active ? 'Live' : 'Off'}</span></div><p class="small-note">The phone sends level and pitch summaries to the host for a pitch meter. Optional live audio is a direct/wired Host Stage feature only; do not monitor it through Sonos or another network speaker.</p><div class="stage-controls"><button class="primary-button" data-action="toggle-phone-mic">${active ? 'Stop phone mic' : 'Enable phone mic'}</button>${audioButton}</div><div class="small-note section-gap" data-phone-mic-status>${active ? (state.phoneMic.audioEnabled ? 'Mic audio is being sent to the host. Keep this page open while singing.' : 'Mic permission granted. Pitch and level summaries are live.') : 'Requires HTTPS or localhost and browser microphone permission.'}</div></section>`;
+  }
+
+  function vocalRangeMarkup() {
+    const summary = describeVocalRange();
+    const canSave = Boolean(state.profile) && state.vocalRange.sampleCount >= 3;
+    return `<section class="panel section-gap" id="vocalRangePanel"><div class="panel-header"><div><div class="eyebrow">Singer Lab</div><h2>Observed vocal range</h2></div><span class="pill" data-vocal-range-badge>${state.vocalRange.sampleCount ? `${state.vocalRange.sampleCount} samples` : 'Not measured'}</span></div><div class="range-snapshot"><strong data-vocal-range-summary>${escapeHtml(summary.label)}</strong><span data-vocal-range-detail>${escapeHtml(summary.detail)}</span></div><div class="small-note section-gap">Uses clear phone-mic pitch detections only. No audio is stored or uploaded, and the snapshot is not a medical or full-range classification.</div><div class="stage-controls section-gap"><button class="ghost-button" data-action="reset-vocal-range" type="button">Reset snapshot</button><button class="primary-button" data-action="save-vocal-range" type="button" ${canSave ? '' : 'disabled'}>Save to profile</button></div></section>`;
+  }
+
+  function updateVocalRangePanel() {
+    const panel = document.getElementById('vocalRangePanel');
+    if (!panel) return;
+    const summary = describeVocalRange();
+    const badge = panel.querySelector('[data-vocal-range-badge]');
+    const label = panel.querySelector('[data-vocal-range-summary]');
+    const detail = panel.querySelector('[data-vocal-range-detail]');
+    const save = panel.querySelector('[data-action="save-vocal-range"]');
+    if (badge) badge.textContent = state.vocalRange.sampleCount ? `${state.vocalRange.sampleCount} samples` : 'Not measured';
+    if (label) label.textContent = summary.label;
+    if (detail) detail.textContent = summary.detail;
+    if (save) save.disabled = !state.profile || state.vocalRange.sampleCount < 3;
+    const profileRange = screen.querySelector('[data-profile-range]');
+    if (profileRange) profileRange.textContent = summary.label;
+  }
+
+  function remoteMicAudioId(guestId) {
+    return `remoteMicAudio-${String(guestId || '').replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+  }
+
+  function attachRemoteMicAudio(guestId) {
+    const peer = phoneAudioPeers.get(guestId);
+    const audio = document.getElementById(remoteMicAudioId(guestId));
+    if (!peer || !audio) return;
+    if (peer.stream && audio.srcObject !== peer.stream) audio.srcObject = peer.stream;
+    audio.muted = !peer.outputEnabled;
+    if (peer.outputEnabled) audio.play().catch(() => {});
+  }
+
+  function refreshRemoteMicPanel() {
+    const panel = document.getElementById('remoteMicPanel');
+    if (panel) {
+      panel.outerHTML = remoteMicMarkup();
+      phoneAudioPeers.forEach((_, guestId) => attachRemoteMicAudio(guestId));
+    }
+  }
+
+  function remoteMicMarkup() {
+    const mic = state.remoteMic;
+    const fresh = mic && Date.now() - Number(mic.receivedAt || 0) < 2500;
+    if (!fresh) return '<section class="panel section-gap" id="remoteMicPanel"><div class="eyebrow">Remote mic</div><h2 style="margin-top:8px">No phone mic active</h2><div class="small-note section-gap">A guest can enable pitch and level updates from their phone. Playback stays on the host or Apple TV stage.</div></section>';
+    const level = Math.min(100, Math.round(Number(mic.level || 0) * 100));
+    const pitch = Number(mic.pitchHz || 0);
+    const peer = phoneAudioPeers.get(mic.guestId);
+    const audioControls = peer
+      ? `<div class="stage-controls section-gap"><button class="ghost-button" data-action="toggle-phone-audio" data-guest-id="${escapeHtml(mic.guestId)}">${peer.outputEnabled ? 'Mute phone audio' : 'Enable phone audio'}</button><audio id="${remoteMicAudioId(mic.guestId)}" class="remote-mic-audio" controls playsinline preload="none"></audio></div><div class="small-note">Live audio is direct/wired Host Stage only. Keep it muted when using Sonos/network speakers.</div>`
+      : '<div class="small-note section-gap">Pitch and level summaries are live. The guest can optionally send live audio for direct/wired Host Stage output.</div>';
+    return `<section class="panel section-gap" id="remoteMicPanel"><div class="panel-header"><div><div class="eyebrow">Remote mic</div><h2>${escapeHtml(mic.name || 'Singer')}</h2></div><span class="pill">Live</span></div><div class="small-note">Phone pitch input · ${pitch ? `${pitch} Hz` : 'Listening for pitch'}</div><div class="phone-mic-meter section-gap"><span style="width:${level}%"></span></div><div class="small-note">Level ${level}% · summaries only</div>${audioControls}</section>`;
+  }
+
+  function stageSyncMarkup() {
+    const networkPath = state.stageOutputProfile === 'network';
+    return `<div class="sync-controls"><label class="field-label">Output path<select data-stage-output-profile><option value="direct" ${!networkPath ? 'selected' : ''}>Direct / wired / HDMI</option><option value="network" ${networkPath ? 'selected' : ''}>Sonos / network speaker</option></select></label><label class="field-label">Lyric offset <span class="range-value" data-stage-offset-value>${state.stageOffsetMs >= 0 ? '+' : ''}${state.stageOffsetMs}ms</span><input data-stage-offset type="range" min="-1500" max="1500" step="50" value="${state.stageOffsetMs}" /></label><label class="field-label">Playback speed <span class="range-value" data-stage-tempo-value>${state.stageTempo.toFixed(2)}×</span><input data-stage-tempo type="range" min="0.75" max="1.25" step="0.05" value="${state.stageTempo}" /></label><div class="sync-test-row"><button class="ghost-button" data-action="sync-test" type="button">Play 4-beat sync test</button><span class="small-note" data-sync-test-status>Listen on the actual output, then tune the offset manually.</span></div><div class="small-note">Positive values delay lyrics relative to the room clock. Network speaker buffering is variable, so use the 4-beat test and tune this manually. Keep live mic monitoring local or off on Sonos.</div><div class="small-note">Playback speed affects authorized local media only. This browser path does not claim imported-track pitch shifting.</div></div>`;
+  }
+
+  function currentStage() {
+    const current = state.room?.nowPlaying;
+    if (!current) return `<div class="stage-content"><div class="eyebrow">Stage ready</div><h2 class="stage-title">Choose a song and make the room yours.</h2><p class="stage-artist">The host stage is the only playback authority in this first build.</p><div class="muted-box section-gap">No song is playing. Local media plays from the host PC; catalog cards are clearly marked demo lyric fixtures.</div></div>`;
+    const lines = Array.isArray(current.lines) ? current.lines : [];
+    const showBilingual = state.room?.settings?.bilingual !== false;
+    const lyricMarkup = lines.length ? lines.map((line, index) => {
+      const lineStart = Number(line.time) || 0;
+      const lineEnd = Math.max(lineStart + 0.8, Number(lines[index + 1]?.time || current.durationSec || lineStart + 5));
+      const lyricText = window.KaraokeLyrics?.renderWordFillHtml
+        ? window.KaraokeLyrics.renderWordFillHtml(line, 0, lineEnd, state.room?.madLibs || [])
+        : escapeHtml(line.text);
+      const part = line.part && line.part !== 'ALL' ? `<span class="lyric-part">${escapeHtml(line.part)}</span>` : '';
+      const phonetic = showBilingual && line.phonetic ? `<span class="lyric-annotation lyric-phonetic">${escapeHtml(line.phonetic)}</span>` : '';
+      const translation = showBilingual && line.translation ? `<span class="lyric-annotation lyric-translation">${escapeHtml(line.translation)}</span>` : '';
+      return `<div class="lyric-line ${index === 0 ? 'active' : index === 1 ? 'next' : ''}" data-lyric-index="${index}" data-time="${lineStart}" data-line-end="${lineEnd}">${part}<span class="lyric-primary">${lyricText}</span>${phonetic}${translation}</div>`;
+    }).join('') : '<div class="muted-box">This track has no synchronized lyrics yet.</div>';
+    const isHostStage = state.mode === 'host';
+    const isLocal = isLocalTrack(current);
+    const isVideo = isVideoTrack(current);
+    const isPlaying = Boolean(state.room?.playback?.isPlaying);
+    const performanceMode = current.mode === 'duet' ? ` · Duet${current.partnerName ? ` with ${escapeHtml(current.partnerName)}` : ''}` : current.mode === 'multi' ? ' · Group' : '';
+    const playbackStatus = isHostStage
+      ? (state.playback.mediaError || `${isPlaying ? 'Playback clock live.' : 'Playback paused.'} Scoring is disabled until a real melody reference and measured mic samples are available.`)
+      : `${isPlaying ? 'Host Stage is playing.' : 'Host Stage is paused.'} Audio and media stay on the Host Stage.`;
+    const mediaElement = isHostStage
+      ? (isLocal && isVideo
+        ? '<video id="stageAudio" class="stage-media" playsinline preload="metadata"></video>'
+        : '<audio id="stageAudio" preload="metadata"></audio>')
+      : '';
+    const stageGraphics = isHostStage && isLocal && current.hasCdg
+      ? '<canvas id="stageCdg" class="stage-cdg" width="300" height="216" aria-label="CD+G karaoke graphics"></canvas>'
+      : '';
+    const mediaLabel = isHostStage ? (isLocal ? (isVideo ? 'Authorized local video' : 'Authorized local audio') : 'Demo lyric fixture') : 'Host Stage playback';
+    const stageControls = isHostStage
+      ? `<div class="stage-controls"><button class="primary-button" data-action="toggle-stage">${isPlaying ? 'Pause stage' : (isLocal ? (isVideo ? 'Play local video' : 'Play local track') : 'Start demo lyric clock')}</button><button class="ghost-button" data-action="finish-stage">End song</button><span class="small-note" data-playback-status>${escapeHtml(playbackStatus)}</span></div>${stageSyncMarkup()}`
+      : `<div class="stage-controls"><span class="small-note" data-playback-status>${escapeHtml(playbackStatus)}</span></div><div class="small-note">Playback controls and output calibration stay on the Host Stage.</div>`;
+    return `<div class="stage-content"><div class="eyebrow">Now singing · ${mediaLabel}</div><h2 class="stage-title">${escapeHtml(current.title)}</h2><div class="stage-artist">${escapeHtml(current.artist || 'SundayRoom Sing')} · ${escapeHtml(current.singerName || 'Singer')}${performanceMode}</div>${stageGraphics}${mediaElement}<div class="lyrics" id="lyrics">${lyricMarkup}</div><div class="progress"><span id="stageProgress"></span></div>${stageControls}<div class="stage-media-note">Authorized media stays on the Host Stage; guests receive the synchronized room clock.</div></div>`;
+  }
+
+  function peopleMarkup() {
+    const guests = Object.values(state.room?.guests || {});
+    if (!guests.length) return '<div class="queue-empty">No guests joined yet.</div>';
+    return `<ul class="people-list">${guests.map((guest) => `<li class="person-item"><div><strong>${escapeHtml(guest.avatar || '🎤')} ${escapeHtml(guest.name)}</strong><small>${guest.online ? 'Online' : 'Away'} · ${Number(guest.points || 0)} points</small></div><span class="pill">${escapeHtml(guest.badgeColor || 'guest')}</span></li>`).join('')}</ul>`;
+  }
+
+  function hostView() {
+    const queue = state.room?.queue || [];
+    const pending = state.room?.pendingQueue || [];
+    const catalog = state.catalog.length ? state.catalog : [];
+    const library = state.library.length ? state.library : [];
+    return `<div class="page"><section class="hero"><div><div class="eyebrow">Milestone 1 · Local-first karaoke</div><h1>Every song.<br><span style="color:var(--pink)">Your stage.</span></h1><p>Host the room on one screen, let guests request from their phones, and keep the lyrics readable, remote-friendly, and honest about what is ready.</p></div><div class="hero-aside">One authoritative stage<br>Local media stays on the host</div></section><div class="layout"><div><section class="panel">${roomCodeCard()}</section><section class="panel stage section-gap">${currentStage()}</section><section class="panel section-gap"><div class="panel-header"><div><div class="eyebrow">Browse</div><h2>Song library</h2></div><button class="ghost-button" data-action="rescan">Rescan host media</button></div>${songBrowserControls(true)}<div class="small-note section-gap">Setlist mode adds the first eight filtered songs through the host-only playlist action.</div><div class="section-gap">${library.length ? songGrid(library, 'Queue local track') : '<div class="muted-box">No authorized media found in the host songs folder yet. Add a local track, then rescan. Demo lyric fixtures remain available below for protocol testing.</div>'}</div><div class="section-gap"><div class="eyebrow">Demo content</div>${songGrid(browseCatalog(catalog), 'Queue demo lyric')}</div></section></div><aside><section class="panel"><div class="panel-header"><div><div class="eyebrow">Room control</div><h2>Up next</h2></div><span class="pill">${state.room?.settings?.approvalRequired ? 'Approval on' : 'Auto-queue'}</span></div>${queue.length ? `<ul class="queue-list">${queue.map((item) => queueItem(item)).join('')}</ul>` : '<div class="queue-empty">The queue is clear.</div>'}<div class="section-gap"><h3>Pending requests</h3>${pending.length ? `<ul class="queue-list section-gap">${pending.map((item) => queueItem(item, true)).join('')}</ul>` : '<div class="queue-empty section-gap">Nothing waiting for approval.</div>'}</div><div class="stage-controls"><button class="ghost-button" data-action="toggle-approval">${state.room?.settings?.approvalRequired ? 'Turn approval off' : 'Require approval'}</button>${state.room?.nowPlaying ? '<button class="danger-button" data-action="next">Advance stage</button>' : ''}</div></section><section class="panel section-gap"><div class="panel-header"><div><div class="eyebrow">People</div><h2>In the room</h2></div><span class="pill">${Object.keys(state.room?.guests || {}).length}</span></div>${peopleMarkup()}</section>${remoteMicMarkup()}</aside></div></div>`;
+  }
+
+  function guestView() {
+    const room = state.room;
+    const catalog = state.catalog.length ? state.catalog : [];
+    const library = state.library.length ? state.library : [];
+    if (!room) {
+      return `<div class="page"><section class="hero"><div><div class="eyebrow">Guest remote</div><h1>Pull up a chair.<br><span style="color:var(--blue)">Pick a song.</span></h1><p>Join the host’s local room from any phone or laptop on the same network. Your queue identity is protected by a signed reconnect session.</p></div></section><div class="layout"><section class="panel"><div class="eyebrow">Join a room</div><h2 style="margin-top:8px">Enter the code from the stage</h2><form class="form-stack section-gap" data-form="join"><input class="join-code" name="code" maxlength="6" placeholder="ROOM CODE" value="${escapeHtml(state.code)}" required /><input name="name" maxlength="30" placeholder="Your stage name" value="${escapeHtml(state.name)}" required /><button class="primary-button" type="submit">Join room</button></form><div class="small-note section-gap">Use the same local network as the host. No app install or cloud account required.</div></section><section class="panel"><div class="eyebrow">What works now</div><h2 style="margin-top:8px">The first slice</h2><div class="muted-box section-gap">Browse the local catalog, request songs, reconnect to your own queue, and see the live room state. Effects, downloads, recordings, and scoring stay off until their safety gates pass.</div></section></div></div>`;
+    }
+    return `<div class="page"><section class="hero"><div><div class="eyebrow">Guest remote · Room ${escapeHtml(room.code)}</div><h1>What do you<br><span style="color:var(--pink)">want to sing?</span></h1><p>${escapeHtml(state.name || 'Singer')}, request a track from the host library or choose a demo lyric fixture while the room is being tested.</p></div><div class="hero-aside">${room.settings?.approvalRequired ? 'Host approves requests' : 'Requests enter the queue'}<br><button class="ghost-button section-gap" data-action="leave">Leave room</button></div></section><div class="layout"><section class="panel"><div class="panel-header"><div><div class="eyebrow">Song browser</div><h2>${state.favoriteOnly ? 'Your favorites' : 'Available to request'}</h2></div><button class="ghost-button" data-action="favorite-filter">${state.favoriteOnly ? 'Show all songs' : 'Favorites only'}</button></div>${songBrowserControls()}<label class="field-label section-gap">Dedication (optional)<input data-queue-dedication maxlength="120" value="${escapeHtml(state.dedication)}" placeholder="Give the room a shout-out" /></label><div class="small-note section-gap">Your dedication travels with the request and appears on the Host Stage queue.</div><div class="section-gap"><div class="eyebrow">Authorized media</div>${library.length ? songGrid(library, 'Request local track') : '<div class="muted-box">The host has not added local tracks yet. Choose a demo lyric fixture to test the room flow.</div>'}</div><div class="section-gap"><div class="eyebrow">Demo content · clearly labeled fixtures</div>${songGrid(browseCatalog(catalog), 'Request demo lyric')}</div></section><aside><section class="panel"><div class="panel-header"><div><div class="eyebrow">Queue</div><h2>Your room</h2></div><span class="pill">${room.queue?.length || 0} up next</span></div>${room.nowPlaying ? `<div class="muted-box"><strong>Now singing:</strong><br>${escapeHtml(room.nowPlaying.title)}<br><span class="small-note">${escapeHtml(room.nowPlaying.singerName || 'Singer')}</span></div>` : '<div class="queue-empty">The stage is ready.</div>'}<div class="section-gap">${room.queue?.length ? `<ul class="queue-list">${room.queue.map((item) => queueItem(item)).join('')}</ul>` : ''}</div></section>${phoneMicMarkup()}${vocalRangeMarkup()}<section class="panel section-gap"><div class="panel-header"><div><div class="eyebrow">Singer profile</div><h2>Make it yours</h2></div><span class="pill">${state.profile?.favorites?.length || 0} favorites</span></div>${profileMarkup()}</section><section class="panel section-gap"><div class="panel-header"><div><div class="eyebrow">Guests</div><h2>Room energy</h2></div></div>${peopleMarkup()}</section></aside></div></div>`;
+  }
+
+  function render() {
+    document.querySelectorAll('[data-mode]').forEach((button) => {
+      button.setAttribute('aria-selected', button.dataset.mode === state.mode ? 'true' : 'false');
+    });
+    screen.innerHTML = state.mode === 'host' ? hostView() : guestView();
+    mountGuestDuetPartnerField();
+    mountHostSoundcheckPanel();
+    bindHostSoundcheckControls();
+    if (state.mode === 'host' && !soundcheckDevicesLoaded) {
+      soundcheckDevicesLoaded = true;
+      refreshHostSoundcheckDevices();
+    }
+    if (state.mode === 'host' && state.room?.code && window.KaraokeQR) {
+      const canvas = document.getElementById('qrCanvas');
+      if (canvas) window.KaraokeQR.renderQRCode(canvas, `${window.location.origin}/sing.html?mode=guest&room=${encodeURIComponent(state.room.code)}`, { pixelSize: 150 });
+    }
+    screen.querySelectorAll('[data-action]').forEach((element) => element.addEventListener('click', handleAction));
+    screen.querySelectorAll('[data-form="join"]').forEach((form) => form.addEventListener('submit', handleJoin));
+    screen.querySelectorAll('[data-form="profile"]').forEach((form) => form.addEventListener('submit', handleProfileSave));
+    screen.querySelectorAll('[data-form="search"]').forEach((form) => form.addEventListener('submit', handleSearch));
+    screen.querySelectorAll('[data-queue-dedication]').forEach((input) => input.addEventListener('input', () => {
+      state.dedication = input.value.slice(0, 120);
+    }));
+    screen.querySelectorAll('[data-duet-partner]').forEach((input) => input.addEventListener('input', () => {
+      state.partnerName = input.value.slice(0, 32);
+      localStorage.setItem(`${storageKey}guest.partner`, state.partnerName);
+    }));
+    screen.querySelectorAll('[data-filter-key]').forEach((control) => control.addEventListener('change', () => {
+      const key = control.dataset.filterKey;
+      state[key] = control.type === 'checkbox' ? control.checked : control.value;
+      render();
+    }));
+    screen.querySelectorAll('[data-stage-output-profile]').forEach((select) => select.addEventListener('change', () => {
+      state.stageOutputProfile = select.value === 'network' ? 'network' : 'direct';
+      localStorage.setItem('karaoke_audio_output_profile', state.stageOutputProfile);
+      render();
+    }));
+    screen.querySelectorAll('[data-stage-offset]').forEach((range) => range.addEventListener('input', () => {
+      state.stageOffsetMs = Number(range.value);
+      localStorage.setItem('karaoke_lyric_offset_ms', String(state.stageOffsetMs));
+      const output = screen.querySelector('[data-stage-offset-value]');
+      if (output) output.textContent = `${state.stageOffsetMs >= 0 ? '+' : ''}${state.stageOffsetMs}ms`;
+    }));
+    screen.querySelectorAll('[data-stage-tempo]').forEach((range) => range.addEventListener('input', () => {
+      state.stageTempo = Math.max(0.75, Math.min(1.25, Number(range.value)));
+      localStorage.setItem('karaoke_stage_tempo', String(state.stageTempo));
+      const output = screen.querySelector('[data-stage-tempo-value]');
+      const audio = document.getElementById('stageAudio');
+      if (audio) audio.playbackRate = state.stageTempo;
+      if (output) output.textContent = `${state.stageTempo.toFixed(2)}×`;
+    }));
+    screen.querySelectorAll('[data-tempo-range]').forEach((range) => range.addEventListener('input', () => {
+      const output = screen.querySelector('[data-tempo-value]');
+      if (output) output.textContent = `${Number(range.value).toFixed(2)}×`;
+    }));
+    bindStageCdg();
+    bindStageAudio();
+    updateStageClock();
+  }
+
+  function mountGuestDuetPartnerField() {
+    if (state.mode !== 'guest') return;
+    const searchForm = screen.querySelector('[data-form="search"]');
+    if (!searchForm?.parentElement) return;
+    const label = document.createElement('label');
+    label.className = 'field-label section-gap';
+    label.textContent = 'Duet partner (optional)';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.maxLength = 32;
+    input.placeholder = 'Leave blank for a crowd partner';
+    input.value = state.partnerName;
+    input.dataset.duetPartner = 'true';
+    label.appendChild(input);
+    searchForm.parentElement.insertBefore(label, searchForm);
+  }
+
+  function mountHostSoundcheckPanel() {
+    if (state.mode !== 'host' || document.getElementById('soundcheckPanel')) return;
+    const aside = screen.querySelector('.layout aside');
+    if (!aside) return;
+    const panel = document.createElement('section');
+    panel.className = 'panel section-gap';
+    panel.id = 'soundcheckPanel';
+    panel.innerHTML = '<div class="panel-header"><div><div class="eyebrow">Soundcheck</div><h2>Host audio</h2></div><span class="pill" data-soundcheck-badge>Muted / idle</span></div><div class="small-note">Measured microphone level and pitch only. Monitoring stays muted to prevent feedback.</div><div class="sync-controls section-gap"><label class="field-label">Mic 1 input<select data-soundcheck-mic1 aria-label="Soundcheck microphone 1"></select></label><label class="field-label">Mic 2 input<select data-soundcheck-mic2 aria-label="Soundcheck microphone 2"></select></label><label class="field-label">Output device<select data-soundcheck-output aria-label="Soundcheck output"></select></label></div><div class="stage-controls"><button class="primary-button" data-action="toggle-soundcheck" type="button">Start mic check</button><button class="ghost-button" data-action="refresh-soundcheck-devices" type="button">Refresh devices</button><button class="ghost-button" data-action="measure-latency" type="button">Measure browser latency</button></div><div class="soundcheck-channels section-gap"><div><div class="small-note">Mic 1 level</div><div class="phone-mic-meter"><span data-soundcheck-level></span></div><div class="small-note" data-soundcheck-pitch>Pitch guide waits for a clear note.</div></div><div><div class="small-note">Mic 2 level</div><div class="phone-mic-meter"><span data-soundcheck-level-2></span></div><div class="small-note" data-soundcheck-pitch-2>Mic 2 is optional.</div></div></div><div class="small-note section-gap" data-soundcheck-latency>Browser latency not measured.</div><div class="small-note section-gap" data-soundcheck-status>Mic monitoring is muted by default.</div><div class="small-note section-gap">Use direct / wired / HDMI for any deliberate monitoring. Network speakers add variable buffering.</div>';
+    const range1 = document.createElement('div');
+    range1.className = 'small-note';
+    range1.dataset.soundcheckRange = 'true';
+    range1.textContent = 'Observed range: Not measured';
+    panel.querySelector('[data-soundcheck-pitch]')?.after(range1);
+    const range2 = document.createElement('div');
+    range2.className = 'small-note';
+    range2.dataset.soundcheckRange2 = 'true';
+    range2.textContent = 'Observed range: Not measured';
+    panel.querySelector('[data-soundcheck-pitch-2]')?.after(range2);
+    const resetRangeButton = document.createElement('button');
+    resetRangeButton.className = 'ghost-button';
+    resetRangeButton.type = 'button';
+    resetRangeButton.dataset.action = 'reset-soundcheck-range';
+    resetRangeButton.textContent = 'Reset range snapshots';
+    panel.querySelector('[data-action="measure-latency"]')?.after(resetRangeButton);
+    aside.appendChild(panel);
+  }
+
+  function getHostAudioEngine() {
+    if (!hostAudioEngine && typeof window.KaraokeAudioEngine === 'function') hostAudioEngine = new window.KaraokeAudioEngine();
+    return hostAudioEngine;
+  }
+
+  function setHostSoundcheckStatus(message) {
+    state.soundcheck.status = message;
+    const status = document.querySelector('[data-soundcheck-status]');
+    if (status) status.textContent = message;
+  }
+
+  function updateHostSoundcheckPanel() {
+    const panel = document.getElementById('soundcheckPanel');
+    if (!panel) return;
+    const badge = panel.querySelector('[data-soundcheck-badge]');
+    const button = panel.querySelector('[data-action="toggle-soundcheck"]');
+    const latency = panel.querySelector('[data-soundcheck-latency]');
+    const status = panel.querySelector('[data-soundcheck-status]');
+    if (badge) badge.textContent = state.soundcheck.active ? 'Live level · muted' : 'Muted / idle';
+    if (button) button.textContent = state.soundcheck.active ? 'Stop mic check' : 'Start mic check';
+    if (latency) latency.textContent = state.soundcheck.latency;
+    if (status) status.textContent = state.soundcheck.status;
+    updateHostSoundcheckRangeLabels();
+  }
+
+  function updateHostSoundcheckRangeLabels() {
+    const panel = document.getElementById('soundcheckPanel');
+    if (!panel) return;
+    const range1 = panel.querySelector('[data-soundcheck-range]');
+    const range2 = panel.querySelector('[data-soundcheck-range-2]');
+    if (range1) range1.textContent = `Observed range: ${describeRangeValue(state.soundcheck.range1).label}`;
+    if (range2) range2.textContent = `Observed range: ${describeRangeValue(state.soundcheck.range2).label}`;
+  }
+
+  function recordHostSoundcheckRange(channel, pitchHz, level) {
+    if (!window.KaraokeVocalRange?.recordSample) return;
+    const key = `range${channel}`;
+    const result = window.KaraokeVocalRange.recordSample(state.soundcheck[key], pitchHz, level);
+    if (!result.accepted) return;
+    state.soundcheck[key] = result.range;
+    if (result.changed || result.range.sampleCount % 5 === 0) persistSoundcheckRange(channel);
+    if (result.changed || result.range.sampleCount % 5 === 0) updateHostSoundcheckRangeLabels();
+  }
+
+  function renderHostSoundcheckOptions() {
+    const panel = document.getElementById('soundcheckPanel');
+    if (!panel) return;
+    const populate = (select, devices, emptyLabel, selectedId, optional = false) => {
+      const previous = selectedId || select.value;
+      select.replaceChildren();
+      if (!devices.length) {
+        const option = document.createElement('option');
+        option.value = '';
+        option.textContent = emptyLabel;
+        select.appendChild(option);
+        return;
+      }
+      if (optional) {
+        const option = document.createElement('option');
+        option.value = '';
+        option.textContent = emptyLabel;
+        select.appendChild(option);
+      }
+      devices.forEach((device, index) => {
+        const option = document.createElement('option');
+        option.value = device.deviceId || '';
+        option.textContent = device.label || `${emptyLabel} ${index + 1}`;
+        select.appendChild(option);
+      });
+      if (previous && devices.some((device) => device.deviceId === previous)) select.value = previous;
+      else if (optional) select.value = '';
+    };
+    populate(panel.querySelector('[data-soundcheck-mic1]'), state.soundcheck.devices.inputs, 'No microphone found', state.soundcheck.micId);
+    populate(panel.querySelector('[data-soundcheck-mic2]'), state.soundcheck.devices.inputs, 'Mic 2 not selected', state.soundcheck.mic2Id, true);
+    populate(panel.querySelector('[data-soundcheck-output]'), state.soundcheck.devices.outputs, 'Browser default output', state.soundcheck.outputId);
+  }
+
+  async function refreshHostSoundcheckDevices() {
+    const engine = getHostAudioEngine();
+    if (!engine) {
+      setHostSoundcheckStatus('Soundcheck is unavailable in this browser.');
+      return;
+    }
+    try {
+      state.soundcheck.devices = await engine.listAudioDevices();
+      soundcheckDevicesLoaded = true;
+      renderHostSoundcheckOptions();
+      if (!state.soundcheck.active) setHostSoundcheckStatus(state.soundcheck.devices.inputs.length ? 'Choose a mic, then start a muted level check.' : 'No microphone is visible yet. Grant mic access, then refresh devices.');
+    } catch (error) {
+      setHostSoundcheckStatus(`Device list unavailable: ${error.message}`);
+    }
+  }
+
+  function measureHostBrowserLatency() {
+    const engine = getHostAudioEngine();
+    if (!engine) {
+      setHostSoundcheckStatus('Soundcheck is unavailable in this browser.');
+      return;
+    }
+    try {
+      const context = engine.ensureContext();
+      const baseLatency = Number(context.baseLatency || 0);
+      const outputLatency = Number(context.outputLatency || 0);
+      const estimate = Math.round((baseLatency + outputLatency) * 1000);
+      if (!estimate) {
+        state.soundcheck.latency = 'Browser did not report a usable latency estimate.';
+        setHostSoundcheckStatus('Use the 4-beat sync test and adjust lyric offset manually.');
+      } else {
+        state.soundcheck.latency = `Browser-reported path: ~${estimate} ms`;
+        setHostSoundcheckStatus('Estimate excludes mic hardware, HDMI, Bluetooth, and Sonos buffering. Keep manual offset available.');
+      }
+      updateHostSoundcheckPanel();
+    } catch (error) {
+      state.soundcheck.latency = 'Browser latency could not be measured.';
+      setHostSoundcheckStatus(`Latency estimate unavailable: ${error.message}`);
+      updateHostSoundcheckPanel();
+    }
+  }
+
+  function updateHostSoundcheckMeter() {
+    if (!state.soundcheck.active || !hostAudioEngine) return;
+    const panel = document.getElementById('soundcheckPanel');
+    if (!panel) {
+      hostSoundcheckTimer = window.setTimeout(updateHostSoundcheckMeter, 120);
+      return;
+    }
+    try {
+      const sample = hostAudioEngine.samplePitch();
+      const sample2 = hostAudioEngine.sampleMic2();
+      const level = Math.min(1, Math.max(0, Number(sample.rms || 0) * 5));
+      const level2 = Math.min(1, Math.max(0, Number(sample2.rms || 0) * 5));
+      const meter = panel.querySelector('[data-soundcheck-level]');
+      const meter2 = panel.querySelector('[data-soundcheck-level-2]');
+      const pitch = panel.querySelector('[data-soundcheck-pitch]');
+      const pitch2 = panel.querySelector('[data-soundcheck-pitch-2]');
+      if (meter) meter.style.width = `${Math.round(level * 100)}%`;
+      if (meter2) meter2.style.width = `${Math.round(level2 * 100)}%`;
+      if (pitch) pitch.textContent = sample.hz ? `${sample.note} · ${Math.round(sample.hz)} Hz · ${Math.round(sample.cents)} cents` : 'Pitch guide waits for a clear note.';
+      if (pitch2) pitch2.textContent = hostAudioEngine.mic2Active && sample2.hz ? `${sample2.note} · ${Math.round(sample2.hz)} Hz · ${Math.round(sample2.cents)} cents` : (hostAudioEngine.mic2Active ? 'Pitch guide waits for a clear note.' : 'Mic 2 is optional.');
+      recordHostSoundcheckRange(1, sample.hz, level);
+      if (hostAudioEngine.mic2Active) recordHostSoundcheckRange(2, sample2.hz, level2);
+    } catch {
+      setHostSoundcheckStatus('Mic analysis paused; try stopping and starting the check again.');
+    }
+    hostSoundcheckTimer = window.setTimeout(updateHostSoundcheckMeter, 120);
+  }
+
+  function stopHostSoundcheck(silent = false) {
+    if (hostSoundcheckTimer) window.clearTimeout(hostSoundcheckTimer);
+    hostSoundcheckTimer = null;
+    if (hostAudioEngine) {
+      hostAudioEngine.disableMicrophone();
+      hostAudioEngine.disableMic2();
+      hostAudioEngine.setMicMuted(true);
+    }
+    state.soundcheck.active = false;
+    if (!silent) setHostSoundcheckStatus('Mic monitoring is muted by default.');
+    const meter = document.querySelector('[data-soundcheck-level]');
+    const meter2 = document.querySelector('[data-soundcheck-level-2]');
+    const pitch = document.querySelector('[data-soundcheck-pitch]');
+    const pitch2 = document.querySelector('[data-soundcheck-pitch-2]');
+    if (meter) meter.style.width = '0%';
+    if (meter2) meter2.style.width = '0%';
+    if (pitch) pitch.textContent = 'Pitch guide waits for a clear note.';
+    if (pitch2) pitch2.textContent = 'Mic 2 is optional.';
+    updateHostSoundcheckPanel();
+  }
+
+  async function configureHostMic2() {
+    const engine = getHostAudioEngine();
+    if (!engine) return false;
+    if (!state.soundcheck.mic2Id || state.soundcheck.mic2Id === state.soundcheck.micId) {
+      if (engine.mic2Active) engine.disableMic2();
+      return false;
+    }
+    await engine.enableMic2(state.soundcheck.mic2Id);
+    engine.setMic2Muted(true);
+    return true;
+  }
+
+  async function startHostSoundcheck() {
+    const engine = getHostAudioEngine();
+    if (!engine) {
+      setHostSoundcheckStatus('Soundcheck is unavailable in this browser.');
+      return;
+    }
+    try {
+      await engine.enableMicrophone(state.soundcheck.micId || null);
+      engine.setMicMuted(true);
+      const mic2Active = await configureHostMic2();
+      state.soundcheck.active = true;
+      setHostSoundcheckStatus(`Listening for ${mic2Active ? 'Mic 1 and Mic 2' : 'Mic 1'} level and pitch. Output monitoring is muted.`);
+      updateHostSoundcheckPanel();
+      updateHostSoundcheckMeter();
+    } catch (error) {
+      engine.disableMic2();
+      engine.disableMicrophone();
+      engine.setMicMuted(true);
+      state.soundcheck.active = false;
+      setHostSoundcheckStatus(`Microphone unavailable: ${error.message}`);
+      updateHostSoundcheckPanel();
+    }
+  }
+
+  function bindHostSoundcheckControls() {
+    const panel = document.getElementById('soundcheckPanel');
+    if (!panel) return;
+    renderHostSoundcheckOptions();
+    updateHostSoundcheckPanel();
+    if (panel.dataset.bound === 'true') return;
+    panel.dataset.bound = 'true';
+    if (!soundcheckDeviceListenerBound && navigator.mediaDevices?.addEventListener) {
+      navigator.mediaDevices.addEventListener('devicechange', () => refreshHostSoundcheckDevices());
+      soundcheckDeviceListenerBound = true;
+    }
+    panel.querySelector('[data-soundcheck-mic1]')?.addEventListener('change', async (event) => {
+      state.soundcheck.micId = event.currentTarget.value;
+      localStorage.setItem('karaoke_soundcheck_mic', state.soundcheck.micId);
+      if (!state.soundcheck.active) return;
+      try {
+        await getHostAudioEngine().enableMicrophone(state.soundcheck.micId || null);
+        getHostAudioEngine().setMicMuted(true);
+        const mic2Active = await configureHostMic2();
+        setHostSoundcheckStatus(`Microphone changed. ${mic2Active ? 'Mic 1 and Mic 2' : 'Mic 1'} are metered with output monitoring muted.`);
+      } catch (error) {
+        stopHostSoundcheck(true);
+        setHostSoundcheckStatus(`Microphone unavailable: ${error.message}`);
+        updateHostSoundcheckPanel();
+      }
+    });
+    panel.querySelector('[data-soundcheck-mic2]')?.addEventListener('change', async (event) => {
+      state.soundcheck.mic2Id = event.currentTarget.value;
+      localStorage.setItem('karaoke_soundcheck_mic2', state.soundcheck.mic2Id);
+      if (!state.soundcheck.active) return;
+      try {
+        const mic2Active = await configureHostMic2();
+        setHostSoundcheckStatus(mic2Active ? 'Mic 2 connected. Both channels are metered with output monitoring muted.' : 'Mic 2 disabled. Mic 1 remains metered with output monitoring muted.');
+      } catch (error) {
+        setHostSoundcheckStatus(`Mic 2 unavailable: ${error.message}`);
+      }
+    });
+    panel.querySelector('[data-soundcheck-output]')?.addEventListener('change', async (event) => {
+      state.soundcheck.outputId = event.currentTarget.value;
+      localStorage.setItem('karaoke_soundcheck_output', state.soundcheck.outputId);
+      try {
+        await getHostAudioEngine().setOutputDevice(state.soundcheck.outputId);
+        setHostSoundcheckStatus('Output route saved. Monitoring remains muted for feedback safety.');
+      } catch (error) {
+        setHostSoundcheckStatus(`Output routing unavailable: ${error.message}`);
+      }
+    });
+  }
+
+  function bindStageCdg() {
+    if (state.mode !== 'host') {
+      stageCdgPlayer = null;
+      stageCdgCanvas = null;
+      stageCdgKey = '';
+      return;
+    }
+    const canvas = document.getElementById('stageCdg');
+    const current = state.room?.nowPlaying;
+    if (!canvas || !current?.cdgUrl || !isLocalTrack(current) || typeof window.CdgPlayer !== 'function') {
+      stageCdgPlayer = null;
+      stageCdgCanvas = null;
+      stageCdgKey = '';
+      return;
+    }
+    const key = `${current.queueId || current.id}:${current.cdgUrl}`;
+    if (stageCdgCanvas === canvas && stageCdgKey === key) return;
+    stageCdgCanvas = canvas;
+    stageCdgKey = key;
+    const player = new window.CdgPlayer(canvas);
+    stageCdgPlayer = player;
+    const applyBuffer = (buffer) => {
+        if (stageCdgPlayer !== player || stageCdgCanvas !== canvas) return;
+        player.load(buffer);
+        player.renderToTime(Number(state.room?.playback?.positionSec || 0));
+        canvas.classList.add('ready');
+    };
+    if (stageCdgBufferKey === key && stageCdgBuffer) {
+      applyBuffer(stageCdgBuffer);
+      return;
+    }
+    fetch(current.cdgUrl, { credentials: 'same-origin' })
+      .then((response) => {
+        if (!response.ok) throw new Error('CD+G graphics request failed');
+        return response.arrayBuffer();
+      })
+      .then((buffer) => {
+        stageCdgBufferKey = key;
+        stageCdgBuffer = buffer;
+        applyBuffer(buffer);
+      })
+      .catch(() => {
+        if (stageCdgPlayer !== player) return;
+        canvas.classList.add('unavailable');
+        showToast('CD+G graphics unavailable; audio continues.');
+      });
+  }
+
+  function bindStageAudio() {
+    if (state.mode !== 'host') return;
+    const audio = document.getElementById('stageAudio');
+    if (!audio || audio.dataset.bound === 'true') return;
+    audio.dataset.bound = 'true';
+    audio.playbackRate = state.stageTempo;
+    audio.addEventListener('loadedmetadata', () => {
+      state.playback.mediaError = '';
+      updateStageControls();
+      updateStageClock();
+    });
+    audio.addEventListener('error', () => {
+      state.playback.mediaError = 'This local track could not be played by the browser.';
+      if (state.room?.playback?.isPlaying) sendPlaybackUpdate(false, Number(audio.currentTime || 0));
+      updateStageControls();
+      showToast(state.playback.mediaError);
+    });
+    audio.addEventListener('ended', () => {
+      sendPlaybackUpdate(false, Number(audio.currentTime || 0));
+      updateStageControls();
+      updateStageClock();
+    });
+    const current = state.room?.nowPlaying;
+    if (current && isLocalTrack(current)) {
+      const mediaUrl = localTrackUrl(current);
+      if (audio.getAttribute('src') !== mediaUrl) audio.src = mediaUrl;
+      state.playback.mediaId = current.id;
+      state.playback.queueId = current.queueId;
+      state.playback.demo = false;
+      audio.playbackRate = state.stageTempo;
+      audio.currentTime = Number(state.room?.playback?.positionSec || 0);
+      if (state.room?.playback?.isPlaying) audio.play().catch(() => {});
+    }
+  }
+
+  function handleJoin(event) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    state.code = String(form.get('code') || '').trim().toUpperCase();
+    state.name = String(form.get('name') || '').trim() || 'Singer';
+    state.token = '';
+    localStorage.setItem(`${storageKey}guest.name`, state.name);
+    localStorage.setItem(`${storageKey}guest.code`, state.code);
+    render();
+    connect();
+  }
+
+  function handleProfileSave(event) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const displayName = String(form.get('displayName') || '').trim() || 'Singer';
+    state.name = displayName;
+    localStorage.setItem(`${storageKey}guest.name`, state.name);
+    send({
+      type: 'SAVE_PROFILE',
+      displayName,
+      avatar: String(form.get('avatar') || '🎤'),
+      badgeColor: String(form.get('badgeColor') || 'gold'),
+      preferredKey: Number(form.get('preferredKey') || 0),
+      preferredTempo: Number(form.get('preferredTempo') || 1),
+      favorites: state.profile?.favorites || [],
+      ...(state.vocalRange.sampleCount >= 3 ? { vocalRange: state.vocalRange } : {})
+    });
+    showToast('Singer profile saved.');
+  }
+
+  function handleSearch(event) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    state.search = String(form.get('query') || '').trim();
+    state.genre = String(form.get('genre') || '').trim();
+    state.language = String(form.get('language') || '').trim();
+    state.difficulty = String(form.get('difficulty') || '').trim();
+    state.format = String(form.get('format') || '').trim();
+    state.duetOnly = form.get('duetOnly') === 'on';
+    render();
+  }
+
+  function stagePosition(current, audio) {
+    if (audio && !state.playback.demo && state.playback.queueId === current.queueId) {
+      return Number(audio.currentTime || 0);
+    }
+    if (state.playback.demo && state.playback.queueId === current.queueId) {
+      if (!state.room?.playback?.isPlaying) return Number(state.room?.playback?.positionSec || 0);
+      return Math.max(0, (Date.now() - state.playback.startedAt) / 1000);
+    }
+    return Number(state.room?.playback?.positionSec || 0);
+  }
+
+  function sendPlaybackUpdate(isPlaying, positionSec) {
+    const playback = state.room?.playback;
+    const payload = { type: 'PLAYBACK_UPDATE', isPlaying, positionSec };
+    if (Number.isInteger(playback?.revision)) payload.revision = playback.revision;
+    send(payload);
+  }
+
+  function runSyncTest() {
+    const output = document.querySelector('[data-sync-test-status]');
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) {
+      if (output) output.textContent = 'Web Audio is unavailable in this browser.';
+      return;
+    }
+    try {
+      if (!syncTestContext) syncTestContext = new AudioContext();
+    } catch {
+      if (output) output.textContent = 'The browser could not start an audio test on this device.';
+      return;
+    }
+    syncTestContext.resume().then(() => {
+      const startAt = syncTestContext.currentTime + 0.08;
+      for (let beat = 0; beat < 4; beat += 1) {
+        const oscillator = syncTestContext.createOscillator();
+        const gain = syncTestContext.createGain();
+        const beatAt = startAt + beat * 0.5;
+        oscillator.type = 'sine';
+        oscillator.frequency.value = beat === 0 ? 880 : 660;
+        gain.gain.setValueAtTime(0.0001, beatAt);
+        gain.gain.exponentialRampToValueAtTime(0.2, beatAt + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, beatAt + 0.2);
+        oscillator.connect(gain).connect(syncTestContext.destination);
+        oscillator.start(beatAt);
+        oscillator.stop(beatAt + 0.22);
+      }
+      if (output) output.textContent = 'Test playing. Listen on the actual speaker, then adjust Lyric Offset until the beat and screen agree.';
+      window.setTimeout(() => {
+        if (output) output.textContent = 'Test complete. Repeat after changing the output path or lyric offset.';
+      }, 2300);
+    }).catch(() => {
+      if (output) output.textContent = 'Tap the test again to allow audio playback in this browser.';
+    });
+  }
+
+  function estimatePhonePitch(samples, sampleRate) {
+    let energy = 0;
+    for (const sample of samples) energy += sample * sample;
+    const rms = Math.sqrt(energy / samples.length);
+    if (rms < 0.012) return 0;
+    const minLag = Math.max(2, Math.floor(sampleRate / 1000));
+    const maxLag = Math.min(samples.length - 2, Math.floor(sampleRate / 65));
+    let bestLag = 0;
+    let bestCorrelation = 0;
+    for (let lag = minLag; lag <= maxLag; lag += 2) {
+      let correlation = 0;
+      for (let index = 0; index < samples.length - lag; index += 2) {
+        correlation += samples[index] * samples[index + lag];
+      }
+      if (correlation > bestCorrelation) {
+        bestCorrelation = correlation;
+        bestLag = lag;
+      }
+    }
+    return bestLag ? Math.min(1400, Math.max(0, sampleRate / bestLag)) : 0;
+  }
+
+  function sendPhoneMicSignal(signal, guestId = '') {
+    const payload = { type: 'PHONE_MIC_SIGNAL', signal };
+    if (guestId) payload.guestId = guestId;
+    send(payload);
+  }
+
+  async function flushPhoneMicCandidates(peer) {
+    if (!peer.pc.remoteDescription || !peer.pendingCandidates.length) return;
+    const pending = peer.pendingCandidates.splice(0);
+    for (const candidate of pending) {
+      try { await peer.pc.addIceCandidate(candidate); } catch {}
+    }
+  }
+
+  function stopPhoneMicAudio(announce = false) {
+    const phoneMic = state.phoneMic;
+    if (phoneMic.peer && state.ws?.readyState === WebSocket.OPEN) sendPhoneMicSignal({ kind: 'stop' });
+    try { phoneMic.peer?.close(); } catch {}
+    phoneMic.peer = null;
+    phoneMic.audioEnabled = false;
+    if (announce) {
+      render();
+      showToast('Live phone audio stopped.');
+    }
+  }
+
+  async function startPhoneMicAudio() {
+    const phoneMic = state.phoneMic;
+    if (!phoneMic.active || !phoneMic.stream) return showToast('Enable the phone mic before sending live audio.');
+    if (!window.RTCPeerConnection) return showToast('Live phone audio is unavailable in this browser.');
+    if (phoneMic.peer) return;
+    try {
+      const pc = new RTCPeerConnection({ iceServers: [] });
+      const peer = { pc, pendingCandidates: [], stream: null };
+      phoneMic.peer = pc;
+      phoneMic.audioEnabled = true;
+      phoneMic.stream.getTracks().forEach((track) => pc.addTrack(track, phoneMic.stream));
+      pc.addEventListener('icecandidate', (event) => {
+        if (event.candidate) sendPhoneMicSignal({ kind: 'candidate', candidate: event.candidate.toJSON ? event.candidate.toJSON() : event.candidate });
+      });
+      pc.addEventListener('connectionstatechange', () => {
+        if (['failed', 'closed', 'disconnected'].includes(pc.connectionState)) {
+          phoneMic.peer = null;
+          phoneMic.audioEnabled = false;
+          render();
+        }
+      });
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      sendPhoneMicSignal({ kind: 'offer', description: { type: pc.localDescription.type, sdp: pc.localDescription.sdp } });
+      render();
+      showToast('Live mic audio offer sent to the Host Stage.');
+    } catch (error) {
+      stopPhoneMicAudio();
+      showToast(`Live phone audio unavailable: ${error.message}`);
+    }
+  }
+
+  async function handleGuestPhoneMicSignal(signal) {
+    const peer = state.phoneMic.peer;
+    if (!peer || !signal) return;
+    if (signal.kind === 'answer' && signal.description) {
+      try {
+        await peer.setRemoteDescription(signal.description);
+        await flushPhoneMicCandidates({ pc: peer, pendingCandidates: state.phoneMic.pendingCandidates || [] });
+      } catch (error) {
+        showToast(`Host audio connection failed: ${error.message}`);
+      }
+    }
+    if (signal.kind === 'candidate' && signal.candidate) {
+      if (peer.remoteDescription) {
+        try { await peer.addIceCandidate(signal.candidate); } catch {}
+      } else {
+        state.phoneMic.pendingCandidates = state.phoneMic.pendingCandidates || [];
+        state.phoneMic.pendingCandidates.push(signal.candidate);
+      }
+    }
+  }
+
+  function createHostPhoneAudioPeer(guestId) {
+    const pc = new RTCPeerConnection({ iceServers: [] });
+    const peer = { pc, pendingCandidates: [], stream: null, outputEnabled: false };
+    phoneAudioPeers.set(guestId, peer);
+    pc.addEventListener('icecandidate', (event) => {
+      if (event.candidate) sendPhoneMicSignal({ kind: 'candidate', candidate: event.candidate.toJSON ? event.candidate.toJSON() : event.candidate }, guestId);
+    });
+    pc.addEventListener('track', (event) => {
+      peer.stream = event.streams?.[0] || new MediaStream([event.track]);
+      attachRemoteMicAudio(guestId);
+    });
+    pc.addEventListener('connectionstatechange', () => {
+      if (['failed', 'closed', 'disconnected'].includes(pc.connectionState)) {
+        try { pc.close(); } catch {}
+        phoneAudioPeers.delete(guestId);
+        refreshRemoteMicPanel();
+      }
+    });
+    return peer;
+  }
+
+  function closeHostPhoneAudioPeer(guestId) {
+    const peer = phoneAudioPeers.get(guestId);
+    if (!peer) return;
+    try { peer.pc.close(); } catch {}
+    phoneAudioPeers.delete(guestId);
+    refreshRemoteMicPanel();
+  }
+
+  async function handleHostPhoneMicSignal(guestId, signal) {
+    if (!guestId || !signal) return;
+    if (signal.kind === 'stop') {
+      closeHostPhoneAudioPeer(guestId);
+      return;
+    }
+    let peer = phoneAudioPeers.get(guestId);
+    if (!peer) peer = createHostPhoneAudioPeer(guestId);
+    if (signal.kind === 'offer' && signal.description) {
+      try {
+        await peer.pc.setRemoteDescription(signal.description);
+        await flushPhoneMicCandidates(peer);
+        const answer = await peer.pc.createAnswer();
+        await peer.pc.setLocalDescription(answer);
+        sendPhoneMicSignal({ kind: 'answer', description: { type: peer.pc.localDescription.type, sdp: peer.pc.localDescription.sdp } }, guestId);
+        refreshRemoteMicPanel();
+      } catch (error) {
+        showToast(`Phone audio connection failed: ${error.message}`);
+      }
+    }
+    if (signal.kind === 'candidate' && signal.candidate) {
+      if (peer.pc.remoteDescription) {
+        try { await peer.pc.addIceCandidate(signal.candidate); } catch {}
+      } else {
+        peer.pendingCandidates.push(signal.candidate);
+      }
+    }
+  }
+
+  function handlePhoneMicSignal(message) {
+    if (state.mode === 'guest') handleGuestPhoneMicSignal(message.signal);
+    if (state.mode === 'host') handleHostPhoneMicSignal(message.guestId, message.signal);
+  }
+
+  function stopPhoneMic(announce = false) {
+    const phoneMic = state.phoneMic;
+    stopPhoneMicAudio(false);
+    if (phoneMic.timer) clearInterval(phoneMic.timer);
+    if (phoneMic.active && state.ws?.readyState === WebSocket.OPEN) {
+      send({ type: 'PHONE_MIC_UPDATE', active: false, level: 0, pitchHz: 0 });
+    }
+    phoneMic.timer = null;
+    phoneMic.active = false;
+    phoneMic.stream?.getTracks().forEach((track) => track.stop());
+    try { phoneMic.source?.disconnect(); } catch {}
+    phoneMic.source = null;
+    phoneMic.analyser = null;
+    if (phoneMic.context) phoneMic.context.close().catch(() => {});
+    phoneMic.context = null;
+    phoneMic.stream = null;
+    if (announce) {
+      render();
+      showToast('Phone mic stopped.');
+    }
+  }
+
+  async function startPhoneMic() {
+    if (!state.connected) {
+      showToast('Join the room before enabling the phone mic.');
+      return false;
+    }
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      showToast('Phone mic requires HTTPS or localhost in this browser.');
+      return false;
+    }
+    let stream = null;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      });
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) throw new Error('Web Audio is unavailable on this phone.');
+      const context = new AudioContext();
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 2048;
+      analyser.smoothingTimeConstant = 0.35;
+      const source = context.createMediaStreamSource(stream);
+      source.connect(analyser);
+      const samples = new Float32Array(analyser.fftSize);
+      state.phoneMic = { active: true, stream, context, source, analyser, timer: null, peer: null, audioEnabled: false, pendingCandidates: [] };
+      const sendSample = () => {
+        if (!state.phoneMic.active || state.ws?.readyState !== WebSocket.OPEN) return;
+        analyser.getFloatTimeDomainData(samples);
+        let energy = 0;
+        for (const sample of samples) energy += sample * sample;
+        const level = Math.min(1, Math.sqrt(energy / samples.length) * 5);
+        const pitchHz = estimatePhonePitch(samples, context.sampleRate);
+        if (window.KaraokeVocalRange?.recordSample) {
+          const result = window.KaraokeVocalRange.recordSample(state.vocalRange, pitchHz, level);
+          if (result.accepted) {
+            state.vocalRange = result.range;
+            if (result.changed || result.range.sampleCount % 5 === 0) {
+              persistVocalRange();
+              updateVocalRangePanel();
+            }
+          }
+        }
+        send({ type: 'PHONE_MIC_UPDATE', active: true, level, pitchHz });
+      };
+      state.phoneMic.timer = window.setInterval(sendSample, 140);
+      sendSample();
+      render();
+      showToast('Phone mic live — pitch and level only.');
+      return true;
+    } catch (error) {
+      stream?.getTracks().forEach((track) => track.stop());
+      stopPhoneMic();
+      showToast(`Phone mic unavailable: ${error.message}`);
+      return false;
+    }
+  }
+
+  function toggleHostPhoneAudio(guestId) {
+    const peer = phoneAudioPeers.get(guestId);
+    if (!peer) {
+      showToast('Waiting for the guest to enable live mic audio.');
+      return;
+    }
+    peer.outputEnabled = !peer.outputEnabled;
+    refreshRemoteMicPanel();
+    attachRemoteMicAudio(guestId);
+    if (peer.outputEnabled) showToast('Phone audio enabled on the Host Stage. Keep Sonos/network output muted.');
+  }
+
+  function updateStageControls() {
+    const button = document.querySelector('[data-action="toggle-stage"]');
+    const status = document.querySelector('[data-playback-status]');
+    const current = state.room?.nowPlaying;
+    const isPlaying = Boolean(state.room?.playback?.isPlaying);
+    if (button) button.textContent = isPlaying
+      ? 'Pause stage'
+      : (isLocalTrack(current) ? (isVideoTrack(current) ? 'Play local video' : 'Play local track') : 'Start demo lyric clock');
+    if (status) status.textContent = state.playback.mediaError || `${isPlaying ? 'Playback clock live.' : 'Playback paused.'} Scoring is disabled until a real melody reference and measured mic samples are available.`;
+  }
+
+  function handleAction(event) {
+    const action = event.currentTarget.dataset.action;
+    const songId = event.currentTarget.dataset.songId;
+    const library = event.currentTarget.dataset.library === 'true';
+    const requestMode = ['single', 'duet'].includes(event.currentTarget.dataset.mode) ? event.currentTarget.dataset.mode : 'single';
+    const singerName = state.mode === 'guest' ? (state.name || 'Singer') : 'Host Stage';
+    if (action === 'queue') {
+      send(library
+        ? { type: 'QUEUE_SONG', libraryId: songId, singerName, mode: requestMode, partnerName: requestMode === 'duet' ? state.partnerName : '', dedication: state.dedication }
+        : { type: 'QUEUE_SONG', songId, singerName, mode: requestMode, partnerName: requestMode === 'duet' ? state.partnerName : '', dedication: state.dedication });
+      if (state.mode === 'guest') {
+        state.dedication = '';
+        render();
+      }
+    }
+    if (action === 'queue-setlist') {
+      const songs = filteredSongs([...state.library, ...state.catalog]).slice(0, 8);
+      if (!songs.length) return showToast('No songs match the current setlist filters.');
+      const playlist = songs.map((song) => {
+        const local = isLocalTrack(song);
+        return {
+          ...(local ? { libraryId: song.id } : { songId: song.id }),
+          singerName: 'Setlist'
+        };
+      });
+      send({ type: 'IMPORT_PLAYLIST', songs: playlist });
+      showToast(`${playlist.length} setlist songs sent to the queue.`);
+    }
+    if (action === 'join-stage') {
+      send({ type: 'CROWD_EVENT', event: 'JOIN_STAGE', from: state.name || 'Singer' });
+      showToast('You joined the current duet.');
+    }
+    if (action === 'toggle-favorite') {
+      if (!state.profile) return showToast('Join the room to save favorites.');
+      const favorites = new Set(state.profile.favorites || []);
+      if (favorites.has(songId)) favorites.delete(songId); else favorites.add(songId);
+      state.profile = { ...state.profile, favorites: Array.from(favorites).slice(0, 50) };
+      send({ type: 'SAVE_PROFILE', favorites: state.profile.favorites });
+      render();
+      showToast(favorites.has(songId) ? 'Added to favorites.' : 'Removed from favorites.');
+    }
+    if (action === 'favorite-filter') {
+      state.favoriteOnly = !state.favoriteOnly;
+      render();
+    }
+    if (action === 'clear-filters') {
+      state.search = '';
+      state.genre = '';
+      state.language = '';
+      state.difficulty = '';
+      state.format = '';
+      state.duetOnly = false;
+      state.favoriteOnly = false;
+      render();
+    }
+    if (action === 'approve') send({ type: 'APPROVE_SONG', queueId: event.currentTarget.dataset.queueId });
+    if (action === 'reject') send({ type: 'REJECT_SONG', queueId: event.currentTarget.dataset.queueId });
+    if (action === 'remove') send({ type: 'REMOVE_QUEUED_SONG', queueId: event.currentTarget.dataset.queueId });
+    if (action === 'next') send({ type: 'ADVANCE_SONG' });
+    if (action === 'toggle-approval') send({ type: 'TOGGLE_APPROVAL', enabled: !state.room?.settings?.approvalRequired });
+    if (action === 'rescan') fetch('/api/library/rescan', { method: 'POST', headers: { 'X-SundayRoom-Session': state.token } }).then((response) => { if (!response.ok) throw new Error('rescan failed'); return response.json(); }).then(() => showToast('Host library rescanned.')).catch(() => showToast('Library rescan failed.'));
+    if (action === 'copy-link') {
+      const link = `${window.location.origin}/sing.html?mode=guest&room=${encodeURIComponent(state.room?.code || state.code)}`;
+      navigator.clipboard?.writeText(link).then(() => showToast('Guest link copied.')).catch(() => showToast(link));
+    }
+    if (action === 'reset-host') {
+      localStorage.removeItem(`${storageKey}host.token`);
+      localStorage.removeItem(`${storageKey}host.code`);
+      state.token = '';
+      state.code = '';
+      state.room = null;
+      connect();
+    }
+    if (action === 'leave') {
+      stopPhoneMic();
+      state.reconnect = false;
+      connectionAttempt += 1;
+      if (state.ws) {
+        const socket = state.ws;
+        state.ws = null;
+        socket.close();
+      }
+      state.token = '';
+      state.code = '';
+      state.room = null;
+      localStorage.removeItem(`${storageKey}guest.token`);
+      localStorage.removeItem(`${storageKey}guest.code`);
+      render();
+      showToast('You left the room.');
+    }
+    if (action === 'toggle-phone-mic') {
+      if (state.phoneMic.active) stopPhoneMic(true);
+      else startPhoneMic();
+    }
+    if (action === 'reset-vocal-range') {
+      state.vocalRange = normalizeVocalRange(null);
+      localStorage.removeItem(vocalRangeStorageKey());
+      updateVocalRangePanel();
+      showToast('Observed vocal range reset on this device.');
+    }
+    if (action === 'save-vocal-range') {
+      if (!state.profile) return showToast('Join the room before saving a singer profile.');
+      if (state.vocalRange.sampleCount < 3) return showToast('Sing a few clear notes before saving the range.');
+      send({ type: 'SAVE_PROFILE', vocalRange: state.vocalRange });
+      showToast('Observed vocal range saved to your singer profile.');
+    }
+    if (action === 'toggle-soundcheck' && state.mode === 'host') {
+      if (state.soundcheck.active) stopHostSoundcheck();
+      else startHostSoundcheck();
+    }
+    if (action === 'refresh-soundcheck-devices' && state.mode === 'host') {
+      refreshHostSoundcheckDevices();
+    }
+    if (action === 'measure-latency' && state.mode === 'host') measureHostBrowserLatency();
+    if (action === 'reset-soundcheck-range' && state.mode === 'host') {
+      state.soundcheck.range1 = normalizeVocalRange(null);
+      state.soundcheck.range2 = normalizeVocalRange(null);
+      localStorage.removeItem(soundcheckRangeStorageKey(1));
+      localStorage.removeItem(soundcheckRangeStorageKey(2));
+      updateHostSoundcheckRangeLabels();
+      showToast('Host soundcheck range snapshots reset.');
+    }
+    if (action === 'toggle-phone-audio') {
+      if (state.mode === 'host') {
+        toggleHostPhoneAudio(event.currentTarget.dataset.guestId);
+      } else if (state.phoneMic.audioEnabled) {
+        stopPhoneMicAudio(true);
+      } else if (state.phoneMic.active) {
+        startPhoneMicAudio();
+      } else {
+        startPhoneMic().then((started) => { if (started) startPhoneMicAudio(); });
+      }
+    }
+    if (action === 'sync-test' && state.mode === 'host') runSyncTest();
+    if (action === 'toggle-stage' && state.mode === 'host') {
+      const current = state.room?.nowPlaying;
+      if (!current) return;
+      const audio = document.getElementById('stageAudio');
+      const isLocal = isLocalTrack(current);
+      const nextPlaying = !Boolean(state.room?.playback?.isPlaying);
+      let position = stagePosition(current, audio);
+      if (isLocal && audio) {
+        if (state.playback.mediaId !== current.id || state.playback.queueId !== current.queueId) {
+          audio.src = localTrackUrl(current);
+          state.playback.mediaId = current.id;
+          state.playback.queueId = current.queueId;
+          audio.playbackRate = state.stageTempo;
+          audio.currentTime = Number(state.room?.playback?.positionSec || 0);
+        }
+        state.playback.demo = false;
+        state.playback.mediaError = '';
+        if (nextPlaying) {
+          const playPromise = audio.play();
+          if (playPromise && typeof playPromise.then === 'function') {
+            playPromise.then(() => {
+              sendPlaybackUpdate(true, Number(audio.currentTime || position));
+              updateStageControls();
+            }).catch(() => {
+              state.playback.mediaError = 'Press Play again if the browser blocked local media.';
+              sendPlaybackUpdate(false, Number(audio.currentTime || position));
+              updateStageControls();
+              showToast(state.playback.mediaError);
+            });
+            updateStageControls();
+            updateStageClock();
+            return;
+          }
+        } else {
+          audio.pause();
+        }
+        position = Number(audio.currentTime || position);
+      } else {
+        state.playback.startedAt = Date.now() - position * 1000;
+        state.playback.mediaId = current.id;
+        state.playback.queueId = current.queueId;
+        state.playback.demo = true;
+      }
+      sendPlaybackUpdate(nextPlaying, position);
+      updateStageControls();
+      updateStageClock();
+    }
+    if (action === 'finish-stage' && state.mode === 'host') send({ type: 'ADVANCE_SONG' });
+  }
+
+  function updateStageClock() {
+    const current = state.room?.nowPlaying;
+    const progress = document.getElementById('stageProgress');
+    if (!current || !progress) return;
+    const audio = document.getElementById('stageAudio');
+    let position = 0;
+    let duration = Number(current.durationSec || 60);
+    if (audio && state.playback.mediaId === current.id && state.playback.queueId === current.queueId && !state.playback.demo) {
+      position = Number(audio.currentTime || 0);
+      duration = Number(audio.duration) || duration;
+    } else if (state.room?.playback?.queueId === current.queueId) {
+      position = Number(state.room.playback.positionSec || 0);
+      if (state.room.playback.isPlaying) {
+        position += Math.max(0, (Date.now() - Number(state.room.playback.updatedAt || Date.now())) / 1000);
+      }
+      duration = Number(state.room.playback.durationSec || duration);
+    }
+    progress.style.width = `${Math.min(100, (position / Math.max(duration, 1)) * 100)}%`;
+    const lyricPosition = Math.max(0, position - state.stageOffsetMs / 1000);
+    const lyricElements = Array.from(document.querySelectorAll('[data-lyric-index]'));
+    const activeLyricIndex = lyricElements.reduce((activeIndex, line, index) => {
+      return lyricPosition >= Number(line.dataset.time || 0) ? index : activeIndex;
+    }, -1);
+    lyricElements.forEach((line, index) => {
+      const time = Number(line.dataset.time || 0);
+      const nextTime = Number(line.dataset.lineEnd || lyricElements[index + 1]?.dataset.time || duration);
+      line.classList.toggle('active', lyricPosition >= time && lyricPosition < nextTime);
+      line.classList.toggle('next', lyricPosition < time && index === lyricElements.findIndex((candidate) => Number(candidate.dataset.time || 0) > lyricPosition));
+      if (index === activeLyricIndex && state.room?.nowPlaying?.lines?.[index]) {
+        const primary = line.querySelector('.lyric-primary');
+      if (primary && window.KaraokeLyrics?.renderWordFillHtml) {
+          const nextHtml = window.KaraokeLyrics.renderWordFillHtml(state.room.nowPlaying.lines[index], lyricPosition, nextTime, state.room?.madLibs || []);
+          if (primary.innerHTML !== nextHtml) primary.innerHTML = nextHtml;
+        }
+      }
+    });
+    if (stageCdgPlayer) stageCdgPlayer.renderToTime(position);
+    if (state.mode === 'host' && state.room?.playback?.isPlaying && Date.now() - state.playback.lastSyncAt >= 1000) {
+      state.playback.lastSyncAt = Date.now();
+      sendPlaybackUpdate(true, position);
+    }
+  }
+
+  document.querySelectorAll('[data-mode]').forEach((button) => button.addEventListener('click', () => {
+    const mode = button.dataset.mode;
+    window.location.href = `/sing.html?mode=${mode}${mode === 'guest' && state.code ? `&room=${encodeURIComponent(state.code)}` : ''}`;
+  }));
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && state.phoneMic.active) stopPhoneMic();
+  });
+  window.addEventListener('pagehide', () => stopPhoneMic());
+  window.addEventListener('pagehide', () => stopHostSoundcheck(true));
+  window.setInterval(updateStageClock, 250);
+  render();
+  connect();
+})();

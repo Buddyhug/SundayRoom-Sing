@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en" data-vibe="gold">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TV Host Stage — karaoke-mvp v10.0 Gold Edition</title>
+  <meta name="description" content="Main living-room TV Stage with scannable QR code, Web Audio mic FX, live pitch guide, synced lyrics, and crowd overlays." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/stage.css" />
+  <style>
+    body {
+      overflow-x: hidden;
+    }
+    .host-shell {
+      display: grid;
+      grid-template-columns: 1fr 370px;
+      min-height: 100vh;
+    }
+    .host-shell.concert-mode {
+      grid-template-columns: 1fr;
+    }
+    .host-shell.concert-mode .side-deck {
+      display: none;
+    }
+    @media (max-width: 1080px) {
+      .host-shell { grid-template-columns: 1fr; }
+    }
+
+    /* Main Stage Area */
+    .stage-column {
+      display: flex;
+      flex-direction: column;
+      padding: 18px 22px;
+      gap: 14px;
+      position: relative;
+      min-width: 0;
+    }
+    .stage-topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 10px 16px;
+    }
+    .room-code-display {
+      font-family: var(--font-mono);
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      color: var(--gold-bright);
+    }
+
+    /* Lyric Viewport */
+    .lyric-stage {
+      position: relative;
+      flex: 1;
+      min-height: 460px;
+      background:
+        radial-gradient(ellipse 80% 55% at 50% 42%, rgba(245, 184, 65, 0.09), transparent 68%),
+        radial-gradient(circle at 18% 85%, rgba(46, 196, 182, 0.07), transparent 45%),
+        #0b0e15;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-xl);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 24px 32px 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      transition: box-shadow 0.35s ease, filter 0.3s ease;
+    }
+    .lyric-stage.fx-blackout .lyric-core {
+      opacity: 0.06;
+    }
+    .lyric-stage.fx-mirror .lyric-core {
+      transform: scaleX(-1);
+    }
+    .ar-video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+    .ar-video.active { opacity: 0.32; }
+    .ar-video.ar-neon { filter: saturate(2.2) contrast(1.3) hue-rotate(15deg); }
+    .ar-video.ar-vhs { filter: sepia(0.45) contrast(1.4) saturate(1.5); }
+    .ar-video.ar-spotlight { filter: brightness(0.75) contrast(1.35); }
+
+    .visualizer-canvas {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      height: 110px;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0.58;
+    }
+
+    .cdg-canvas {
+      position: absolute;
+      inset: 58px 24px 82px;
+      width: calc(100% - 48px);
+      height: calc(100% - 140px);
+      object-fit: contain;
+      image-rendering: pixelated;
+      z-index: 3;
+      border-radius: var(--radius-md);
+      background: #06080c;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.7);
+    }
+
+    .reaction-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 7;
+    }
+
+    .reaction-bubble {
+      position: absolute;
+      bottom: 24px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      background: rgba(15, 19, 28, 0.85);
+      border: 1px solid var(--gold-ring);
+      font-size: 1.35rem;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      animation: floatReaction 3.2s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+    }
+    .reaction-bubble span.who {
+      font-family: var(--font-body);
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--gold-bright);
+    }
+
+    .confetti-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    .stage-header-row {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .now-playing-title {
+      font-size: clamp(1.35rem, 2.5vw, 2rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+    .dedication-banner {
+      position: relative;
+      z-index: 2;
+      background: var(--gold-dim);
+      border: 1px solid var(--gold-ring);
+      border-radius: var(--radius-pill);
+      padding: 7px 18px;
+      font-size: 0.88rem;
+      font-weight: 500;
+      color: var(--gold-bright);
+      text-align: center;
+      align-self: center;
+      backdrop-filter: blur(8px);
+    }
+    .crowd-banner {
+      position: absolute;
+      top: 78px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 8;
+      background: rgba(18, 22, 31, 0.94);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--gold);
+      color: var(--gold-bright);
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 1.12rem;
+      padding: 10px 24px;
+      border-radius: var(--radius-pill);
+      box-shadow: 0 14px 36px rgba(0,0,0,0.65);
+      white-space: nowrap;
+      animation: toastIn 0.2s ease;
+    }
+
+    /* Blind Audition Chairs */
+    .chairs-row {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+    }
+    .judge-chair {
+      padding: 8px 16px;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      transition: all 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    .judge-chair.turned {
+      background: var(--gold-dim);
+      border-color: var(--gold);
+      color: var(--gold-bright);
+      transform: translateY(-2px) scale(1.06);
+      box-shadow: 0 8px 20px rgba(245, 184, 65, 0.25);
+    }
+
+    /* Synced 3-Line Karaoke Lyrics Display */
+    .lyric-core {
+      position: relative;
+      z-index: 2;
+      text-align: center;
+      padding: 16px 12px;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .lyric-part-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 4px 12px;
+      border-radius: var(--radius-pill);
+      margin-bottom: 12px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-subtle);
+    }
+    .lyric-prev {
+      font-family: var(--font-display);
+      font-size: calc(clamp(0.95rem, 1.7vw, 1.25rem) * var(--lyric-scale, 1));
+      color: var(--text-muted);
+      opacity: 0.42;
+      min-height: 1.4em;
+      margin-bottom: 8px;
+    }
+    .stage-video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000;
+      z-index: 1;
+    }
+    .song-progress-track {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 5px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: var(--radius-pill);
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .song-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--teal), var(--gold-bright));
+      transition: width 0.2s linear;
+    }
+    .mini-scoreboard {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.74rem;
+    }
+    .lyric-active {
+      font-family: var(--font-display);
+      font-size: calc(clamp(1.95rem, 4.4vw, 3.5rem) * var(--lyric-scale, 1));
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+      color: var(--text-primary);
+      text-shadow: 0 6px 28px rgba(0, 0, 0, 0.8);
+    }
+    .lyric-active.pop {
+      animation: lyricPop 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    .lyric-active .madlib-swap {
+      color: var(--gold-bright);
+      text-decoration: underline wavy var(--coral);
+    }
+    .lyric-sweep-track {
+      width: min(360px, 65%);
+      height: 3px;
+      margin: 12px auto 0;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: var(--radius-pill);
+      overflow: hidden;
+    }
+    .lyric-sweep-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--gold), var(--gold-bright));
+      transition: width 0.1s linear;
+    }
+    .lyric-phonetic {
+      font-size: clamp(1rem, 1.85vw, 1.38rem);
+      color: var(--teal-bright);
+      margin-top: 10px;
+      font-weight: 500;
+    }
+    .lyric-translation {
+      font-size: clamp(0.92rem, 1.4vw, 1.08rem);
+      color: var(--text-secondary);
+      margin-top: 4px;
+      font-style: italic;
+    }
+    .lyric-next {
+      font-family: var(--font-display);
+      font-size: calc(clamp(1rem, 1.9vw, 1.42rem) * var(--lyric-scale, 1));
+      color: var(--text-secondary);
+      opacity: 0.68;
+      margin-top: 16px;
+    }
+
+    /* Hardware-Style Live Pitch Guide Bar */
+    .pitch-strip {
+      position: relative;
+      z-index: 2;
+      background: rgba(11, 14, 20, 0.82);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+    }
+    .pitch-bar-track {
+      position: relative;
+      height: 28px;
+      background: #07090d;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 8px;
+      overflow: hidden;
+      margin-top: 6px;
+      box-shadow: var(--shadow-well);
+      background-image: repeating-linear-gradient(
+        90deg,
+        transparent,
+        transparent calc(12.5% - 1px),
+        rgba(255, 255, 255, 0.05) calc(12.5% - 1px),
+        rgba(255, 255, 255, 0.05) 12.5%
+      );
+    }
+    .pitch-target-zone {
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      width: 14%;
+      background: rgba(46, 196, 182, 0.22);
+      border: 1px solid var(--teal);
+      border-radius: 5px;
+      transition: left 0.18s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+    .pitch-target-zone.locked {
+      background: rgba(46, 196, 182, 0.45);
+      box-shadow: 0 0 18px rgba(46, 196, 182, 0.65);
+    }
+    .pitch-singer-dot {
+      position: absolute;
+      top: 50%;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--gold-bright);
+      border: 2px solid #fff;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 14px var(--gold);
+      transition: left 0.07s linear;
+    }
+
+    /* Transport & Meters Bar */
+    .transport-bar {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .meters-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    /* Side Studio & Party Deck */
+    .side-deck {
+      background: var(--bg-surface);
+      border-left: 1px solid var(--border-subtle);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+      max-height: 100vh;
+    }
+    .deck-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+    .deck-tab {
+      padding: 8px 4px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+    .deck-tab.active {
+      background: var(--gold);
+      color: #12100b;
+      border-color: transparent;
+    }
+    .qr-card {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: var(--bg-elevated);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      border: 1px solid var(--border-subtle);
+    }
+    .qr-card canvas {
+      border-radius: 8px;
+      background: #fff;
+      flex-shrink: 0;
+    }
+    .queue-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 9px 11px;
+      margin-top: 7px;
+      font-size: 0.84rem;
+    }
+    .toggle-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    /* Wrap-Up Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 8, 12, 0.82);
+      backdrop-filter: blur(8px);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 620px;
+      background: var(--bg-surface);
+      border: 1px solid rgba(245, 184, 65, 0.35);
+      border-radius: var(--radius-lg);
+      padding: 26px;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.75);
+      max-height: 92vh;
+      overflow-y: auto;
+    }
+    .heatmap-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 6px;
+      height: 76px;
+      margin-top: 10px;
+      padding: 8px;
+      background: #0d1016;
+      border-radius: var(--radius-sm);
+    }
+    .heatmap-bar {
+      flex: 1;
+      background: linear-gradient(180deg, var(--gold-bright), var(--teal));
+      border-radius: 3px 3px 0 0;
+      min-height: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="host-shell" id="host-shell">
+    <!-- CENTER TV STAGE -->
+    <main class="stage-column">
+      <header class="stage-topbar">
+        <div class="flex items-center gap-md">
+          <a href="/" class="btn btn-sm btn-ghost">Hub</a>
+          <div>
+            <div class="text-xs text-muted">ROOM CODE</div>
+            <div class="room-code-display" id="stage-room-code">----</div>
+          </div>
+          <span class="badge badge-gold" id="stage-guest-count">0 Guests</span>
+          <span class="badge" id="stage-ws-status">Connecting...</span>
+        </div>
+
+        <div class="flex items-center gap-sm flex-wrap">
+          <select id="vibe-select" aria-label="Room Vibe Preset" style="width:auto;padding:6px 10px;font-size:0.82rem;">
+            <option value="gold">Vibe: Gold Stage</option>
+            <option value="club">Vibe: Midnight Club</option>
+            <option value="lounge">Vibe: Velvet Lounge</option>
+            <option value="arena">Vibe: Rock Arena</option>
+            <option value="retro">Vibe: 80s Retro</option>
+            <option value="neon-sunset">Vibe: Sunset Glow</option>
+            <option value="emerald-vip">Vibe: Emerald VIP</option>
+          </select>
+          <a id="btn-open-recap" href="/recap.html" target="_blank" class="btn btn-sm">Party Recap</a>
+          <button id="btn-concert-mode" class="btn btn-sm btn-gold" title="Shortcut: F">Concert Fullscreen (F)</button>
+        </div>
+      </header>
+
+      <div id="secure-context-banner" class="panel-sm hidden" style="border-color:rgba(245,184,65,0.45);background:rgba(245,184,65,0.1);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <div class="text-sm">
+          <strong style="color:var(--gold-bright);">Mic &amp; Camera locked on plain HTTP LAN IP:</strong>
+          <span class="text-muted">Switch to HTTPS (for remote TVs) or localhost (on the server PC) to enable live mic FX.</span>
+        </div>
+        <div class="flex gap-xs">
+          <a id="btn-switch-https" href="#" class="btn btn-sm btn-gold">Switch to HTTPS (:3443)</a>
+          <a href="http://localhost:3000/host.html" class="btn btn-sm">Use localhost</a>
+          <button id="btn-dismiss-secure" class="btn btn-sm btn-ghost">&times;</button>
+        </div>
+      </div>
+
+      <!-- MAIN LYRICS + VISUAL STAGE -->
+      <section class="lyric-stage" id="lyric-stage" aria-label="Live Karaoke Stage">
+        <video id="ar-video" class="ar-video" autoplay playsinline muted></video>
+        <video id="stage-video" class="stage-video hidden" playsinline></video>
+        <canvas id="stage-visualizer" class="visualizer-canvas"></canvas>
+        <canvas id="cdg-canvas" class="cdg-canvas hidden" width="300" height="216"></canvas>
+        <div id="reaction-layer" class="reaction-layer"></div>
+        <canvas id="confetti-canvas" class="confetti-canvas"></canvas>
+        <div id="crowd-banner" class="crowd-banner hidden"></div>
+
+        <div class="stage-header-row">
+          <div>
+            <div class="flex items-center gap-xs flex-wrap">
+              <span class="badge badge-gold" id="stage-mode-badge">READY</span>
+              <span class="badge badge-teal hidden" id="stage-acappella-badge">A CAPPELLA DROP!</span>
+              <span class="badge badge-coral hidden" id="stage-hotpotato-badge">HOT POTATO</span>
+              <span class="badge badge-gold hidden" id="stage-highnote-badge">HIGH-NOTE SAFETY NET (&gt;440Hz)</span>
+            </div>
+            <h1 class="now-playing-title" id="stage-song-title" style="margin-top:8px;">Queue a Song to Start the Show</h1>
+            <div class="text-sm text-muted" id="stage-song-meta">Scan the QR code on the right or pick a track from the studio deck.</div>
+          </div>
+
+          <div style="text-align:right;">
+            <span class="mono text-sm" id="stage-timer">00:00 / 00:00</span>
+            <div id="mini-scoreboard" class="mini-scoreboard mt-sm" style="justify-content:flex-end;"></div>
+          </div>
+        </div>
+
+        <div id="dedication-banner" class="dedication-banner hidden"></div>
+
+        <div id="chairs-row" class="chairs-row hidden" aria-label="Blind Audition Chairs">
+          <div class="judge-chair" data-chair="0">Chair 1 · Waiting</div>
+          <div class="judge-chair" data-chair="1">Chair 2 · Waiting</div>
+          <div class="judge-chair" data-chair="2">Chair 3 · Waiting</div>
+          <div class="judge-chair" data-chair="3">Chair 4 · Waiting</div>
+        </div>
+
+        <div class="lyric-core" id="lyric-core">
+          <div class="lyric-part-tag part-ALL" id="lyric-part-tag">ALL SINGERS</div>
+          <div class="lyric-prev" id="lyric-prev"></div>
+          <div class="lyric-active" id="lyric-active">Scan the QR code on your phone to join the stage!</div>
+          <div class="lyric-sweep-track"><div class="lyric-sweep-fill" id="lyric-sweep-fill"></div></div>
+          <div class="lyric-phonetic hidden" id="lyric-phonetic"></div>
+          <div class="lyric-translation hidden" id="lyric-translation"></div>
+          <div class="lyric-next" id="lyric-next">Up next: Choose from 20 built-in songs or drop MP3/MP4/.lrc into songs/</div>
+        </div>
+
+        <div>
+          <div class="song-progress-track">
+            <div class="song-progress-fill" id="song-progress-fill"></div>
+          </div>
+
+          <!-- LIVE PITCH GUIDE BAR -->
+          <div class="pitch-strip mt-sm">
+            <div class="flex items-center justify-between text-xs">
+              <span><strong>Live Pitch Guide</strong> · Detected: <span class="mono" style="color:var(--gold-bright);" id="pitch-readout">-- (-- Hz)</span></span>
+              <span>Target: <span class="mono" style="color:var(--teal);" id="pitch-target-readout">392 Hz</span> · Accuracy: <strong class="mono" id="pitch-acc-readout">--%</strong></span>
+            </div>
+            <div class="pitch-bar-track">
+              <div class="pitch-target-zone" id="pitch-target-zone" style="left:43%;"></div>
+              <div class="pitch-singer-dot" id="pitch-singer-dot" style="left:50%;opacity:0.35;"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TRANSPORT & LIVE METERS -->
+      <section class="transport-bar">
+        <div class="flex items-center justify-between flex-wrap gap-sm">
+          <div class="flex items-center gap-xs flex-wrap">
+            <button id="btn-play-pause" class="btn btn-gold" title="Shortcut: Space">Play (Space)</button>
+            <button id="btn-replay-5" class="btn btn-sm">-5s Replay</button>
+            <button id="btn-practice-loop" class="btn btn-sm">Practice Loop (6s)</button>
+            <button id="btn-next-song" class="btn btn-sm" title="Shortcut: N">Next Song (N)</button>
+            <button id="btn-wrapup-now" class="btn btn-sm btn-teal">Finish &amp; Score</button>
+          </div>
+
+          <div class="flex items-center gap-sm flex-wrap">
+            <button id="btn-mic-toggle" class="btn btn-sm btn-coral" title="Shortcut: M">Enable Mic (M)</button>
+            <button id="btn-warmup" class="btn btn-sm">10s Warm-Up</button>
+            <button id="btn-highlight-clip" class="btn btn-sm" title="Records the composed stage, lyrics, camera backdrop, and mixed audio locally">15s Highlight · Stage + Audio</button>
+          </div>
+        </div>
+        <label class="text-xs text-muted" style="display:flex;align-items:center;gap:8px;margin-top:10px;">
+          <input id="recording-consent" type="checkbox" /> I have consent to record this room locally. Nothing is uploaded automatically.
+        </label>
+
+        <div class="meters-grid">
+          <div>
+            <div class="flex justify-between text-xs text-muted">
+              <span>ROOM HYPE (90%+ = Auto-Encore!)</span>
+              <strong class="mono" id="hype-value">50%</strong>
+            </div>
+            <div class="meter-track mt-sm" style="margin-top:5px;">
+              <div class="meter-fill" id="hype-fill" style="width:50%;"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-xs text-muted">
+              <span>CROWD CHOIR SWELL</span>
+              <strong class="mono" id="choir-value">0%</strong>
+            </div>
+            <div class="meter-track mt-sm" style="margin-top:5px;">
+              <div class="meter-fill" id="choir-fill" style="width:0%;background:var(--teal);"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between flex-wrap gap-sm text-xs text-muted">
+          <div class="flex items-center gap-sm">
+            <span>Lyric Offset: <strong class="mono" id="lag-offset-label">0ms</strong></span>
+            <input type="range" id="lag-offset-slider" min="-1500" max="1500" step="50" value="0" style="width:150px;" aria-label="Shift lyrics to match the selected output path" />
+            <button id="btn-autocalibrate" class="btn btn-sm">Auto-Calibrate</button>
+          </div>
+          <div>Hotkeys: <span class="mono">Space</span> Play · <span class="mono">N</span> Next · <span class="mono">M</span> Mute Mic · <span class="mono">F</span> Fullscreen</div>
+        </div>
+      </section>
+    </main>
+
+    <!-- RIGHT STUDIO & PARTY DECK -->
+    <aside class="side-deck" aria-label="Host Studio Controls">
+      <div class="qr-card">
+        <canvas id="room-qr-canvas" width="112" height="112"></canvas>
+        <div style="min-width:0;">
+          <div class="text-xs text-muted">SCAN TO JOIN</div>
+          <div class="mono" style="font-size:1.25rem;font-weight:700;letter-spacing:0.12em;color:var(--gold-bright);" id="qr-room-code">----</div>
+          <div class="text-xs text-dim" id="qr-join-url" style="word-break:break-all;margin-top:3px;">Loading URL...</div>
+          <div class="flex gap-xs mt-sm" style="margin-top:8px;">
+            <a id="btn-open-guest-tab" href="/guest.html" target="_blank" class="btn btn-sm">Preview</a>
+            <button id="btn-copy-join-url" class="btn btn-sm btn-ghost">Copy Link</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="deck-tabs" role="tablist">
+        <button class="deck-tab active" data-tab="queue">Queue</button>
+        <button class="deck-tab" data-tab="audio">Audio FX</button>
+        <button class="deck-tab" data-tab="modes">Modes</button>
+        <button class="deck-tab" data-tab="battle">Battle</button>
+      </div>
+
+      <!-- TAB: QUEUE & CATALOG -->
+      <div class="deck-pane" id="pane-queue">
+        <div class="flex gap-xs">
+          <select id="host-catalog-select" aria-label="Quick add song from catalog"></select>
+          <button id="btn-host-add-song" class="btn btn-gold btn-sm">Add</button>
+        </div>
+        <div class="flex gap-xs mt-sm flex-wrap">
+          <button id="btn-mystery-roulette" class="btn btn-sm">Mystery Roulette</button>
+          <button id="btn-start-medley" class="btn btn-sm">Team Medley</button>
+          <button id="btn-load-sample-lrc" class="btn btn-sm">Load Sample .lrc</button>
+        </div>
+
+        <div class="panel-sm mt-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-muted">LOCAL <code>songs/</code> LIBRARY (<span id="local-lib-count">0</span>)</span>
+            <button id="btn-rescan-library" class="btn btn-sm">Rescan</button>
+          </div>
+          <div id="host-library-list" class="mt-sm text-xs text-dim">Drop MP3, WAV, MP4, CD+G (.cdg/.zip), or .lrc into <code>songs/</code> and click Rescan.</div>
+        </div>
+
+        <div class="panel-sm mt-sm">
+          <div class="flex items-center justify-between">
+            <label for="ytdlp-input" style="margin:0;">Download Song to <code>songs/</code> (yt-dlp)</label>
+            <span class="badge" id="ytdlp-status-badge">Checking...</span>
+          </div>
+          <div class="flex gap-xs mt-sm">
+            <input type="text" id="ytdlp-input" placeholder="Search karaoke or paste URL..." />
+            <button id="btn-ytdlp-fetch" class="btn btn-sm btn-gold">Get</button>
+          </div>
+          <div class="text-xs text-dim mt-sm" id="ytdlp-progress-label">Caches video directly into your PC's songs/ library.</div>
+        </div>
+
+        <div class="panel-sm mt-sm">
+          <label for="lrc-file-input">Import Timed Lyrics (.lrc)</label>
+          <input type="file" id="lrc-file-input" accept=".lrc,.txt" style="width:100%;font-size:0.75rem;" />
+          <label for="audio-file-input" class="mt-sm">Load Backing Track (MP3 / WAV)</label>
+          <input type="file" id="audio-file-input" accept="audio/*" style="width:100%;font-size:0.75rem;" />
+          <div class="flex items-center justify-between gap-xs mt-sm">
+            <button id="btn-separate-stems" class="btn btn-sm btn-teal" disabled>Separate Stems (AI/DSP)</button>
+            <button id="btn-cancel-stems" class="btn btn-sm btn-coral hidden" type="button">Cancel</button>
+            <span class="text-xs text-dim" id="stem-status-label">No track loaded</span>
+          </div>
+        </div>
+
+        <div id="pending-section" class="mt-sm hidden">
+          <div class="text-xs" style="color:var(--coral);font-weight:700;">PENDING APPROVAL</div>
+          <div id="pending-list"></div>
+        </div>
+
+        <div class="mt-sm">
+          <div class="flex justify-between items-center">
+            <span class="text-xs text-muted">ROUND-ROBIN QUEUE</span>
+            <span class="text-xs text-dim" id="queue-count-label">0 waiting</span>
+          </div>
+          <div id="queue-list"></div>
+        </div>
+      </div>
+
+      <!-- TAB: AUDIO & VISUAL FX -->
+      <div class="deck-pane hidden" id="pane-audio">
+        <div class="panel-sm">
+          <label for="voice-fx-select">Voice FX Preset</label>
+          <select id="voice-fx-select">
+            <option value="Clean">Clean Studio</option>
+            <option value="Stadium">Stadium Reverb</option>
+            <option value="Megaphone">Megaphone</option>
+            <option value="Robot">Robot Vocoder</option>
+            <option value="50s Vinyl">50s Vinyl</option>
+            <option value="80s Arena">80s Arena</option>
+            <option value="2000s Radio">2000s Radio</option>
+          </select>
+
+          <div class="mt-sm">
+            <label for="mic-vol-slider">Mic 1 Level: <span class="mono" id="mic-vol-label">70%</span></label>
+            <input type="range" id="mic-vol-slider" min="0" max="1.2" step="0.05" value="0.7" />
+          </div>
+
+          <div class="mt-sm">
+            <label for="lyric-scale-slider">TV Lyric Font Size: <span class="mono" id="lyric-scale-label">100%</span></label>
+            <input type="range" id="lyric-scale-slider" min="0.75" max="1.45" step="0.05" value="1.0" />
+          </div>
+
+          <div class="toggle-grid mt-sm">
+            <button id="btn-feedback-guard" class="btn btn-sm active-toggle">3.1kHz Guard</button>
+            <button id="btn-highnote-safety" class="btn btn-sm active-toggle">High-Note Net</button>
+            <button id="btn-auto-duck" class="btn btn-sm active-toggle">Auto-Ducking</button>
+            <button id="btn-beat-toggle" class="btn btn-sm active-toggle">Test Beat: ON</button>
+            <button id="btn-autodj-toggle" class="btn btn-sm">Auto-DJ Lounge</button>
+            <button id="btn-sync-beeps" class="btn btn-sm">4-Beat Sync Test</button>
+          </div>
+        </div>
+
+        <div class="panel-sm mt-sm">
+          <div class="flex items-center justify-between">
+            <strong class="text-xs text-muted">DUAL-MIC MIXER &amp; AUDIO DEVICES</strong>
+            <button id="btn-refresh-devices" class="btn btn-sm">Scan</button>
+          </div>
+          <label for="mic1-device-select" class="mt-sm">Mic 1 Input</label>
+          <select id="mic1-device-select"><option value="">Default Microphone</option></select>
+
+          <label for="mic2-device-select" class="mt-sm">Mic 2 Input (Duet)</label>
+          <div class="flex gap-xs">
+            <select id="mic2-device-select"><option value="">Select 2nd Mic...</option></select>
+            <button id="btn-mic2-toggle" class="btn btn-sm btn-teal">Mic 2</button>
+          </div>
+          <div class="mt-sm">
+            <label for="mic2-vol-slider">Mic 2 Level: <span class="mono" id="mic2-vol-label">70%</span></label>
+            <input type="range" id="mic2-vol-slider" min="0" max="1.2" step="0.05" value="0.7" />
+          </div>
+
+          <label for="output-device-select" class="mt-sm">Speaker / HDMI TV Output</label>
+          <select id="output-device-select"><option value="">System Default Output</option></select>
+        </div>
+
+        <div class="panel-sm mt-sm">
+          <label for="audio-output-profile">Output path &amp; latency behavior</label>
+          <select id="audio-output-profile">
+            <option value="direct">Direct / wired / HDMI</option>
+            <option value="network">Sonos / network speaker</option>
+          </select>
+          <div class="text-xs text-muted mt-sm" id="audio-output-profile-note">Low-latency path. Keep the mic monitor on only when you can hear yourself locally without echo.</div>
+          <button id="btn-mic-monitor" class="btn btn-sm mt-sm">Mic monitor: ON</button>
+          <div class="text-xs text-dim mt-sm">Network speaker buffering varies by room and grouping. Use the 4-beat test and adjust Lyric Offset; browser device latency cannot measure Sonos buffering automatically.</div>
+        </div>
+
+        <div class="panel-sm mt-sm">
+          <label for="beat-style-select">Built-In Test Beat &amp; Tempo / Synth Key</label>
+          <select id="beat-style-select">
+            <option value="Pop">Beat: Pop Groove</option>
+            <option value="Lo-Fi">Beat: Lo-Fi Chill</option>
+            <option value="80s Synth">Beat: 80s Synthwave</option>
+          </select>
+          <div class="mt-sm">
+            <label for="tempo-slider">Tempo: <span class="mono" id="tempo-label">1.00x</span></label>
+            <input type="range" id="tempo-slider" min="0.85" max="1.25" step="0.05" value="1.0" />
+          </div>
+          <div class="mt-sm">
+            <label for="key-slider">Synth Key Shift: <span class="mono" id="key-label">0 st</span></label>
+            <input type="range" id="key-slider" min="-4" max="4" step="1" value="0" />
+            <div class="text-xs text-dim mt-xs">Applies to the built-in synthesized test beat only; imported tracks and stem playback remain unchanged.</div>
+          </div>
+          <div class="mt-sm">
+            <label for="vocal-assist-slider">Vocal Assist: <span class="mono" id="vocal-assist-label">75%</span></label>
+            <input type="range" id="vocal-assist-slider" min="0" max="100" step="5" value="75" />
+          </div>
+        </div>
+
+        <div class="panel-sm mt-sm">
+          <label>Ghost Duet &amp; AR Camera Backdrop</label>
+          <div class="flex gap-xs flex-wrap">
+            <button id="btn-ghost-rec" class="btn btn-sm">Rec Ghost Layer</button>
+            <button id="btn-ghost-play" class="btn btn-sm">Play Ghost</button>
+          </div>
+          <div class="flex gap-xs mt-sm flex-wrap">
+            <select id="ar-mode-select" aria-label="AR Camera Backdrop Mode">
+              <option value="off">AR Camera: Off</option>
+              <option value="neon">AR Backdrop: Neon</option>
+              <option value="vhs">AR Backdrop: VHS</option>
+              <option value="spotlight">AR Backdrop: Spotlight</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: MODES & MODERATION -->
+      <div class="deck-pane hidden" id="pane-modes">
+        <div class="toggle-grid">
+          <button id="btn-toggle-approval" class="btn btn-sm">Queue Approval</button>
+          <button id="btn-toggle-mc" class="btn btn-sm">MC: Toast</button>
+          <button id="btn-toggle-blind" class="btn btn-sm">Blind Audition</button>
+          <button id="btn-toggle-hotpotato" class="btn btn-sm">Hot Potato</button>
+          <button id="btn-toggle-acappella" class="btn btn-sm">A Cappella Drop</button>
+          <button id="btn-toggle-bilingual" class="btn btn-sm active-toggle">Bilingual Lyrics</button>
+          <button id="btn-toggle-sip" class="btn btn-sm">Party Sip Cues</button>
+          <button id="btn-role-swap" class="btn btn-sm">Role-Swap Now</button>
+        </div>
+
+        <div class="flex gap-xs mt-sm">
+          <button id="btn-spin-hotpotato" class="btn btn-gold btn-sm" style="flex:1;">Spin Pass-the-Mic</button>
+          <button id="btn-clear-madlibs" class="btn btn-sm">Clear Mad Libs</button>
+        </div>
+
+        <div class="panel-sm mt-sm">
+          <label for="callout-input">Send Stage Callout Prompt</label>
+          <div class="flex gap-xs">
+            <input type="text" id="callout-input" placeholder="EVERYBODY HANDS UP!" />
+            <button id="btn-send-callout" class="btn btn-sm btn-gold">Send</button>
+          </div>
+        </div>
+
+        <div class="panel-sm mt-sm">
+          <div class="text-xs text-muted">ACTIVE MAD LIBS SWAPS</div>
+          <div id="host-madlibs-list" class="text-xs text-dim mt-sm">None active yet. Guests can submit swaps from their phones.</div>
+        </div>
+      </div>
+
+      <!-- TAB: BATTLE & HALL OF FAME -->
+      <div class="deck-pane hidden" id="pane-battle">
+        <div class="panel-sm">
+          <div class="flex justify-between items-center">
+            <span class="text-xs text-muted">LIVE TEAM BATTLE VOTES</span>
+            <span class="badge badge-gold">Live</span>
+          </div>
+          <div class="flex justify-between mt-sm mono">
+            <span style="color:var(--coral);">Team A: <strong id="battle-team-a">0</strong></span>
+            <span style="color:var(--teal);">Team B: <strong id="battle-team-b">0</strong></span>
+          </div>
+        </div>
+
+        <div class="panel-sm mt-sm">
+          <div class="text-xs text-muted">ALL-TIME HALL OF FAME</div>
+          <div id="host-hof-list" class="mt-sm text-xs text-dim">Complete performances to enter the Hall of Fame.</div>
+        </div>
+
+        <div class="panel-sm mt-sm">
+          <div class="text-xs text-muted">4-PLAYER TOURNAMENT BRACKET</div>
+          <div id="host-bracket-list" class="mt-sm text-xs text-dim">Complete performances to seed the 4-player bracket.</div>
+        </div>
+
+        <div class="panel-sm mt-sm">
+          <div class="flex justify-between items-center">
+            <span class="text-xs text-muted">CROSS-ROOM LEADERBOARD</span>
+            <button id="btn-refresh-battle" class="btn btn-sm">Refresh</button>
+          </div>
+          <div id="host-crossroom-list" class="mt-sm text-xs text-dim">Loading /api/battle...</div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- POST-SONG WRAP-UP MODAL -->
+  <div id="wrapup-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="wrapup-title">
+    <div class="modal-card">
+      <div class="flex justify-between items-center">
+        <span class="badge badge-gold" id="wrapup-encore-badge">PERFORMANCE WRAP-UP</span>
+        <button id="btn-close-wrapup" class="btn btn-sm">Close</button>
+      </div>
+      <h2 id="wrapup-title" style="font-size:1.75rem;margin-top:10px;">Song Title</h2>
+      <div class="text-sm text-muted" id="wrapup-singer">Singer Name</div>
+
+      <div class="flex gap-md mt-md flex-wrap">
+        <div class="panel-sm" style="flex:1;min-width:120px;text-align:center;">
+          <div class="text-xs text-muted">STAGE SCORE</div>
+          <div class="mono" style="font-size:2rem;font-weight:800;color:var(--gold-bright);" id="wrapup-score">Unscored</div>
+        </div>
+        <div class="panel-sm" style="flex:1;min-width:120px;text-align:center;">
+          <div class="text-xs text-muted">PITCH ACCURACY</div>
+          <div class="mono" style="font-size:2rem;font-weight:800;color:var(--teal);" id="wrapup-pitch">—</div>
+        </div>
+        <div class="panel-sm" style="flex:1;min-width:120px;text-align:center;">
+          <div class="text-xs text-muted">PEAK HYPE</div>
+          <div class="mono" style="font-size:2rem;font-weight:800;color:var(--coral);" id="wrapup-hype">94%</div>
+        </div>
+      </div>
+
+      <div class="panel-sm mt-md">
+        <div class="text-xs text-muted">PITCH HEATMAP ACROSS SONG</div>
+        <div class="heatmap-bars" id="wrapup-heatmap"></div>
+        <div class="text-xs text-muted mt-sm" id="wrapup-scoring-note">Unscored by design: this build records crowd hype without inventing pitch or vocal-match results.</div>
+      </div>
+
+      <div class="panel-sm mt-md">
+        <div class="text-xs text-muted">VOCAL TWIN MATCHER</div>
+        <div style="margin-top:4px;"><strong id="wrapup-twin-name">Not measured</strong> · <span class="mono" style="color:var(--teal);" id="wrapup-twin-pct">No validated match</span></div>
+      </div>
+
+      <div class="panel-sm mt-md" style="border-color:rgba(245,184,65,0.3);">
+        <div class="text-xs text-muted">MC WRAP-UP</div>
+        <p id="wrapup-mc-line" style="margin:6px 0 0;font-style:italic;color:var(--gold-bright);"></p>
+      </div>
+
+      <div class="flex gap-sm mt-lg flex-wrap">
+        <button id="btn-download-cover" class="btn btn-gold">Download Single Cover Art (PNG)</button>
+        <button id="btn-wrapup-next" class="btn btn-teal">Play Next Song</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toast-stack"></div>
+
+  <script src="/js/qr.js"></script>
+  <script src="/js/lyrics-utils.js"></script>
+  <script src="/js/cdg-player.js"></script>
+  <script src="/js/audio-engine.js"></script>
+  <script src="/js/host.js"></script>
+</body>
+</html>

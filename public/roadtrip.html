@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Road Trip Mode — karaoke-mvp v10.0 Gold Edition</title>
+  <meta name="description" content="Standalone single-screen car singalong interface with giant high-contrast lyrics and built-in test beats." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/stage.css" />
+  <style>
+    .rt-wrap {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 20px 20px 32px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .rt-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px;
+      padding: 12px 18px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+    }
+    .rt-stage {
+      flex: 1;
+      min-height: 360px;
+      background:
+        radial-gradient(ellipse 80% 60% at 50% 45%, rgba(245, 184, 65, 0.08), transparent 68%),
+        #0c0f16;
+      border: 1px solid rgba(245, 184, 65, 0.22);
+      border-radius: var(--radius-xl);
+      padding: 30px 28px 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      text-align: center;
+      box-shadow: var(--shadow-card);
+    }
+    .rt-prev {
+      font-family: var(--font-display);
+      font-size: clamp(0.95rem, 1.8vw, 1.25rem);
+      color: var(--text-muted);
+      opacity: 0.45;
+      min-height: 1.5em;
+    }
+    .rt-lyric {
+      font-family: var(--font-display);
+      font-size: clamp(2.1rem, 5.2vw, 3.7rem);
+      font-weight: 800;
+      line-height: 1.14;
+      letter-spacing: -0.03em;
+      margin: 12px 0;
+      text-shadow: 0 6px 26px rgba(0, 0, 0, 0.6);
+    }
+    .rt-lyric.pop {
+      animation: lyricPop 0.25s ease;
+    }
+    .rt-phonetic {
+      font-size: clamp(1.05rem, 2vw, 1.38rem);
+      color: var(--teal-bright);
+      margin-top: 8px;
+      font-weight: 500;
+    }
+    .rt-translation {
+      font-size: 0.98rem;
+      color: var(--text-secondary);
+      font-style: italic;
+      margin-top: 4px;
+    }
+    .rt-next {
+      font-family: var(--font-display);
+      font-size: clamp(1rem, 2vw, 1.35rem);
+      color: var(--text-secondary);
+      opacity: 0.72;
+      margin-top: 16px;
+      min-height: 1.5em;
+    }
+    .rt-big-controls {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 640px) {
+      .rt-big-controls { grid-template-columns: repeat(2, 1fr); }
+    }
+    .rt-big-controls .btn {
+      padding: 16px 14px;
+      font-size: 1rem;
+      border-radius: 14px;
+    }
+    .rt-prog-track {
+      width: 100%;
+      height: 6px;
+      border-radius: var(--radius-pill);
+      background: rgba(255, 255, 255, 0.07);
+      overflow: hidden;
+      margin-top: 18px;
+    }
+    .rt-prog-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--teal), var(--gold-bright));
+      transition: width 0.2s linear;
+    }
+  </style>
+</head>
+<body>
+  <main class="rt-wrap">
+    <header class="rt-header">
+      <div class="flex items-center gap-md">
+        <a href="/" class="btn btn-sm btn-ghost">&larr; Hub</a>
+        <div>
+          <div class="flex items-center gap-xs">
+            <h1 style="font-size:1.35rem;">Road Trip Mode</h1>
+            <span class="badge badge-gold">20 Songs · Standalone</span>
+          </div>
+          <div class="text-xs text-muted mono" id="rt-timer">00:00 / 00:00</div>
+        </div>
+      </div>
+      <div style="min-width:270px;flex:1;max-width:380px;">
+        <select id="rt-song-select" aria-label="Select singalong track"></select>
+      </div>
+    </header>
+
+    <section class="rt-stage" aria-live="polite">
+      <div class="mono text-xs" style="color:var(--gold-bright);letter-spacing:0.1em;" id="rt-meta">LOADING CATALOG...</div>
+
+      <div>
+        <div class="rt-prev" id="rt-lyric-prev"></div>
+        <div class="rt-lyric" id="rt-lyric-active">Pick a track &amp; hit Sing!</div>
+        <div class="rt-phonetic hidden" id="rt-phonetic"></div>
+        <div class="rt-translation hidden" id="rt-translation"></div>
+        <div class="rt-next" id="rt-lyric-next">Built-in beats · High-contrast CarPlay-ready lyrics</div>
+      </div>
+
+      <div class="rt-prog-track">
+        <div class="rt-prog-fill" id="rt-prog-fill"></div>
+      </div>
+    </section>
+
+    <section class="panel" style="padding:18px;">
+      <div class="rt-big-controls">
+        <button id="rt-play" class="btn btn-gold">Play / Sing</button>
+        <button id="rt-rewind" class="btn">-5s Replay</button>
+        <button id="rt-next-song" class="btn btn-teal">Next Song</button>
+        <button id="rt-bilingual" class="btn active-toggle">Bilingual ON</button>
+      </div>
+
+      <div class="flex items-center justify-between flex-wrap gap-md mt-md text-sm">
+        <div style="flex:1;min-width:160px;">
+          <label for="rt-beat-style">Backing Beat Style</label>
+          <select id="rt-beat-style">
+            <option value="Pop">Pop Groove</option>
+            <option value="Lo-Fi">Lo-Fi Chill</option>
+            <option value="80s Synth">80s Synthwave</option>
+          </select>
+        </div>
+        <div style="flex:1;min-width:140px;">
+          <label for="rt-tempo">Tempo: <span class="mono" id="rt-tempo-val">1.00x</span></label>
+          <input type="range" id="rt-tempo" min="0.85" max="1.25" step="0.05" value="1.0" />
+        </div>
+        <div style="flex:1;min-width:140px;">
+          <label for="rt-key">Key Shift: <span class="mono" id="rt-key-val">0 st</span></label>
+          <input type="range" id="rt-key" min="-4" max="4" step="1" value="0" />
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/js/audio-engine.js"></script>
+  <script>
+    (function () {
+      const audio = new window.KaraokeAudioEngine();
+      let songs = [];
+      let currentIdx = 0;
+      let playing = false;
+      let elapsed = 0;
+      let lastTs = 0;
+      let bilingual = true;
+      let lastRenderedIdx = -2;
+
+      const selectEl = document.getElementById('rt-song-select');
+      const metaEl = document.getElementById('rt-meta');
+      const timerEl = document.getElementById('rt-timer');
+      const prevEl = document.getElementById('rt-lyric-prev');
+      const activeEl = document.getElementById('rt-lyric-active');
+      const phonEl = document.getElementById('rt-phonetic');
+      const transEl = document.getElementById('rt-translation');
+      const nextEl = document.getElementById('rt-lyric-next');
+      const progEl = document.getElementById('rt-prog-fill');
+      const playBtn = document.getElementById('rt-play');
+
+      function fmt(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+      }
+
+      function loadSong(idx) {
+        currentIdx = (idx + songs.length) % songs.length;
+        selectEl.value = String(currentIdx);
+        elapsed = 0;
+        lastRenderedIdx = -2;
+        const s = songs[currentIdx];
+        metaEl.textContent = `${s.title.toUpperCase()} — ${s.artist.toUpperCase()} · ${s.bpm} BPM`;
+        if (playing) audio.startBeat(s.bpm, document.getElementById('rt-beat-style').value);
+      }
+
+      function tick(ts) {
+        if (!lastTs) lastTs = ts;
+        const dt = Math.min(0.15, (ts - lastTs) / 1000);
+        lastTs = ts;
+
+        const s = songs[currentIdx];
+        if (s) {
+          const dur = s.durationSec || 60;
+          if (playing) {
+            elapsed += dt * audio.tempo;
+            if (elapsed >= dur) loadSong(currentIdx + 1);
+          }
+          timerEl.textContent = `${fmt(elapsed)} / ${fmt(dur)}`;
+          progEl.style.width = `${Math.min(100, (elapsed / dur) * 100)}%`;
+
+          const lines = s.lines || [];
+          let idx = -1;
+          for (let i = 0; i < lines.length; i++) {
+            if (elapsed >= lines[i].time) idx = i;
+          }
+          if (idx !== lastRenderedIdx) {
+            lastRenderedIdx = idx;
+            const prev = idx > 0 ? lines[idx - 1] : null;
+            const cur = idx >= 0 ? lines[idx] : null;
+            const nxt = lines[idx + 1] || null;
+            prevEl.textContent = prev ? prev.text : '';
+            if (cur) {
+              activeEl.textContent = cur.text;
+              activeEl.className = `rt-lyric pop part-${cur.part || 'ALL'}`;
+              if (bilingual && cur.phonetic) {
+                phonEl.textContent = cur.phonetic;
+                phonEl.classList.remove('hidden');
+              } else phonEl.classList.add('hidden');
+              if (bilingual && cur.translation) {
+                transEl.textContent = cur.translation;
+                transEl.classList.remove('hidden');
+              } else transEl.classList.add('hidden');
+            } else {
+              activeEl.textContent = `Ready: ${s.title}`;
+              activeEl.className = 'rt-lyric';
+              phonEl.classList.add('hidden');
+              transEl.classList.add('hidden');
+            }
+            nextEl.textContent = nxt ? nxt.text : 'Final chorus — sing it out!';
+          }
+        }
+        requestAnimationFrame(tick);
+      }
+
+      playBtn.addEventListener('click', () => {
+        if (!songs.length) return;
+        audio.ensureContext();
+        playing = !playing;
+        playBtn.textContent = playing ? 'Pause' : 'Play / Sing';
+        if (playing) audio.startBeat(songs[currentIdx].bpm, document.getElementById('rt-beat-style').value);
+        else audio.stopBeat();
+      });
+
+      document.getElementById('rt-rewind').addEventListener('click', () => {
+        elapsed = Math.max(0, elapsed - 5);
+        lastRenderedIdx = -2;
+      });
+      document.getElementById('rt-next-song').addEventListener('click', () => {
+        if (songs.length) loadSong(currentIdx + 1);
+      });
+      document.getElementById('rt-bilingual').addEventListener('click', (e) => {
+        bilingual = !bilingual;
+        lastRenderedIdx = -2;
+        e.currentTarget.classList.toggle('active-toggle', bilingual);
+        e.currentTarget.textContent = `Bilingual ${bilingual ? 'ON' : 'OFF'}`;
+      });
+      selectEl.addEventListener('change', (e) => loadSong(Number(e.target.value)));
+      document.getElementById('rt-beat-style').addEventListener('change', (e) => {
+        audio.beatStyle = e.target.value;
+        if (playing) audio.startBeat(songs[currentIdx].bpm, e.target.value);
+      });
+      document.getElementById('rt-tempo').addEventListener('input', (e) => {
+        audio.setTempo(e.target.value);
+        document.getElementById('rt-tempo-val').textContent = `${Number(e.target.value).toFixed(2)}x`;
+      });
+      document.getElementById('rt-key').addEventListener('input', (e) => {
+        audio.setKey(e.target.value);
+        document.getElementById('rt-key-val').textContent = `${e.target.value > 0 ? '+' : ''}${e.target.value} st`;
+      });
+
+      fetch('/api/catalog').then((r) => r.json()).then((data) => {
+        songs = data.songs || [];
+        selectEl.innerHTML = songs.map((s, i) => `<option value="${i}">${s.title} — ${s.artist}</option>`).join('');
+        if (songs.length) loadSong(0);
+        requestAnimationFrame(tick);
+      });
+    })();
+  </script>
+</body>
+</html>

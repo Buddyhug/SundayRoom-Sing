@@ -1,0 +1,1795 @@
+/**
+ * karaoke-mvp v10.0 Gold Edition — TV Host Stage Controller
+ */
+(function () {
+  'use strict';
+
+  const audio = new window.KaraokeAudioEngine();
+  let ws = null;
+  let roomState = null;
+  let catalog = [];
+  let localLibrary = [];
+  let lanIp = window.location.hostname;
+  let loadedBackingFile = null;
+  let activeLocalLibraryId = null;
+
+  // Playback state
+  let playing = false;
+  let elapsedSec = 0;
+  let lastTickTs = 0;
+  let lagOffsetMs = 0;
+  let audioOutputProfile = localStorage.getItem('karaoke_audio_output_profile') || 'direct';
+  let micMonitorEnabled = localStorage.getItem('karaoke_mic_monitor_enabled') !== 'false';
+  let practiceLoopActive = false;
+  let practiceLoopStart = 0;
+  let lastSongQueueId = null;
+  let lastActiveLineIdx = -2;
+  let cdgPlayer = null;
+  let cdgLoaded = false;
+  let autoDjEnabled = false;
+  let sessionToken = localStorage.getItem('sundayroom.sing.host.token') || '';
+
+  // Pitch metrics per song
+  let pitchSamplesTotal = 0;
+  let pitchSamplesHit = 0;
+  let pitchBins = new Array(8).fill(0);
+  let pitchBinCounts = new Array(8).fill(0);
+
+  // AR Camera
+  let arStream = null;
+
+  // Confetti particles
+  let confettiParticles = [];
+  let confettiRunning = false;
+
+  // Ghost recording toggle
+  let isGhostRecording = false;
+  let isHighlightRecording = false;
+
+  // DOM refs
+  const els = {
+    shell: document.getElementById('host-shell'),
+    roomCode: document.getElementById('stage-room-code'),
+    qrCodeText: document.getElementById('qr-room-code'),
+    qrCanvas: document.getElementById('room-qr-canvas'),
+    qrUrl: document.getElementById('qr-join-url'),
+    guestCount: document.getElementById('stage-guest-count'),
+    wsStatus: document.getElementById('stage-ws-status'),
+    vibeSelect: document.getElementById('vibe-select'),
+    recapLink: document.getElementById('btn-open-recap'),
+    guestTabLink: document.getElementById('btn-open-guest-tab'),
+    lyricStage: document.getElementById('lyric-stage'),
+    arVideo: document.getElementById('ar-video'),
+    confettiCanvas: document.getElementById('confetti-canvas'),
+    crowdBanner: document.getElementById('crowd-banner'),
+    modeBadge: document.getElementById('stage-mode-badge'),
+    acappellaBadge: document.getElementById('stage-acappella-badge'),
+    hotPotatoBadge: document.getElementById('stage-hotpotato-badge'),
+    highNoteBadge: document.getElementById('stage-highnote-badge'),
+    songTitle: document.getElementById('stage-song-title'),
+    songMeta: document.getElementById('stage-song-meta'),
+    timer: document.getElementById('stage-timer'),
+    dedication: document.getElementById('dedication-banner'),
+    chairsRow: document.getElementById('chairs-row'),
+    lyricPart: document.getElementById('lyric-part-tag'),
+    lyricActive: document.getElementById('lyric-active'),
+    lyricPhonetic: document.getElementById('lyric-phonetic'),
+    lyricTranslation: document.getElementById('lyric-translation'),
+    lyricNext: document.getElementById('lyric-next'),
+    pitchReadout: document.getElementById('pitch-readout'),
+    pitchTarget: document.getElementById('pitch-target-readout'),
+    pitchAcc: document.getElementById('pitch-acc-readout'),
+    pitchTargetZone: document.getElementById('pitch-target-zone'),
+    pitchDot: document.getElementById('pitch-singer-dot'),
+    hypeValue: document.getElementById('hype-value'),
+    hypeFill: document.getElementById('hype-fill'),
+    choirValue: document.getElementById('choir-value'),
+    choirFill: document.getElementById('choir-fill'),
+    playPauseBtn: document.getElementById('btn-play-pause'),
+    micBtn: document.getElementById('btn-mic-toggle'),
+    catalogSelect: document.getElementById('host-catalog-select'),
+    queueList: document.getElementById('queue-list'),
+    queueCount: document.getElementById('queue-count-label'),
+    pendingSection: document.getElementById('pending-section'),
+    pendingList: document.getElementById('pending-list'),
+    madlibsList: document.getElementById('host-madlibs-list'),
+    battleTeamA: document.getElementById('battle-team-a'),
+    battleTeamB: document.getElementById('battle-team-b'),
+    bracketList: document.getElementById('host-bracket-list'),
+    crossroomList: document.getElementById('host-crossroom-list'),
+    wrapupModal: document.getElementById('wrapup-modal')
+  };
+  const highlightCanvas = document.createElement('canvas');
+  highlightCanvas.width = 1280;
+  highlightCanvas.height = 720;
+
+  function toast(msg) {
+    const stack = document.getElementById('toast-stack');
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = msg;
+    stack.appendChild(el);
+    setTimeout(() => el.remove(), 3200);
+  }
+
+  function requireRecordingConsent() {
+    const consent = document.getElementById('recording-consent');
+    if (consent?.checked) return true;
+    toast('Confirm room recording consent before starting a local recording.');
+    consent?.focus();
+    return false;
+  }
+
+  let bannerTimer = null;
+  function showCrowdBanner(text) {
+    els.crowdBanner.textContent = text;
+    els.crowdBanner.classList.remove('hidden');
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => els.crowdBanner.classList.add('hidden'), 3200);
+  }
+
+  function sendWs(payload) {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(payload));
+    }
+  }
+
+  function formatTime(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+  }
+
+  function applyMadLibs(text) {
+    if (!roomState || !roomState.madLibs || roomState.madLibs.length === 0) {
+      return escapeHtml(text);
+    }
+    let html = escapeHtml(text);
+    for (const pair of roomState.madLibs) {
+      if (!pair.target || !pair.replacement) continue;
+      const escapedTarget = pair.target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(`\\b${escapedTarget}\\b`, 'gi');
+      html = html.replace(regex, `<span class="madlib-swap">${escapeHtml(pair.replacement)}</span>`);
+    }
+    return html;
+  }
+
+  function escapeHtml(s) {
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  let serverHttpsPort = 3443;
+
+  function updateQr(code) {
+    const isHttps = window.location.protocol === 'https:';
+    const guestPort = isHttps ? ':3000' : (window.location.port ? `:${window.location.port}` : '');
+    const hostForQr = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') && lanIp
+      ? lanIp
+      : window.location.hostname;
+    const joinUrl = `http://${hostForQr}${guestPort}/guest.html?room=${encodeURIComponent(code)}`;
+    els.roomCode.textContent = code;
+    els.qrCodeText.textContent = code;
+    els.qrUrl.textContent = joinUrl;
+    els.recapLink.href = `/recap.html?room=${encodeURIComponent(code)}`;
+    els.guestTabLink.href = joinUrl;
+    window.KaraokeQR.renderQRCode(els.qrCanvas, joinUrl, { pixelSize: 112 });
+  }
+
+  document.getElementById('btn-copy-join-url')?.addEventListener('click', () => {
+    const url = els.qrUrl.textContent;
+    if (!url || url.startsWith('Loading')) return;
+    navigator.clipboard?.writeText(url).then(() => toast('Guest join link copied!')).catch(() => toast(url));
+  });
+
+  function updateSecureContextBanner() {
+    const banner = document.getElementById('secure-context-banner');
+    const httpsBtn = document.getElementById('btn-switch-https');
+    if (!banner) return;
+    if (!window.isSecureContext) {
+      banner.classList.remove('hidden');
+      if (httpsBtn) {
+        const p = serverHttpsPort || 3443;
+        httpsBtn.href = `https://${window.location.hostname}:${p}/host.html${window.location.search}`;
+        httpsBtn.textContent = `Switch to HTTPS (:${p})`;
+      }
+    } else {
+      banner.classList.add('hidden');
+    }
+  }
+  document.getElementById('btn-dismiss-secure')?.addEventListener('click', () => {
+    document.getElementById('secure-context-banner')?.classList.add('hidden');
+  });
+  updateSecureContextBanner();
+
+  function resetSongMetrics() {
+    elapsedSec = 0;
+    pitchSamplesTotal = 0;
+    pitchSamplesHit = 0;
+    pitchBins = new Array(8).fill(0);
+    pitchBinCounts = new Array(8).fill(0);
+    practiceLoopActive = false;
+    document.getElementById('btn-practice-loop').classList.remove('active-toggle');
+  }
+
+  function renderRoomState() {
+    if (!roomState) return;
+    document.documentElement.setAttribute('data-vibe', roomState.vibe || 'gold');
+    els.vibeSelect.value = roomState.vibe || 'gold';
+    updateQr(roomState.code);
+
+    const onlineGuests = Object.values(roomState.guests || {}).filter((g) => g.online !== false).length;
+    els.guestCount.textContent = `${onlineGuests} Guest${onlineGuests === 1 ? '' : 's'}`;
+
+    // Mini Night Scoreboard (Top 3 performers from room history)
+    const miniBoard = document.getElementById('mini-scoreboard');
+    if (miniBoard) {
+      const top = [...(roomState.history || [])].sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 3);
+      if (top.length > 0) {
+        miniBoard.innerHTML = top.map((h, i) =>
+          `<span class="badge ${i === 0 ? 'badge-gold' : ''}">#${i + 1} ${escapeHtml(h.singerAvatar || '🎤')} ${escapeHtml(h.singerName)} · ${h.score}</span>`
+        ).join('');
+      } else {
+        miniBoard.innerHTML = '';
+      }
+    }
+
+    // Hype & Choir meters
+    const hype = Math.round(roomState.hype || 0);
+    const choir = Math.round(roomState.choirSwell || 0);
+    els.hypeValue.textContent = `${hype}%`;
+    els.hypeFill.style.width = `${hype}%`;
+    els.choirValue.textContent = `${choir}%`;
+    els.choirFill.style.width = `${choir}%`;
+
+    // Smart Light Sync ambient glow
+    const glowIntensity = (0.15 + (hype / 100) * 0.4).toFixed(2);
+    els.lyricStage.style.boxShadow = `0 20px 55px rgba(0, 0, 0, 0.55), 0 0 ${24 + Math.round(hype * 0.5)}px rgba(245, 184, 65, ${glowIntensity})`;
+
+    const stageVideoEl = document.getElementById('stage-video');
+    const cdgCanvasEl = document.getElementById('cdg-canvas');
+
+    // Now Playing changes
+    const np = roomState.nowPlaying;
+    if (np && np.queueId !== lastSongQueueId) {
+      lastSongQueueId = np.queueId;
+      lastActiveLineIdx = -2;
+      resetSongMetrics();
+      audio.stopIntermission();
+      audio.crossfadeMusic();
+
+      if (cdgCanvasEl) cdgCanvasEl.classList.add('hidden');
+      cdgLoaded = false;
+
+      if (np.mediaUrl && np.mediaType === 'video' && stageVideoEl) {
+        audio.stopBeat();
+        audio.pauseBacking();
+        stageVideoEl.src = np.mediaUrl;
+        stageVideoEl.currentTime = 0;
+        stageVideoEl.classList.remove('hidden');
+        activeLocalLibraryId = null;
+        if (playing) stageVideoEl.play().catch(() => {});
+      } else {
+        if (stageVideoEl) {
+          stageVideoEl.pause();
+          stageVideoEl.removeAttribute('src');
+          stageVideoEl.classList.add('hidden');
+        }
+        if (np.mediaUrl && np.mediaType === 'audio') {
+          audio.loadMediaUrl(np.mediaUrl);
+          activeLocalLibraryId = np.id;
+          loadedBackingFile = null;
+          stemBtn.disabled = false;
+          stemStatus.textContent = 'Library track ready';
+          if (audio.beatEnabled) {
+            audio.beatEnabled = false;
+            document.getElementById('btn-beat-toggle').classList.remove('active-toggle');
+            document.getElementById('btn-beat-toggle').textContent = 'Test Beat: OFF';
+          }
+          if (np.hasCdg && np.cdgUrl && cdgCanvasEl && window.CdgPlayer) {
+            if (!cdgPlayer) cdgPlayer = new window.CdgPlayer(cdgCanvasEl);
+            fetch(np.cdgUrl).then((r) => r.arrayBuffer()).then((buf) => {
+              cdgPlayer.load(buf);
+              cdgLoaded = true;
+              cdgCanvasEl.classList.remove('hidden');
+              cdgPlayer.renderToTime(0);
+            }).catch(() => {});
+          }
+          if (playing) audio.playBacking();
+        } else {
+          activeLocalLibraryId = null;
+          if (playing) audio.startBeat(np.bpm || 115);
+        }
+      }
+    } else if (!np) {
+      lastSongQueueId = null;
+      lastActiveLineIdx = -2;
+      activeLocalLibraryId = null;
+      cdgLoaded = false;
+      playing = false;
+      audio.stopBeat();
+      audio.pauseBacking();
+      if (autoDjEnabled) audio.startIntermission();
+      if (stageVideoEl) {
+        stageVideoEl.pause();
+        stageVideoEl.classList.add('hidden');
+      }
+      if (cdgCanvasEl) cdgCanvasEl.classList.add('hidden');
+      els.playPauseBtn.textContent = 'Play (Space)';
+      const prog = document.getElementById('song-progress-fill');
+      if (prog) prog.style.width = '0%';
+    }
+
+    if (np) {
+      els.modeBadge.textContent = np.mystery
+        ? 'MYSTERY ROULETTE'
+        : np.hasCdg
+          ? 'CD+G KARAOKE'
+          : np.isLocalMedia
+            ? `LOCAL ${(np.mediaType || 'audio').toUpperCase()}`
+            : `${(np.mode || 'single').toUpperCase()} MODE`;
+      els.songTitle.textContent = `${np.title} — ${np.artist}`;
+      const singerLine = np.partnerName
+        ? `Singers: ${np.singerAvatar || '🎤'} ${np.singerName} (A) & ${np.partnerName} (B)`
+        : `Singer: ${np.singerAvatar || '🎤'} ${np.singerName}`;
+      els.songMeta.textContent = `${singerLine} · ${np.bpm || 115} BPM · ${np.genre || 'Karaoke'}`;
+      if (np.dedication) {
+        els.dedication.textContent = `Dedication: "${np.dedication}"`;
+        els.dedication.classList.remove('hidden');
+      } else if (roomState.dedications && roomState.dedications[0]) {
+        const d = roomState.dedications[0];
+        els.dedication.textContent = `Shout-out from ${d.from}: "${d.text}"`;
+        els.dedication.classList.remove('hidden');
+      } else {
+        els.dedication.classList.add('hidden');
+      }
+    } else {
+      els.modeBadge.textContent = autoDjEnabled ? 'AUTO-DJ INTERMISSION' : 'WAITING FOR SONG';
+      els.songTitle.textContent = autoDjEnabled ? 'Intermission Lounge · Scan QR to Queue!' : 'Queue a Song to Start the Show';
+      els.songMeta.textContent = 'Scan the QR code on the right or add a track from the studio deck.';
+      els.lyricActive.textContent = 'Scan the QR code on your phone to join the stage!';
+      els.lyricNext.textContent = '20 built-in songs · Local MP3/MP4/CD+G · Pitch Guide · Party Sabotage';
+      els.lyricPhonetic.classList.add('hidden');
+      els.lyricTranslation.classList.add('hidden');
+    }
+
+    // Blind audition chairs
+    if (roomState.settings.blindAudition) {
+      els.chairsRow.classList.remove('hidden');
+      const turned = roomState.chairsTurned || [];
+      els.chairsRow.querySelectorAll('.judge-chair').forEach((el, idx) => {
+        if (turned[idx]) {
+          el.classList.add('turned');
+          el.textContent = `TURNED: ${turned[idx]}`;
+        } else {
+          el.classList.remove('turned');
+          el.textContent = `Chair ${idx + 1} · Listening`;
+        }
+      });
+    } else {
+      els.chairsRow.classList.add('hidden');
+    }
+
+    // Hot Potato badge
+    if (roomState.settings.hotPotato && roomState.hotPotatoHolder) {
+      els.hotPotatoBadge.classList.remove('hidden');
+      els.hotPotatoBadge.textContent = `MIC HOLDER: ${roomState.hotPotatoHolder.name}`;
+    } else {
+      els.hotPotatoBadge.classList.add('hidden');
+    }
+
+    // Mode toggle button states
+    setToggleBtn('btn-toggle-approval', roomState.settings.approvalRequired, 'Queue Approval');
+    setToggleBtn('btn-toggle-blind', roomState.settings.blindAudition, 'Blind Audition');
+    setToggleBtn('btn-toggle-hotpotato', roomState.settings.hotPotato, 'Hot Potato');
+    setToggleBtn('btn-toggle-acappella', roomState.settings.acappella, 'A Cappella Drop');
+    setToggleBtn('btn-toggle-bilingual', roomState.settings.bilingual, 'Bilingual Lyrics');
+    setToggleBtn('btn-toggle-sip', roomState.settings.sipCue, 'Party Sip Cues');
+    document.getElementById('btn-toggle-mc').textContent = `MC: ${roomState.settings.mcStyle.toUpperCase()}`;
+
+    // Populate catalog dropdown once
+    if (els.catalogSelect.options.length === 0 && catalog.length > 0) {
+      catalog.forEach((song) => {
+        const opt = document.createElement('option');
+        opt.value = song.id;
+        opt.textContent = `${song.title} — ${song.artist}`;
+        els.catalogSelect.appendChild(opt);
+      });
+    }
+
+    // Pending approvals
+    if (roomState.pendingQueue && roomState.pendingQueue.length > 0) {
+      els.pendingSection.classList.remove('hidden');
+      els.pendingList.innerHTML = roomState.pendingQueue.map((item) => `
+        <div class="queue-item">
+          <div>
+            <strong>${escapeHtml(item.title)}</strong>
+            <div class="text-xs text-muted">${escapeHtml(item.singerName)}</div>
+          </div>
+          <div class="flex gap-xs">
+            <button class="btn btn-sm btn-teal" data-approve="${item.queueId}">OK</button>
+            <button class="btn btn-sm btn-coral" data-reject="${item.queueId}">No</button>
+          </div>
+        </div>
+      `).join('');
+    } else {
+      els.pendingSection.classList.add('hidden');
+    }
+
+    // Main queue
+    els.queueCount.textContent = `${roomState.queue.length} waiting`;
+    if (roomState.queue.length === 0) {
+      els.queueList.innerHTML = '<div class="text-xs text-dim mt-sm">Queue is empty. Add songs or let guests scan the QR code!</div>';
+    } else {
+      els.queueList.innerHTML = roomState.queue.map((item, i) => `
+        <div class="queue-item">
+          <div style="min-width:0;">
+            <div><span class="mono text-xs" style="color:var(--gold);">#${i + 1}</span> <strong>${item.mystery ? '??? Mystery Track' : escapeHtml(item.title)}</strong></div>
+            <div class="text-xs text-muted">${escapeHtml(item.singerAvatar || '🎤')} ${escapeHtml(item.singerName)}${item.partnerName ? ` &amp; ${escapeHtml(item.partnerName)}` : ''} · ${(item.mode || 'single').toUpperCase()}</div>
+          </div>
+          <button class="btn btn-sm btn-ghost" data-remove="${item.queueId}" title="Remove">&times;</button>
+        </div>
+      `).join('');
+    }
+
+    // Mad Libs list
+    if (roomState.madLibs && roomState.madLibs.length > 0) {
+      els.madlibsList.innerHTML = roomState.madLibs.map((m) =>
+        `<span class="badge badge-gold" style="margin:2px;">${escapeHtml(m.target)} &rarr; ${escapeHtml(m.replacement)}</span>`
+      ).join('');
+    } else {
+      els.madlibsList.textContent = 'None active yet. Guests can submit swaps from their phones.';
+    }
+
+    // Battle votes & 4-player bracket
+    els.battleTeamA.textContent = roomState.battleVotes?.teamA || 0;
+    els.battleTeamB.textContent = roomState.battleVotes?.teamB || 0;
+    const contenders = roomState.bracket?.contenders || [];
+    if (contenders.length > 0) {
+      els.bracketList.innerHTML = contenders.map((c, idx) => `
+        <div class="queue-item">
+          <span><strong>#${idx + 1} ${escapeHtml(c.singerName)}</strong> <span class="text-dim">(${escapeHtml(c.song)})</span></span>
+          <span class="mono badge badge-gold">${c.score} pts</span>
+        </div>
+      `).join('');
+    } else {
+      els.bracketList.textContent = 'Complete performances to seed the 4-player bracket.';
+    }
+  }
+
+  function setToggleBtn(id, active, label) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.toggle('active-toggle', !!active);
+    if (label) el.textContent = `${label}${active ? ' ✓' : ''}`;
+  }
+
+  function updateMicMonitorButton() {
+    const button = document.getElementById('btn-mic-monitor');
+    if (!button) return;
+    const forcedOff = audioOutputProfile === 'network';
+    button.textContent = forcedOff ? 'Mic monitor: OFF (network safe)' : `Mic monitor: ${micMonitorEnabled ? 'ON' : 'OFF'}`;
+    button.classList.toggle('active-toggle', !forcedOff && micMonitorEnabled);
+  }
+
+  function applyAudioOutputProfile(showToastMessage = false) {
+    const select = document.getElementById('audio-output-profile');
+    const note = document.getElementById('audio-output-profile-note');
+    if (select) select.value = audioOutputProfile;
+    const networkPath = audioOutputProfile === 'network';
+    if (note) {
+      note.textContent = networkPath
+        ? 'Network speaker path. Mic monitoring is muted to avoid a delayed echo; use the phone pitch meter or a local headset for live feedback.'
+        : 'Low-latency path. Keep the mic monitor on only when you can hear yourself locally without echo.';
+    }
+    if (audio.micActive) audio.setMicMuted(networkPath || !micMonitorEnabled);
+    updateMicMonitorButton();
+    if (showToastMessage) toast(networkPath ? 'Sonos/network path selected — mic monitor muted.' : 'Direct/wired path selected.');
+  }
+
+  function loadAudioTimingSettings() {
+    const savedOffset = Number(localStorage.getItem('karaoke_lyric_offset_ms'));
+    if (Number.isFinite(savedOffset)) lagOffsetMs = Math.max(-1500, Math.min(1500, Math.round(savedOffset / 50) * 50));
+    const slider = document.getElementById('lag-offset-slider');
+    const label = document.getElementById('lag-offset-label');
+    if (slider) slider.value = lagOffsetMs;
+    if (label) label.textContent = `${lagOffsetMs >= 0 ? '+' : ''}${lagOffsetMs}ms`;
+    applyAudioOutputProfile();
+  }
+
+  // Lyric & Pitch Animation Loop
+  function tickStage(ts) {
+    if (!lastTickTs) lastTickTs = ts;
+    const dtSec = Math.min(0.15, (ts - lastTickTs) / 1000);
+    lastTickTs = ts;
+
+    const np = roomState && roomState.nowPlaying;
+    if (np) {
+      const stageVideoEl = document.getElementById('stage-video');
+      const mediaEl = (stageVideoEl && !stageVideoEl.classList.contains('hidden'))
+        ? stageVideoEl
+        : (audio.instrumentalStemEl || audio.backingAudioEl);
+      const duration = (mediaEl && Number.isFinite(mediaEl.duration) && mediaEl.duration > 5)
+        ? mediaEl.duration
+        : (np.durationSec || 60);
+
+      if (playing) {
+        if (mediaEl && !mediaEl.paused && Number.isFinite(mediaEl.currentTime)) {
+          elapsedSec = mediaEl.currentTime;
+        } else {
+          elapsedSec += dtSec * audio.tempo * audio.sabotageSpeedMul;
+        }
+        if (practiceLoopActive && elapsedSec >= practiceLoopStart + 6) {
+          elapsedSec = practiceLoopStart;
+          if (mediaEl) mediaEl.currentTime = practiceLoopStart;
+        }
+        if (elapsedSec >= duration) {
+          playing = false;
+          audio.stopBeat();
+          audio.pauseBacking();
+          if (stageVideoEl) stageVideoEl.pause();
+          els.playPauseBtn.textContent = 'Play (Space)';
+          triggerSongWrapup();
+        }
+      }
+
+      if (cdgLoaded && cdgPlayer) {
+        cdgPlayer.renderToTime(elapsedSec);
+      }
+
+      // A Cappella final-chorus drop (final 25% of song)
+      const inFinalChorus = roomState.settings.acappella && elapsedSec >= duration * 0.75;
+      audio.acappellaMute = inFinalChorus;
+      els.acappellaBadge.classList.toggle('hidden', !inFinalChorus);
+
+      els.timer.textContent = `${formatTime(elapsedSec)} / ${formatTime(duration)}`;
+      const progFill = document.getElementById('song-progress-fill');
+      if (progFill) {
+        progFill.style.width = `${Math.min(100, Math.max(0, (elapsedSec / duration) * 100))}%`;
+      }
+
+      // Synced 3-line lyric stack + word-by-word gold karaoke fill
+      const effectiveTime = Math.max(0, elapsedSec - lagOffsetMs / 1000);
+      const lines = np.lines || [];
+      let activeIdx = -1;
+      for (let i = 0; i < lines.length; i++) {
+        if (effectiveTime >= lines[i].time) activeIdx = i;
+      }
+
+      const prevLine = activeIdx > 0 ? lines[activeIdx - 1] : null;
+      const activeLine = activeIdx >= 0 ? lines[activeIdx] : null;
+      const nextLine = lines[activeIdx + 1] || null;
+      const prevEl = document.getElementById('lyric-prev');
+      const sweepEl = document.getElementById('lyric-sweep-fill');
+
+      if (prevEl) prevEl.textContent = prevLine ? prevLine.text : '';
+
+      if (activeLine) {
+        const part = activeLine.part || 'ALL';
+        els.lyricPart.className = `lyric-part-tag part-${part}`;
+        els.lyricPart.textContent = part === 'A'
+          ? `SINGER A · ${np.singerName}`
+          : part === 'B'
+            ? `SINGER B · ${np.partnerName || 'Partner'}`
+            : 'ALL SINGERS';
+        const lineStart = activeLine.time;
+        const lineEnd = nextLine ? nextLine.time : duration;
+        const nextHtml = window.KaraokeLyrics
+          ? window.KaraokeLyrics.renderWordFillHtml(activeLine, effectiveTime, lineEnd, roomState.madLibs)
+          : applyMadLibs(activeLine.text);
+        if (els.lyricActive.innerHTML !== nextHtml) {
+          els.lyricActive.innerHTML = nextHtml;
+        }
+        if (activeIdx !== lastActiveLineIdx) {
+          lastActiveLineIdx = activeIdx;
+          els.lyricActive.classList.remove('pop');
+          void els.lyricActive.offsetWidth;
+          els.lyricActive.classList.add('pop');
+        }
+
+        if (sweepEl) {
+          const pct = Math.min(100, Math.max(0, ((effectiveTime - lineStart) / Math.max(0.5, lineEnd - lineStart)) * 100));
+          sweepEl.style.width = `${pct}%`;
+        }
+
+        if (roomState.settings.bilingual && (activeLine.phonetic || activeLine.translation)) {
+          els.lyricPhonetic.textContent = activeLine.phonetic || '';
+          els.lyricPhonetic.classList.toggle('hidden', !activeLine.phonetic);
+          els.lyricTranslation.textContent = activeLine.translation || '';
+          els.lyricTranslation.classList.toggle('hidden', !activeLine.translation);
+        } else {
+          els.lyricPhonetic.classList.add('hidden');
+          els.lyricTranslation.classList.add('hidden');
+        }
+      } else if (lines[0]) {
+        lastActiveLineIdx = -1;
+        els.lyricPart.className = 'lyric-part-tag part-ALL';
+        els.lyricPart.textContent = 'GET READY';
+        els.lyricActive.textContent = 'Intro — Grab the mic!';
+        if (sweepEl) sweepEl.style.width = '0%';
+        els.lyricPhonetic.classList.add('hidden');
+        els.lyricTranslation.classList.add('hidden');
+      }
+
+      els.lyricNext.textContent = nextLine ? `Next: ${nextLine.text}` : 'Final chorus — bring it home!';
+
+      // Pitch Guide & Live Pitch Detection with in-tune lock glow
+      const targetHz = activeLine?.targetHz || 392;
+      els.pitchTarget.textContent = `${Math.round(targetHz)} Hz`;
+      const targetPct = Math.max(8, Math.min(80, ((targetHz - 150) / 550) * 100));
+      els.pitchTargetZone.style.left = `${targetPct}%`;
+
+      const pitch = audio.samplePitch();
+      els.highNoteBadge.classList.toggle('hidden', !pitch.highNoteGuardTriggered);
+
+      if (pitch.hz > 0) {
+        els.pitchReadout.textContent = `${pitch.note} (${Math.round(pitch.hz)} Hz)`;
+        const dotPct = Math.max(4, Math.min(96, ((pitch.hz - 150) / 550) * 100));
+        els.pitchDot.style.left = `${dotPct}%`;
+        els.pitchDot.style.opacity = '1';
+
+        const ratio = Math.abs(Math.log2(pitch.hz / targetHz));
+        const hit = ratio < 0.22;
+        els.pitchTargetZone.classList.toggle('locked', hit);
+
+        if (playing) {
+          pitchSamplesTotal++;
+          if (hit) pitchSamplesHit++;
+          const binIdx = Math.min(7, Math.floor((elapsedSec / duration) * 8));
+          pitchBinCounts[binIdx]++;
+          pitchBins[binIdx] += hit ? 100 : Math.max(35, Math.round(100 - ratio * 150));
+          els.pitchAcc.textContent = `${Math.round((pitchSamplesHit / pitchSamplesTotal) * 100)}%`;
+        }
+      } else {
+        els.pitchDot.style.opacity = '0.35';
+        els.pitchTargetZone.classList.remove('locked');
+      }
+    }
+
+    drawStageVisualizer(ts);
+    drawHighlightFrame(ts);
+    requestAnimationFrame(tickStage);
+  }
+
+  function drawStageVisualizer(ts) {
+    const canvas = document.getElementById('stage-visualizer');
+    if (!canvas) return;
+    const w = canvas.offsetWidth || 800;
+    const h = canvas.offsetHeight || 110;
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, w, h);
+
+    const bars = 48;
+    const gap = 4;
+    const barW = Math.max(3, (w - gap * (bars + 1)) / bars);
+    const freq = audio.getFrequencyData();
+    let hasEnergy = false;
+    if (freq) {
+      for (let i = 0; i < freq.length; i++) {
+        if (freq[i] > 6) { hasEnergy = true; break; }
+      }
+    }
+
+    const bpm = roomState?.nowPlaying?.bpm || 112;
+    const phase = (ts / 1000) * (bpm / 60) * Math.PI;
+    const styles = getComputedStyle(document.documentElement);
+    const goldColor = styles.getPropertyValue('--gold').trim() || '#f5b841';
+    const tealColor = styles.getPropertyValue('--teal').trim() || '#2ec4b6';
+
+    for (let i = 0; i < bars; i++) {
+      const mirrorIdx = Math.abs(i - bars / 2) / (bars / 2);
+      let norm;
+      if (hasEnergy && freq) {
+        const bin = Math.min(freq.length - 1, Math.floor(mirrorIdx * (freq.length * 0.72)));
+        norm = Math.max(0.06, freq[bin] / 255);
+      } else {
+        const wave = Math.sin(phase + i * 0.34) * 0.5 + 0.5;
+        const envelope = 1 - mirrorIdx * 0.6;
+        norm = playing ? (0.14 + wave * 0.45 * envelope) : (0.05 + wave * 0.1 * envelope);
+      }
+      const bh = Math.max(4, norm * (h - 10));
+      const x = gap + i * (barW + gap);
+      const y = h - bh;
+
+      const grad = ctx.createLinearGradient(x, h, x, y);
+      grad.addColorStop(0, tealColor);
+      grad.addColorStop(1, goldColor);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(x, y, barW, bh, [3, 3, 0, 0]) : ctx.fillRect(x, y, barW, bh);
+      ctx.fill();
+    }
+  }
+
+  function drawVideoFrame(context, video, x, y, width, height, contain = false) {
+    if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return false;
+    const scale = contain
+      ? Math.min(width / video.videoWidth, height / video.videoHeight)
+      : Math.max(width / video.videoWidth, height / video.videoHeight);
+    const drawWidth = video.videoWidth * scale;
+    const drawHeight = video.videoHeight * scale;
+    const drawX = x + (width - drawWidth) / 2;
+    const drawY = y + (height - drawHeight) / 2;
+    try {
+      context.drawImage(video, drawX, drawY, drawWidth, drawHeight);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function drawHighlightText(context, text, x, y, maxWidth, font, color, align = 'center') {
+    const content = String(text || '').trim();
+    if (!content) return;
+    context.font = font;
+    context.fillStyle = color;
+    context.textAlign = align;
+    context.textBaseline = 'middle';
+    if (context.measureText(content).width <= maxWidth) {
+      context.fillText(content, x, y);
+      return;
+    }
+    let shortened = content;
+    while (shortened.length > 1 && context.measureText(`${shortened}…`).width > maxWidth) {
+      shortened = shortened.slice(0, -1);
+    }
+    context.fillText(`${shortened}…`, x, y);
+  }
+
+  function drawHighlightFrame() {
+    if (!audio.highlightRecorder || audio.highlightRecorder.state === 'inactive') return;
+    const context = highlightCanvas.getContext('2d');
+    const width = highlightCanvas.width;
+    const height = highlightCanvas.height;
+    const background = context.createLinearGradient(0, 0, 0, height);
+    background.addColorStop(0, '#090c14');
+    background.addColorStop(0.6, '#121827');
+    background.addColorStop(1, '#06080d');
+    context.fillStyle = background;
+    context.fillRect(0, 0, width, height);
+
+    const stageVideo = document.getElementById('stage-video');
+    const arActive = els.arVideo?.classList.contains('active');
+    if (arActive) {
+      context.save();
+      context.globalAlpha = 0.32;
+      drawVideoFrame(context, els.arVideo, 0, 0, width, height);
+      context.restore();
+    }
+    if (stageVideo && !stageVideo.classList.contains('hidden')) {
+      drawVideoFrame(context, stageVideo, 0, 0, width, height, true);
+    }
+
+    const cdgCanvas = document.getElementById('cdg-canvas');
+    if (cdgCanvas && !cdgCanvas.classList.contains('hidden')) {
+      context.save();
+      context.globalAlpha = 0.92;
+      context.drawImage(cdgCanvas, 72, 92, 1136, 420);
+      context.restore();
+    }
+
+    context.fillStyle = 'rgba(7, 10, 17, 0.74)';
+    context.fillRect(34, 28, width - 68, 78);
+    drawHighlightText(context, roomState?.nowPlaying?.title || 'SundayRoom Sing', 64, 56, 760, '800 32px Outfit, sans-serif', '#f7f5f0', 'left');
+    drawHighlightText(context, roomState?.nowPlaying?.artist || 'Local-first karaoke', 64, 86, 760, '500 18px Inter, sans-serif', '#a1a7b5', 'left');
+    drawHighlightText(context, roomState?.nowPlaying?.singerName ? `Performed by ${roomState.nowPlaying.singerName}` : '', width - 64, 70, 360, '600 18px Inter, sans-serif', '#f5b841', 'right');
+
+    context.fillStyle = 'rgba(7, 10, 17, 0.84)';
+    context.fillRect(76, 492, width - 152, 90);
+    drawHighlightText(context, els.lyricPart?.textContent, width / 2, 514, 980, '700 15px monospace', '#2ec4b6');
+    drawHighlightText(context, els.lyricActive?.textContent, width / 2, 550, 1060, '800 34px Outfit, sans-serif', '#f7f5f0');
+
+    const visualizer = document.getElementById('stage-visualizer');
+    if (visualizer) {
+      context.save();
+      context.globalAlpha = 0.84;
+      context.drawImage(visualizer, 0, 600, width, 110);
+      context.restore();
+    }
+
+    const duration = Number(roomState?.nowPlaying?.durationSec || 0);
+    const progress = duration > 0 ? Math.max(0, Math.min(1, elapsedSec / duration)) : 0;
+    context.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    context.fillRect(72, 685, width - 144, 6);
+    context.fillStyle = '#2ec4b6';
+    context.fillRect(72, 685, (width - 144) * progress, 6);
+
+    if (els.crowdBanner && !els.crowdBanner.classList.contains('hidden')) {
+      context.fillStyle = 'rgba(18, 22, 31, 0.94)';
+      context.fillRect(320, 122, 640, 48);
+      drawHighlightText(context, els.crowdBanner.textContent, width / 2, 146, 590, '700 18px Outfit, sans-serif', '#ffd166');
+    }
+    if (els.confettiCanvas) context.drawImage(els.confettiCanvas, 0, 0, width, height);
+  }
+
+  function triggerSongWrapup() {
+    if (!roomState || !roomState.nowPlaying) return;
+    const hype = Math.round(roomState.hype || 75);
+    const payload = {
+      type: 'SONG_WRAPUP',
+      hype
+    };
+    if (pitchSamplesTotal > 10) {
+      payload.pitchAccuracy = Math.round((pitchSamplesHit / pitchSamplesTotal) * 100);
+      payload.heatmap = pitchBins.map((sum, idx) =>
+        pitchBinCounts[idx] > 0 ? Math.round(sum / pitchBinCounts[idx]) : null
+      );
+    }
+    sendWs(payload);
+  }
+
+  let latestWrapup = null;
+  function showWrapupModal(wrapup) {
+    latestWrapup = wrapup;
+    document.getElementById('wrapup-title').textContent = `${wrapup.title} — ${wrapup.artist}`;
+    document.getElementById('wrapup-singer').textContent =
+      `Performed by ${wrapup.singerName}${wrapup.partnerName ? ` & ${wrapup.partnerName}` : ''}`;
+    const hasScore = Number.isFinite(wrapup.score);
+    const hasPitch = Number.isFinite(wrapup.pitchAccuracy);
+    document.getElementById('wrapup-score').textContent = hasScore ? wrapup.score : 'Unscored';
+    document.getElementById('wrapup-pitch').textContent = hasPitch ? `${wrapup.pitchAccuracy}%` : '—';
+    document.getElementById('wrapup-hype').textContent = `${wrapup.hype}%`;
+    document.getElementById('wrapup-twin-name').textContent = wrapup.vocalTwin?.name || 'Not measured';
+    document.getElementById('wrapup-twin-pct').textContent = wrapup.vocalTwin?.matchPct
+      ? `${wrapup.vocalTwin.matchPct}% vocal match`
+      : 'No validated match';
+    const scoringNote = document.getElementById('wrapup-scoring-note');
+    if (scoringNote) {
+      scoringNote.textContent = wrapup.scoringStatus === 'legacy-unverified'
+        ? 'Legacy test scoring is enabled; these metrics are not suitable for competition.'
+        : 'Unscored by design: this build records crowd hype without inventing pitch or vocal-match results.';
+    }
+    document.getElementById('wrapup-mc-line').textContent = wrapup.mcLine || '';
+
+    const encoreBadge = document.getElementById('wrapup-encore-badge');
+    if (wrapup.autoEncore) {
+      encoreBadge.textContent = '90%+ HYPE AUTO-ENCORE UNLOCKED!';
+      launchConfetti();
+      audio.playSfx('encore');
+    } else {
+      encoreBadge.textContent = 'PERFORMANCE WRAP-UP';
+    }
+
+    const heatEl = document.getElementById('wrapup-heatmap');
+    const heatmapValues = (wrapup.heatmap || []).filter((val) => Number.isFinite(val));
+    heatEl.innerHTML = heatmapValues.length
+      ? heatmapValues.map((val) =>
+        `<div class="heatmap-bar" style="height:${Math.max(12, Math.min(100, val))}%;" title="${val}%"></div>`
+      ).join('')
+      : '<span class="text-xs text-muted">No validated pitch samples</span>';
+
+    els.wrapupModal.classList.remove('hidden');
+  }
+
+  function downloadSingleCoverPng() {
+    if (!latestWrapup) return;
+    const c = document.createElement('canvas');
+    c.width = 900;
+    c.height = 900;
+    const ctx = c.getContext('2d');
+
+    const grad = ctx.createLinearGradient(0, 0, 900, 900);
+    grad.addColorStop(0, '#0f1218');
+    grad.addColorStop(0.55, '#1d222e');
+    grad.addColorStop(1, '#31230f');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 900, 900);
+
+    // Gold border frame
+    ctx.strokeStyle = '#f5b841';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(38, 38, 824, 824);
+
+    // Vinyl disc accent
+    ctx.beginPath();
+    ctx.arc(450, 390, 195, 0, Math.PI * 2);
+    ctx.fillStyle = '#090b0f';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(245, 184, 65, 0.55)';
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(450, 390, 72, 0, Math.PI * 2);
+    ctx.fillStyle = '#f5b841';
+    ctx.fill();
+
+    ctx.fillStyle = '#101218';
+    ctx.font = 'bold 42px Outfit, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(Number.isFinite(latestWrapup.score) ? `${latestWrapup.score}` : 'UNSCORED', 450, 405);
+
+    ctx.fillStyle = '#f5b841';
+    ctx.font = '700 24px monospace';
+    ctx.fillText(`KARAOKE-MVP v10.0 GOLD · ROOM #${roomState?.code || 'GOLD'}`, 450, 108);
+
+    ctx.fillStyle = '#f7f5f0';
+    ctx.font = '800 50px Outfit, sans-serif';
+    ctx.fillText(latestWrapup.title.slice(0, 26), 450, 670);
+
+    ctx.fillStyle = '#2ec4b6';
+    ctx.font = '600 32px Inter, sans-serif';
+    ctx.fillText(`Performed by ${latestWrapup.singerName}`, 450, 730);
+
+    ctx.fillStyle = '#a1a7b5';
+    ctx.font = '500 22px monospace';
+    const pitchText = Number.isFinite(latestWrapup.pitchAccuracy) ? `${latestWrapup.pitchAccuracy}%` : 'not measured';
+    ctx.fillText(`Pitch ${pitchText}  ·  Peak Hype ${latestWrapup.hype}%`, 450, 795);
+
+    const a = document.createElement('a');
+    a.href = c.toDataURL('image/png');
+    a.download = `single-cover-${latestWrapup.singerName.toLowerCase().replace(/\W+/g, '-')}.png`;
+    a.click();
+    toast('Downloaded Single Cover Art PNG!');
+  }
+
+  function launchConfetti() {
+    const canvas = els.confettiCanvas;
+    canvas.width = canvas.offsetWidth || 900;
+    canvas.height = canvas.offsetHeight || 500;
+    const ctx = canvas.getContext('2d');
+    const colors = ['#f5b841', '#ffd166', '#2ec4b6', '#f25f5c', '#f7f5f0'];
+    confettiParticles = Array.from({ length: 110 }, () => ({
+      x: Math.random() * canvas.width,
+      y: -20 - Math.random() * 200,
+      vx: (Math.random() - 0.5) * 3.5,
+      vy: 2.5 + Math.random() * 4.2,
+      size: 6 + Math.random() * 7,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      rot: Math.random() * Math.PI * 2
+    }));
+    if (confettiRunning) return;
+    confettiRunning = true;
+    const step = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      let alive = false;
+      for (const p of confettiParticles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += 0.1;
+        if (p.y < canvas.height + 20) alive = true;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+        ctx.restore();
+      }
+      if (alive) requestAnimationFrame(step);
+      else confettiRunning = false;
+    };
+    requestAnimationFrame(step);
+  }
+
+  function handleCrowdEvent(msg) {
+    const ev = msg.event;
+    const from = msg.from || 'Crowd';
+    audio.playSfx(ev);
+
+    const labels = {
+      FIRE: `${from} lit the stage on FIRE!`,
+      AIRHORN: `${from} blasted the AIRHORN!`,
+      BLACKOUT: `${from} triggered BLACKOUT (5s)!`,
+      MIRROR: `${from} MIRRORED the lyrics (8s)!`,
+      SPEED_UP: `${from} hit SPEED UP (1.25x)!`,
+      CHIPMUNK: `${from} triggered CHIPMUNK MODE!`,
+      JOIN_STAGE: `${from} JUMPED IN ON STAGE!`,
+      RADIO_EDIT: `${from} voted RADIO EDIT SKIP (${msg.votes || 1}/${msg.threshold || 1})`,
+      MADLIB: `${from} swapped "${msg.payload?.target}" -> "${msg.payload?.replacement}"!`,
+      ROLE_SWAP: `${from} triggered ROLE-SWAP ROULETTE!`,
+      CHAIR_TURN: `${from} TURNED THEIR CHAIR!`,
+      AIR_GUITAR: `${from} is shredding AIR GUITAR!`
+    };
+    showCrowdBanner(labels[ev] || `${from}: ${ev}`);
+
+    if (ev === 'BLACKOUT') {
+      els.lyricStage.classList.add('fx-blackout');
+      setTimeout(() => els.lyricStage.classList.remove('fx-blackout'), 5000);
+    } else if (ev === 'MIRROR') {
+      els.lyricStage.classList.add('fx-mirror');
+      setTimeout(() => els.lyricStage.classList.remove('fx-mirror'), 8000);
+    } else if (ev === 'SPEED_UP' || ev === 'CHIPMUNK') {
+      audio.triggerSabotageAudio(ev);
+    } else if (ev === 'FIRE') {
+      if ((roomState?.hype || 0) >= 90) launchConfetti();
+    }
+  }
+
+  // WebSocket Connection
+  function connectWs() {
+    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    ws = new WebSocket(`${proto}//${window.location.host}`);
+
+    ws.addEventListener('open', () => {
+      els.wsStatus.textContent = 'Live';
+      els.wsStatus.className = 'badge badge-teal';
+      const savedCode = new URLSearchParams(window.location.search).get('room')
+        || sessionStorage.getItem('karaoke_host_room')
+        || '';
+      sendWs({ type: 'HOST_CREATE_ROOM', code: savedCode, sessionToken });
+    });
+
+    ws.addEventListener('message', (event) => {
+      let msg;
+      try { msg = JSON.parse(event.data); } catch { return; }
+
+      if (msg.type === 'SESSION') {
+        sessionToken = msg.token || sessionToken;
+        if (sessionToken) localStorage.setItem('sundayroom.sing.host.token', sessionToken);
+      } else if (msg.type === 'ROOM_STATE') {
+        roomState = msg.room;
+        if (Array.isArray(msg.catalog)) catalog = msg.catalog;
+        if (Array.isArray(msg.library)) {
+          localLibrary = msg.library;
+          renderLocalLibrary();
+        }
+        sessionStorage.setItem('karaoke_host_room', roomState.code);
+        renderRoomState();
+      } else if (msg.type === 'CROWD_EVENT') {
+        handleCrowdEvent(msg);
+      } else if (msg.type === 'REACTION_BURST') {
+        spawnFloatingReaction(msg.emoji, msg.from);
+      } else if (msg.type === 'RHYTHM_HIT') {
+        audio.playSfx(msg.instrument);
+      } else if (msg.type === 'CHOIR_SWELL') {
+        showCrowdBanner(`CHOIR SWELL ${msg.level}% (${msg.from})`);
+      } else if (msg.type === 'SEND_DEDICATION') {
+        showCrowdBanner(`Dedication from ${msg.dedication.from}: "${msg.dedication.text}"`);
+      } else if (msg.type === 'CALLOUT_PROMPT') {
+        showCrowdBanner(msg.prompt);
+      } else if (msg.type === 'HOT_POTATO_ASSIGN') {
+        audio.playSfx('CHAIR_TURN');
+        showCrowdBanner(`PASS THE MIC -> ${msg.name.toUpperCase()}!`);
+      } else if (msg.type === 'SONG_WRAPUP') {
+        showWrapupModal(msg.wrapup);
+        refreshHallOfFame();
+      } else if (msg.type === 'ERROR') {
+        toast(msg.message);
+      }
+    });
+
+    ws.addEventListener('close', () => {
+      els.wsStatus.textContent = 'Reconnecting...';
+      els.wsStatus.className = 'badge badge-coral';
+      setTimeout(connectWs, 2000);
+    });
+  }
+
+  function spawnFloatingReaction(emoji, from) {
+    const layer = document.getElementById('reaction-layer');
+    if (!layer) return;
+    const bubble = document.createElement('div');
+    bubble.className = 'reaction-bubble';
+    bubble.style.left = `${10 + Math.random() * 76}%`;
+    bubble.innerHTML = `${escapeHtml(emoji || '🔥')}${from ? `<span class="reaction-from">${escapeHtml(from)}</span>` : ''}`;
+    layer.appendChild(bubble);
+    setTimeout(() => bubble.remove(), 3300);
+  }
+
+  function renderLocalLibrary() {
+    const countEl = document.getElementById('local-lib-count');
+    const listEl = document.getElementById('host-library-list');
+    if (countEl) countEl.textContent = String(localLibrary.length);
+    if (!listEl) return;
+    if (localLibrary.length === 0) {
+      listEl.innerHTML = 'Drop MP3, WAV, MP4, CD+G (.cdg/.zip), or paired .lrc files into <code>songs/</code> and click Rescan.';
+      return;
+    }
+    listEl.innerHTML = localLibrary.map((t) => `
+      <div class="queue-item" style="padding:7px 9px;">
+        <div style="min-width:0;">
+          <strong>${escapeHtml(t.title)}</strong>
+          <div class="text-xs text-muted">${escapeHtml(t.artist)} · ${t.mediaType.toUpperCase()}${t.hasCdg ? ' + CD+G' : ''}${t.hasLrc ? ' + LRC' : ''}</div>
+        </div>
+        <button class="btn btn-sm btn-gold" data-lib-queue="${t.id}">Add</button>
+      </div>
+    `).join('');
+  }
+
+  async function refreshHallOfFame() {
+    const hofList = document.getElementById('host-hof-list');
+    if (!hofList) return;
+    try {
+      const res = await fetch('/api/hall-of-fame');
+      const data = await res.json();
+      const entries = data.entries || [];
+      if (entries.length === 0) {
+        hofList.textContent = 'Complete performances to enter the Hall of Fame.';
+        return;
+      }
+      hofList.innerHTML = entries.slice(0, 6).map((e, i) => `
+        <div class="queue-item">
+          <span style="min-width:0;"><strong>#${i + 1} ${escapeHtml(e.singerAvatar || '🎤')} ${escapeHtml(e.singerName)}</strong> <span class="text-dim">(${escapeHtml(e.title)})</span></span>
+          <span class="mono badge badge-teal">${e.score} pts</span>
+        </div>
+      `).join('');
+    } catch {}
+  }
+
+  async function refreshCrossRoomBattle() {
+    refreshHallOfFame();
+    try {
+      const res = await fetch('/api/battle');
+      const data = await res.json();
+      if (!data.leaderboard || data.leaderboard.length === 0) {
+        els.crossroomList.textContent = 'No rooms scored yet.';
+        return;
+      }
+      els.crossroomList.innerHTML = data.leaderboard.slice(0, 6).map((r, i) => `
+        <div class="queue-item">
+          <span><strong class="mono">#${i + 1} ${r.roomCode}</strong> · ${escapeHtml(r.mvpSinger)}</span>
+          <span class="mono badge badge-gold">${r.totalScore} pts</span>
+        </div>
+      `).join('');
+    } catch {}
+  }
+
+  // Wire up UI controls
+  document.querySelectorAll('.deck-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.deck-tab').forEach((b) => b.classList.remove('active'));
+      document.querySelectorAll('.deck-pane').forEach((p) => p.classList.add('hidden'));
+      btn.classList.add('active');
+      document.getElementById(`pane-${btn.dataset.tab}`).classList.remove('hidden');
+      if (btn.dataset.tab === 'battle') refreshCrossRoomBattle();
+      if (btn.dataset.tab === 'audio') refreshAudioDeviceLists();
+    });
+  });
+
+  function togglePlayPause() {
+    if (!roomState || !roomState.nowPlaying) {
+      toast('Add a song to the queue first!');
+      return;
+    }
+    audio.ensureContext();
+    playing = !playing;
+    els.playPauseBtn.textContent = playing ? 'Pause (Space)' : 'Play (Space)';
+    const stageVideoEl = document.getElementById('stage-video');
+    const isVideoPlaying = stageVideoEl && !stageVideoEl.classList.contains('hidden');
+    if (playing) {
+      audio.stopIntermission();
+      if (isVideoPlaying) {
+        stageVideoEl.playbackRate = audio.tempo;
+        stageVideoEl.play().catch(() => {});
+      } else {
+        audio.startBeat(roomState.nowPlaying.bpm || 115);
+        audio.playBacking();
+      }
+    } else {
+      audio.stopBeat();
+      audio.pauseBacking();
+      if (isVideoPlaying) stageVideoEl.pause();
+    }
+  }
+
+  els.playPauseBtn.addEventListener('click', togglePlayPause);
+  document.getElementById('btn-replay-5').addEventListener('click', () => {
+    elapsedSec = Math.max(0, elapsedSec - 5);
+    audio.seekBackingDelta(-5);
+    const stageVideoEl = document.getElementById('stage-video');
+    if (stageVideoEl && !stageVideoEl.classList.contains('hidden')) {
+      stageVideoEl.currentTime = Math.max(0, stageVideoEl.currentTime - 5);
+    }
+    if (cdgLoaded && cdgPlayer) cdgPlayer.renderToTime(elapsedSec);
+    toast('Rewound 5 seconds');
+  });
+  document.getElementById('btn-practice-loop').addEventListener('click', (e) => {
+    practiceLoopActive = !practiceLoopActive;
+    practiceLoopStart = elapsedSec;
+    e.currentTarget.classList.toggle('active-toggle', practiceLoopActive);
+    toast(practiceLoopActive ? `Looping 6s from ${formatTime(practiceLoopStart)}` : 'Practice loop off');
+  });
+  document.getElementById('btn-next-song').addEventListener('click', () => {
+    sendWs({ type: 'ADVANCE_SONG' });
+  });
+  document.getElementById('btn-wrapup-now').addEventListener('click', () => {
+    playing = false;
+    audio.stopBeat();
+    audio.pauseBacking();
+    els.playPauseBtn.textContent = 'Play (Space)';
+    triggerSongWrapup();
+  });
+
+  // Mic & Audio DSP bindings
+  async function toggleMic() {
+    if (!audio.micActive) {
+      try {
+        const mic1Id = document.getElementById('mic1-device-select')?.value || '';
+        await audio.enableMicrophone(mic1Id);
+        audio.setMicMuted(audioOutputProfile === 'network' || !micMonitorEnabled);
+        els.micBtn.textContent = 'Mic Live (M)';
+        els.micBtn.className = 'btn btn-sm btn-teal';
+        refreshAudioDeviceLists();
+        toast('Microphone monitoring enabled');
+      } catch (err) {
+        toast(`Mic unavailable: ${err.message}`);
+      }
+    } else {
+      audio.setMicMuted(!audio.micMuted);
+      els.micBtn.textContent = audio.micMuted ? 'Mic Muted (M)' : 'Mic Live (M)';
+      els.micBtn.className = audio.micMuted ? 'btn btn-sm btn-coral' : 'btn btn-sm btn-teal';
+    }
+  }
+  els.micBtn.addEventListener('click', toggleMic);
+
+  // Dual-Mic Mixer, Device Pickers, Auto-DJ Lounge, and 4-Beat Sync Test
+  async function refreshAudioDeviceLists() {
+    const mic1Sel = document.getElementById('mic1-device-select');
+    const mic2Sel = document.getElementById('mic2-device-select');
+    const outSel = document.getElementById('output-device-select');
+    if (!mic1Sel || !mic2Sel || !outSel) return;
+    const { inputs, outputs } = await audio.listAudioDevices();
+    const cur1 = mic1Sel.value;
+    const cur2 = mic2Sel.value;
+    const curOut = outSel.value;
+    mic1Sel.innerHTML = '<option value="">Default Microphone</option>' + inputs.map((d, i) =>
+      `<option value="${escapeHtml(d.deviceId)}">${escapeHtml(d.label || `Microphone ${i + 1}`)}</option>`
+    ).join('');
+    mic2Sel.innerHTML = '<option value="">Select 2nd Mic...</option>' + inputs.map((d, i) =>
+      `<option value="${escapeHtml(d.deviceId)}">${escapeHtml(d.label || `Microphone ${i + 1}`)}</option>`
+    ).join('');
+    outSel.innerHTML = '<option value="">System Default Output</option>' + outputs.map((d, i) =>
+      `<option value="${escapeHtml(d.deviceId)}">${escapeHtml(d.label || `Speaker Output ${i + 1}`)}</option>`
+    ).join('');
+    if (cur1) mic1Sel.value = cur1;
+    if (cur2) mic2Sel.value = cur2;
+    if (curOut) outSel.value = curOut;
+  }
+
+  document.getElementById('btn-refresh-devices')?.addEventListener('click', async () => {
+    await refreshAudioDeviceLists();
+    toast('Refreshed audio input & speaker devices');
+  });
+
+  document.getElementById('mic1-device-select')?.addEventListener('change', async (e) => {
+    if (!audio.micActive) return;
+    try {
+      await audio.enableMicrophone(e.target.value);
+      toast('Switched Mic 1 input device');
+    } catch (err) {
+      toast(`Mic 1 switch failed: ${err.message}`);
+    }
+  });
+
+  document.getElementById('btn-mic2-toggle')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    if (!audio.mic2Active) {
+      try {
+        const mic2Id = document.getElementById('mic2-device-select')?.value || '';
+        await audio.enableMic2(mic2Id);
+        btn.textContent = 'Mic 2 ON';
+        btn.classList.add('active-toggle');
+        toast('Dual-Mic 2 duet channel enabled!');
+      } catch (err) {
+        toast(`Mic 2 unavailable: ${err.message}`);
+      }
+    } else {
+      audio.disableMic2();
+      btn.textContent = 'Mic 2';
+      btn.classList.remove('active-toggle');
+      toast('Mic 2 disconnected');
+    }
+  });
+
+  document.getElementById('mic2-vol-slider')?.addEventListener('input', (e) => {
+    audio.setMic2Volume(e.target.value);
+    const lbl = document.getElementById('mic2-vol-label');
+    if (lbl) lbl.textContent = `${Math.round(e.target.value * 100)}%`;
+  });
+
+  document.getElementById('output-device-select')?.addEventListener('change', async (e) => {
+    try {
+      const ok = await audio.setOutputDevice(e.target.value);
+      toast(ok ? 'Switched speaker / TV audio output!' : 'Output routing requires Chrome/Edge desktop');
+    } catch (err) {
+      toast(`Output switch failed: ${err.message}`);
+    }
+  });
+
+  document.getElementById('audio-output-profile')?.addEventListener('change', (e) => {
+    audioOutputProfile = e.target.value === 'network' ? 'network' : 'direct';
+    localStorage.setItem('karaoke_audio_output_profile', audioOutputProfile);
+    applyAudioOutputProfile(true);
+  });
+
+  document.getElementById('btn-mic-monitor')?.addEventListener('click', () => {
+    if (audioOutputProfile === 'network') {
+      toast('Mic monitoring stays off on network speakers to prevent delayed echo. Use a local headset for monitoring.');
+      return;
+    }
+    micMonitorEnabled = !micMonitorEnabled;
+    localStorage.setItem('karaoke_mic_monitor_enabled', String(micMonitorEnabled));
+    if (audio.micActive) audio.setMicMuted(!micMonitorEnabled);
+    updateMicMonitorButton();
+  });
+
+  document.getElementById('btn-autodj-toggle')?.addEventListener('click', (e) => {
+    autoDjEnabled = !autoDjEnabled;
+    e.currentTarget.classList.toggle('active-toggle', autoDjEnabled);
+    e.currentTarget.textContent = autoDjEnabled ? 'Auto-DJ: ON' : 'Auto-DJ Lounge';
+    if (autoDjEnabled && (!roomState || !roomState.nowPlaying)) {
+      audio.startIntermission();
+      toast('Auto-DJ Lounge music playing between songs!');
+    } else if (!autoDjEnabled) {
+      audio.stopIntermission();
+      toast('Auto-DJ Lounge off');
+    } else {
+      toast('Auto-DJ armed — will play softly when stage is idle');
+    }
+    renderRoomState();
+  });
+
+  document.getElementById('btn-sync-beeps')?.addEventListener('click', () => {
+    audio.playSyncTestBeeps((beat, total) => {
+      showCrowdBanner(beat < total ? `SYNC TEST BEAT ${beat} / ${total}` : 'SYNC HIT! Adjust Lyric Offset until the stage and singer agree.');
+    });
+  });
+
+  document.getElementById('voice-fx-select').addEventListener('change', (e) => {
+    audio.ensureContext();
+    audio.setVoiceFx(e.target.value);
+    toast(`Voice FX: ${e.target.value}`);
+  });
+  document.getElementById('mic-vol-slider').addEventListener('input', (e) => {
+    audio.setMonitorVolume(e.target.value);
+    document.getElementById('mic-vol-label').textContent = `${Math.round(e.target.value * 100)}%`;
+  });
+  document.getElementById('btn-feedback-guard').addEventListener('click', (e) => {
+    audio.setFeedbackGuard(!audio.feedbackGuard);
+    e.currentTarget.classList.toggle('active-toggle', audio.feedbackGuard);
+  });
+  document.getElementById('btn-highnote-safety').addEventListener('click', (e) => {
+    audio.highNoteSafety = !audio.highNoteSafety;
+    e.currentTarget.classList.toggle('active-toggle', audio.highNoteSafety);
+  });
+  document.getElementById('btn-auto-duck').addEventListener('click', (e) => {
+    audio.autoDucking = !audio.autoDucking;
+    e.currentTarget.classList.toggle('active-toggle', audio.autoDucking);
+  });
+  document.getElementById('btn-beat-toggle').addEventListener('click', (e) => {
+    audio.beatEnabled = !audio.beatEnabled;
+    e.currentTarget.classList.toggle('active-toggle', audio.beatEnabled);
+    e.currentTarget.textContent = `Test Beat: ${audio.beatEnabled ? 'ON' : 'OFF'}`;
+    if (audio.beatEnabled && playing) audio.startBeat(roomState?.nowPlaying?.bpm || 115);
+    else audio.stopBeat();
+  });
+  document.getElementById('beat-style-select').addEventListener('change', (e) => {
+    audio.beatStyle = e.target.value;
+    if (playing && audio.beatEnabled) audio.startBeat(roomState?.nowPlaying?.bpm || 115, e.target.value);
+  });
+  document.getElementById('tempo-slider').addEventListener('input', (e) => {
+    audio.setTempo(e.target.value);
+    document.getElementById('tempo-label').textContent = `${Number(e.target.value).toFixed(2)}x`;
+  });
+  document.getElementById('key-slider').addEventListener('input', (e) => {
+    audio.setKey(e.target.value);
+    document.getElementById('key-label').textContent = `${e.target.value > 0 ? '+' : ''}${e.target.value} st`;
+  });
+  document.getElementById('vocal-assist-slider').addEventListener('input', (e) => {
+    audio.setVocalAssist(Number(e.target.value) / 100);
+    document.getElementById('vocal-assist-label').textContent = `${e.target.value}%`;
+  });
+
+  // Lag calibration
+  const lagSlider = document.getElementById('lag-offset-slider');
+  const lagLabel = document.getElementById('lag-offset-label');
+  lagSlider.addEventListener('input', () => {
+    lagOffsetMs = Number(lagSlider.value);
+    localStorage.setItem('karaoke_lyric_offset_ms', String(lagOffsetMs));
+    lagLabel.textContent = `${lagOffsetMs >= 0 ? '+' : ''}${lagOffsetMs}ms`;
+  });
+  document.getElementById('btn-autocalibrate').addEventListener('click', () => {
+    if (audioOutputProfile === 'network') {
+      toast('Sonos buffering is not measurable from the browser. Play the 4-beat test, then adjust Lyric Offset until the stage and singer agree.');
+      return;
+    }
+    const measured = Math.min(400, Math.max(0, Math.round(((audio.ctx?.baseLatency || 0.02) + (audio.ctx?.outputLatency || 0)) * 1000 / 25) * 25));
+    lagOffsetMs = measured;
+    lagSlider.value = measured;
+    localStorage.setItem('karaoke_lyric_offset_ms', String(measured));
+    lagLabel.textContent = `${measured >= 0 ? '+' : ''}${measured}ms`;
+    toast(`Measured local output latency: +${measured}ms lyric offset`);
+  });
+
+  // Warm-up, Ghost Duet, Highlight Clip, AR Camera
+  document.getElementById('btn-warmup').addEventListener('click', () => {
+    audio.playWarmupScale((step, done) => {
+      showCrowdBanner(done ? 'Warm-Up Complete — Ready to Sing!' : `Vocal Warm-Up: Sing ${step.note} (${Math.round(step.hz)} Hz)`);
+    });
+  });
+
+  document.getElementById('btn-ghost-rec').addEventListener('click', (e) => {
+    if (!isGhostRecording) {
+      if (!requireRecordingConsent()) return;
+      try {
+        audio.startGhostRecording();
+        isGhostRecording = true;
+        e.currentTarget.textContent = 'Stop Ghost Rec';
+        e.currentTarget.classList.add('btn-coral');
+        toast('Recording Ghost Duet vocal take...');
+      } catch (err) {
+        toast(err.message);
+      }
+    } else {
+      audio.stopGhostRecording();
+      isGhostRecording = false;
+      e.currentTarget.textContent = 'Rec Ghost Layer';
+      e.currentTarget.classList.remove('btn-coral');
+      toast('Ghost Duet layer saved!');
+    }
+  });
+  document.getElementById('btn-ghost-play').addEventListener('click', () => {
+    if (!audio.playGhostLayer()) toast('Record a Ghost Duet vocal take first!');
+    else toast('Playing Ghost Duet layer');
+  });
+
+  document.getElementById('btn-highlight-clip').addEventListener('click', () => {
+    const button = document.getElementById('btn-highlight-clip');
+    if (isHighlightRecording || !requireRecordingConsent()) return;
+    isHighlightRecording = true;
+    button.disabled = true;
+    button.textContent = 'Recording Highlight…';
+    try {
+      toast('Recording 15s composed Highlight Clip (.webm)...');
+      audio.recordHighlightClip(highlightCanvas, 15000, () => {
+        isHighlightRecording = false;
+        button.disabled = false;
+        button.textContent = '15s Highlight · Stage + Audio';
+        toast('Composed Highlight .webm clip downloaded!');
+      });
+    } catch (err) {
+      isHighlightRecording = false;
+      button.disabled = false;
+      button.textContent = '15s Highlight · Stage + Audio';
+      toast(err.message);
+    }
+  });
+
+  document.getElementById('ar-mode-select').addEventListener('change', async (e) => {
+    const mode = e.target.value;
+    els.arVideo.className = 'ar-video';
+    if (mode === 'off') {
+      if (arStream) {
+        arStream.getTracks().forEach((t) => t.stop());
+        arStream = null;
+      }
+      els.arVideo.srcObject = null;
+      return;
+    }
+    try {
+      if (!arStream) {
+        arStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        els.arVideo.srcObject = arStream;
+      }
+      els.arVideo.classList.add('active', `ar-${mode}`);
+      toast(`AR Backdrop: ${mode.toUpperCase()}`);
+    } catch {
+      e.target.value = 'off';
+      toast('Webcam unavailable for AR Camera Backdrop');
+    }
+  });
+
+  // Queue & File Import actions
+  document.getElementById('btn-host-add-song').addEventListener('click', () => {
+    const songId = els.catalogSelect.value;
+    if (!songId) return;
+    sendWs({ type: 'QUEUE_SONG', songId, singerName: 'TV Stage' });
+  });
+  document.getElementById('btn-mystery-roulette').addEventListener('click', () => {
+    sendWs({ type: 'QUEUE_MYSTERY', singerName: 'Mystery Challenger' });
+  });
+  document.getElementById('btn-start-medley').addEventListener('click', () => {
+    sendWs({ type: 'START_MEDLEY', teamA: 'Team Gold', teamB: 'Team Teal' });
+  });
+  document.getElementById('btn-load-sample-lrc').addEventListener('click', async () => {
+    try {
+      const res = await fetch('/api/sample-lrc');
+      const lrcText = await res.text();
+      sendWs({ type: 'QUEUE_SONG', lrcText, singerName: 'Sample LRC', mode: 'duet', partnerName: 'Crowd' });
+      toast('Imported sample-lyrics/party-anthem.lrc (word-by-word karaoke)!');
+    } catch {
+      toast('Could not load sample LRC');
+    }
+  });
+
+  document.getElementById('lrc-file-input').addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      sendWs({ type: 'QUEUE_SONG', lrcText: String(reader.result || ''), title: file.name.replace(/\.lrc$/i, ''), singerName: 'LRC Import' });
+      toast(`Imported ${file.name}`);
+    };
+    reader.readAsText(file);
+  });
+
+  // On-Demand yt-dlp Downloader
+  async function checkYtDlpStatus() {
+    const badge = document.getElementById('ytdlp-status-badge');
+    if (!badge) return;
+    try {
+      const res = await fetch('/api/downloader/status');
+      const data = await res.json();
+      if (data.available) {
+        badge.textContent = 'Ready';
+        badge.className = 'badge badge-teal';
+      } else {
+        badge.textContent = 'Install yt-dlp';
+        badge.className = 'badge';
+      }
+    } catch {}
+  }
+
+  document.getElementById('btn-ytdlp-fetch')?.addEventListener('click', async () => {
+    const inputEl = document.getElementById('ytdlp-input');
+    const progEl = document.getElementById('ytdlp-progress-label');
+    const btn = document.getElementById('btn-ytdlp-fetch');
+    const queryOrUrl = (inputEl?.value || '').trim();
+    if (!queryOrUrl) return toast('Enter a karaoke search or video URL');
+
+    btn.disabled = true;
+    if (progEl) progEl.textContent = 'Starting yt-dlp download...';
+    try {
+      const res = await fetch('/api/downloader/fetch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-SundayRoom-Session': sessionToken },
+        body: JSON.stringify({
+          queryOrUrl,
+          mode: 'video',
+          roomCode: roomState?.code || '',
+          singerName: 'TV Stage',
+          autoQueue: true
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Download failed');
+      const jobId = data.jobId;
+      for (let i = 0; i < 120; i++) {
+        await new Promise((r) => setTimeout(r, 1200));
+        const stRes = await fetch(`/api/downloader/${encodeURIComponent(jobId)}`, { headers: { 'X-SundayRoom-Session': sessionToken } });
+        const job = await stRes.json();
+        if (progEl) progEl.textContent = `Downloading: ${job.progress || 0}%`;
+        if (job.status === 'ready') {
+          if (progEl) progEl.textContent = `Added to songs/ & queued: ${job.title}`;
+          if (inputEl) inputEl.value = '';
+          toast(`Downloaded & queued: ${job.title}`);
+          btn.disabled = false;
+          return;
+        }
+        if (job.status === 'error') throw new Error(job.error || 'yt-dlp failed');
+      }
+      throw new Error('Download timed out');
+    } catch (err) {
+      if (progEl) progEl.textContent = err.message;
+      toast(err.message);
+      btn.disabled = false;
+    }
+  });
+
+  const stemBtn = document.getElementById('btn-separate-stems');
+  const stemCancelBtn = document.getElementById('btn-cancel-stems');
+  const stemStatus = document.getElementById('stem-status-label');
+  let activeStemJobId = '';
+  let stemCancelRequested = false;
+
+  function setStemCancelVisible(visible) {
+    if (!stemCancelBtn) return;
+    stemCancelBtn.classList.toggle('hidden', !visible);
+    stemCancelBtn.disabled = !visible;
+  }
+
+  // TV Lyric Font Size slider (persisted across reloads)
+  const lyricScaleSlider = document.getElementById('lyric-scale-slider');
+  const lyricScaleLabel = document.getElementById('lyric-scale-label');
+  const savedScale = localStorage.getItem('karaoke_lyric_scale');
+  if (savedScale && lyricScaleSlider) {
+    lyricScaleSlider.value = savedScale;
+    document.documentElement.style.setProperty('--lyric-scale', savedScale);
+    if (lyricScaleLabel) lyricScaleLabel.textContent = `${Math.round(Number(savedScale) * 100)}%`;
+  }
+  lyricScaleSlider?.addEventListener('input', (e) => {
+    const val = e.target.value;
+    document.documentElement.style.setProperty('--lyric-scale', val);
+    localStorage.setItem('karaoke_lyric_scale', val);
+    if (lyricScaleLabel) lyricScaleLabel.textContent = `${Math.round(Number(val) * 100)}%`;
+  });
+
+  // Local songs/ library rescan & quick add
+  document.getElementById('btn-rescan-library')?.addEventListener('click', async () => {
+    try {
+      const res = await fetch('/api/library/rescan', { method: 'POST', headers: { 'X-SundayRoom-Session': sessionToken } });
+      const data = await res.json();
+      localLibrary = data.tracks || [];
+      renderLocalLibrary();
+      toast(`Scanned songs/: found ${localLibrary.length} track${localLibrary.length === 1 ? '' : 's'}`);
+    } catch {
+      toast('Could not rescan local songs/ folder');
+    }
+  });
+  document.getElementById('host-library-list')?.addEventListener('click', (e) => {
+    const libId = e.target.getAttribute('data-lib-queue');
+    if (libId) sendWs({ type: 'QUEUE_SONG', libraryId: libId, singerName: 'TV Stage' });
+  });
+
+  document.getElementById('audio-file-input').addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    loadedBackingFile = file;
+    activeLocalLibraryId = null;
+    audio.loadBackingTrack(file);
+    stemBtn.disabled = false;
+    stemStatus.textContent = 'Ready to separate';
+    toast(`Loaded backing track: ${file.name}`);
+  });
+
+  stemBtn.addEventListener('click', async () => {
+    if (!loadedBackingFile && !activeLocalLibraryId) return;
+    stemBtn.disabled = true;
+    setStemCancelVisible(false);
+    stemCancelRequested = false;
+    stemStatus.textContent = 'Separating stems...';
+    try {
+      const res = loadedBackingFile
+        ? await fetch('/api/stems/separate', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/octet-stream',
+              'X-Filename': loadedBackingFile.name,
+              'X-SundayRoom-Session': sessionToken
+            },
+            body: loadedBackingFile
+          })
+        : await fetch('/api/stems/separate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-SundayRoom-Session': sessionToken },
+            body: JSON.stringify({ libraryId: activeLocalLibraryId })
+          });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'Upload failed');
+      }
+      const { jobId } = await res.json();
+      activeStemJobId = jobId;
+      setStemCancelVisible(true);
+
+      // Poll stem job status
+      for (let attempt = 0; attempt < 90; attempt++) {
+        await new Promise((r) => setTimeout(r, 1000));
+        const stRes = await fetch(`/api/stems/${encodeURIComponent(jobId)}`, { headers: { 'X-SundayRoom-Session': sessionToken } });
+        const job = await stRes.json();
+        if (job.status === 'ready') {
+          audio.loadSeparatedStems(job.vocalsUrl, job.instrumentalUrl);
+          audio.beatEnabled = false;
+          document.getElementById('btn-beat-toggle').classList.remove('active-toggle');
+          document.getElementById('btn-beat-toggle').textContent = 'Test Beat: OFF';
+          stemStatus.textContent = `Stems live (${job.engine})`;
+          toast(`Separated vocals + instrumental via ${job.engine}! Use Vocal Assist slider.`);
+          stemBtn.disabled = false;
+          return;
+        }
+        if (job.status === 'cancelled') {
+          stemStatus.textContent = 'Separation cancelled';
+          return;
+        }
+        if (job.status === 'error') {
+          throw new Error(job.error || 'Stem worker failed');
+        }
+      }
+      throw new Error('Stem separation timed out');
+    } catch (err) {
+      stemStatus.textContent = stemCancelRequested ? 'Separation cancelled' : 'Separation failed';
+      if (!stemCancelRequested) toast(`Stem error: ${err.message}`);
+    } finally {
+      activeStemJobId = '';
+      stemCancelRequested = false;
+      setStemCancelVisible(false);
+      stemBtn.disabled = false;
+    }
+  });
+
+  stemCancelBtn?.addEventListener('click', async () => {
+    if (!activeStemJobId) return;
+    stemCancelRequested = true;
+    stemCancelBtn.disabled = true;
+    stemStatus.textContent = 'Cancelling stem job...';
+    try {
+      const res = await fetch(`/api/stems/${encodeURIComponent(activeStemJobId)}`, {
+        method: 'DELETE',
+        headers: { 'X-SundayRoom-Session': sessionToken }
+      });
+      if (!res.ok) throw new Error('Cancellation failed');
+    } catch (err) {
+      stemCancelRequested = false;
+      stemCancelBtn.disabled = false;
+      stemStatus.textContent = err.message;
+    }
+  });
+
+  // Queue approval & removal delegation
+  els.pendingList.addEventListener('click', (e) => {
+    const approveId = e.target.getAttribute('data-approve');
+    const rejectId = e.target.getAttribute('data-reject');
+    if (approveId) sendWs({ type: 'APPROVE_SONG', queueId: approveId });
+    if (rejectId) sendWs({ type: 'REJECT_SONG', queueId: rejectId });
+  });
+  els.queueList.addEventListener('click', (e) => {
+    const remId = e.target.getAttribute('data-remove');
+    if (remId) sendWs({ type: 'REMOVE_QUEUED_SONG', queueId: remId });
+  });
+
+  // Vibe & Modes bindings
+  els.vibeSelect.addEventListener('change', (e) => sendWs({ type: 'SET_VIBE', vibe: e.target.value }));
+  document.getElementById('btn-toggle-approval').addEventListener('click', () => sendWs({ type: 'TOGGLE_APPROVAL' }));
+  document.getElementById('btn-toggle-mc').addEventListener('click', () => sendWs({ type: 'TOGGLE_MC_STYLE' }));
+  document.getElementById('btn-toggle-blind').addEventListener('click', () => sendWs({ type: 'TOGGLE_BLIND_AUDITION' }));
+  document.getElementById('btn-toggle-hotpotato').addEventListener('click', () => sendWs({ type: 'TOGGLE_HOT_POTATO' }));
+  document.getElementById('btn-toggle-acappella').addEventListener('click', () => sendWs({ type: 'TOGGLE_ACAPPELLA' }));
+  document.getElementById('btn-toggle-bilingual').addEventListener('click', () => sendWs({ type: 'TOGGLE_BILINGUAL' }));
+  document.getElementById('btn-toggle-sip').addEventListener('click', () => sendWs({ type: 'TOGGLE_SIP' }));
+  document.getElementById('btn-role-swap').addEventListener('click', () => sendWs({ type: 'ROLE_SWAP' }));
+  document.getElementById('btn-spin-hotpotato').addEventListener('click', () => sendWs({ type: 'SPIN_HOT_POTATO' }));
+  document.getElementById('btn-clear-madlibs').addEventListener('click', () => sendWs({ type: 'CLEAR_MADLIBS' }));
+  document.getElementById('btn-send-callout').addEventListener('click', () => {
+    const inp = document.getElementById('callout-input');
+    if (inp.value.trim()) {
+      sendWs({ type: 'CALLOUT_PROMPT', prompt: inp.value.trim() });
+      inp.value = '';
+    }
+  });
+  document.getElementById('btn-refresh-battle').addEventListener('click', refreshCrossRoomBattle);
+
+  // Concert Fullscreen & Wrap-Up Modal controls
+  function toggleConcertMode() {
+    els.shell.classList.toggle('concert-mode');
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    } else if (els.shell.classList.contains('concert-mode')) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    }
+  }
+  document.getElementById('btn-concert-mode').addEventListener('click', toggleConcertMode);
+
+  document.getElementById('btn-close-wrapup').addEventListener('click', () => els.wrapupModal.classList.add('hidden'));
+  document.getElementById('btn-download-cover').addEventListener('click', downloadSingleCoverPng);
+  document.getElementById('btn-wrapup-next').addEventListener('click', () => {
+    els.wrapupModal.classList.add('hidden');
+    sendWs({ type: 'ADVANCE_SONG', skipRecord: true });
+  });
+
+  // Keyboard shortcuts: F, Space, N, M
+  window.addEventListener('keydown', (e) => {
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+    if (e.code === 'Space') {
+      e.preventDefault();
+      togglePlayPause();
+    } else if (e.key.toLowerCase() === 'f') {
+      toggleConcertMode();
+    } else if (e.key.toLowerCase() === 'n') {
+      sendWs({ type: 'ADVANCE_SONG' });
+    } else if (e.key.toLowerCase() === 'm') {
+      toggleMic();
+    }
+  });
+
+  // Bootstrap LAN IP + HTTPS port + yt-dlp status + Hall of Fame + WS + render loop
+  loadAudioTimingSettings();
+  fetch('/api/health').then((r) => r.json()).then((d) => {
+    if (d.lanIp) lanIp = d.lanIp;
+    if (d.httpsPort) serverHttpsPort = d.httpsPort;
+    updateSecureContextBanner();
+    if (roomState) updateQr(roomState.code);
+  }).catch(() => {});
+
+  checkYtDlpStatus();
+  refreshHallOfFame();
+  connectWs();
+  requestAnimationFrame(tickStage);
+})();
