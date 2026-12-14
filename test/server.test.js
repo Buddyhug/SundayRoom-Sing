@@ -467,6 +467,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(singJs, /audio\.src = mediaUrl/);
   assert.match(singJs, /id = 'soundcheckPanel'/);
   assert.match(singJs, /api\/capabilities/);
+  assert.match(singJs, /Server capability contract unavailable/);
   assert.match(protocolDts, /export interface CapabilitiesResponse/);
   assert.match(singJs, /samplePitch\(\)/);
   assert.match(singJs, /data-soundcheck-mic1/);
