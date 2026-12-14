@@ -15,6 +15,8 @@ The local-development manifest permits cleartext HTTP. Use the HTTPS host URL fo
 ## Current scope
 
 - Displays room, title, artist, lyric lines, playback position, and connection state.
+- Reconnects automatically after LAN or server interruptions with bounded exponential backoff, capped at 30 seconds.
+- Cancels its socket and retry callbacks when the Android activity is destroyed.
 - Follows the Host Stage clock and labels itself read-only.
 - Uses the same signed stage-session reconnect behavior as the Apple TV starter.
 - Does not yet play local media on the Android TV; native media playback is the next Android-specific milestone after WebSocket and focus validation.

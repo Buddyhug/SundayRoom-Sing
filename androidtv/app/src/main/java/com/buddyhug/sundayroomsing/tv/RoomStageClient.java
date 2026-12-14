@@ -2,6 +2,8 @@ package com.buddyhug.sundayroomsing.tv;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -46,8 +48,14 @@ final class RoomStageClient {
     private final OkHttpClient httpClient = new OkHttpClient();
     private final SharedPreferences preferences;
     private final Listener listener;
+    private final Handler handler = new Handler(Looper.getMainLooper());
     private WebSocket socket;
     private Snapshot snapshot = new Snapshot();
+    private String server = "";
+    private String room = "";
+    private boolean reconnectEnabled;
+    private int reconnectAttempt;
+    private long connectionGeneration;
 
     RoomStageClient(Context context, Listener listener) {
         this.preferences = context.getSharedPreferences("sundayroom_tv", Context.MODE_PRIVATE);
@@ -57,21 +65,51 @@ final class RoomStageClient {
     void connect(String serverText, String roomCode) {
         String normalized = serverText.trim();
         if (normalized.endsWith("/")) normalized = normalized.substring(0, normalized.length() - 1);
+        server = normalized;
+        room = roomCode.trim();
+        reconnectEnabled = true;
+        reconnectAttempt = 0;
+        connectionGeneration++;
+        handler.removeCallbacksAndMessages(null);
+        open(connectionGeneration);
+    }
+
+    void disconnect() {
+        reconnectEnabled = false;
+        connectionGeneration++;
+        handler.removeCallbacksAndMessages(null);
+        if (socket != null) {
+            socket.cancel();
+            socket = null;
+        }
+        listener.onStatus("Stage disconnected");
+    }
+
+    private void open(long generation) {
         try {
-            URI base = URI.create(normalized);
+            URI base = URI.create(server);
             String scheme = "https".equalsIgnoreCase(base.getScheme()) ? "wss" : "ws";
             String host = base.getHost();
             if (host == null) throw new IllegalArgumentException("Host URL is missing a hostname.");
             String port = base.getPort() >= 0 ? ":" + base.getPort() : "";
             String socketUrl = scheme + "://" + host + port;
-            preferences.edit().putString("server", normalized).putString("room", roomCode.trim()).apply();
+            preferences.edit().putString("server", server).putString("room", room).apply();
             if (socket != null) socket.cancel();
             Request request = new Request.Builder().url(socketUrl).build();
-            socket = httpClient.newWebSocket(request, new StageListener(roomCode.trim()));
+            socket = httpClient.newWebSocket(request, new StageListener(room, generation));
             listener.onStatus("Connecting to " + socketUrl);
         } catch (Exception error) {
             listener.onStatus("Connection error: " + error.getMessage());
+            scheduleReconnect(generation);
         }
+    }
+
+    private void scheduleReconnect(long generation) {
+        if (!reconnectEnabled || generation != connectionGeneration) return;
+        long delay = Math.min(30000L, 1000L * (1L << Math.min(reconnectAttempt, 5)));
+        reconnectAttempt++;
+        listener.onStatus("Stage disconnected · retrying in " + (delay / 1000) + "s");
+        handler.postDelayed(() -> open(generation), delay);
     }
 
     String savedServer() {
@@ -84,9 +122,11 @@ final class RoomStageClient {
 
     private final class StageListener extends WebSocketListener {
         private final String requestedRoom;
+        private final long generation;
 
-        StageListener(String requestedRoom) {
+        StageListener(String requestedRoom, long generation) {
             this.requestedRoom = requestedRoom;
+            this.generation = generation;
         }
 
         @Override
@@ -98,6 +138,7 @@ final class RoomStageClient {
                 String token = preferences.getString("session", "");
                 if (!token.isEmpty()) join.put("sessionToken", token);
                 webSocket.send(join.toString());
+                reconnectAttempt = 0;
                 listener.onStatus("Connected · read-only stage");
             } catch (Exception error) {
                 listener.onStatus("Could not join stage: " + error.getMessage());
@@ -132,12 +173,16 @@ final class RoomStageClient {
 
         @Override
         public void onFailure(WebSocket webSocket, Throwable throwable, Response response) {
+            if (generation != connectionGeneration) return;
             listener.onStatus("Stage disconnected: " + throwable.getMessage());
+            scheduleReconnect(generation);
         }
 
         @Override
         public void onClosed(WebSocket webSocket, int code, String reason) {
+            if (generation != connectionGeneration) return;
             listener.onStatus("Stage disconnected");
+            scheduleReconnect(generation);
         }
     }
 

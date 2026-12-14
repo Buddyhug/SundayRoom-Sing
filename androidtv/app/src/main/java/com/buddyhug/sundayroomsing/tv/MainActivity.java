@@ -37,6 +37,13 @@ public final class MainActivity extends Activity implements RoomStageClient.List
         showSetup();
     }
 
+    @Override
+    protected void onDestroy() {
+        if (client != null) client.disconnect();
+        handler.removeCallbacksAndMessages(null);
+        super.onDestroy();
+    }
+
     private void showSetup() {
         LinearLayout root = baseLayout();
         TextView title = text("SUNDAYROOM SING", 34, Color.WHITE);
