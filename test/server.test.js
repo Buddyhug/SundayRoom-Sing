@@ -535,7 +535,10 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(androidClient, /scheduleReconnect/);
   assert.match(androidClient, /Math\.min\(30000L/);
   assert.match(androidClient, /void disconnect\(\)/);
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'androidtv', 'app', 'src', 'main', 'java', 'com', 'buddyhug', 'sundayroomsing', 'tv', 'MainActivity.java'), 'utf8'), /onDestroy/);
+  const androidActivity = fs.readFileSync(path.join(__dirname, '..', 'androidtv', 'app', 'src', 'main', 'java', 'com', 'buddyhug', 'sundayroomsing', 'tv', 'MainActivity.java'), 'utf8');
+  assert.match(androidActivity, /onDestroy/);
+  assert.match(androidActivity, /onBackPressed/);
+  assert.match(androidActivity, /connectionStatus/);
   assert.match(audioEngineJs, /did not provide a video track/);
   assert.match(audioEngineJs, /highlightStopTimer/);
   assert.match(audioEngineJs, /videoTracks\.forEach/);

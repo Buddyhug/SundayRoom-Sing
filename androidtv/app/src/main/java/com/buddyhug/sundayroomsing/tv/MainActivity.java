@@ -27,6 +27,7 @@ public final class MainActivity extends Activity implements RoomStageClient.List
     private TextView stageLyric;
     private TextView stageClock;
     private RoomStageClient.Snapshot snapshot;
+    private String connectionStatus = "Ready";
 
     @Override
     public void onCreate(Bundle state) {
@@ -82,6 +83,18 @@ public final class MainActivity extends Activity implements RoomStageClient.List
         handler.post(clockTick);
     }
 
+    @Override
+    public void onBackPressed() {
+        if (stageTitle != null) {
+            client.disconnect();
+            handler.removeCallbacks(clockTick);
+            stageTitle = null;
+            showSetup();
+            return;
+        }
+        super.onBackPressed();
+    }
+
     private final Runnable clockTick = new Runnable() {
         @Override
         public void run() {
@@ -121,7 +134,11 @@ public final class MainActivity extends Activity implements RoomStageClient.List
     }
 
     private void updateStage() {
-        if (snapshot == null || stageTitle == null) return;
+        if (stageTitle == null) return;
+        if (snapshot == null) {
+            stageClock.setText(connectionStatus);
+            return;
+        }
         stageTitle.setText(snapshot.title);
         stageArtist.setText(snapshot.artist);
         double position = snapshot.positionSec;
@@ -131,7 +148,7 @@ public final class MainActivity extends Activity implements RoomStageClient.List
             if (line.time <= position) lyric = line.text;
         }
         stageLyric.setText(lyric);
-        stageClock.setText(String.format(Locale.US, "Room %s · %s · %.1fs · read-only stage", snapshot.roomCode, snapshot.isPlaying ? "Playback live" : "Paused", position));
+        stageClock.setText(String.format(Locale.US, "Room %s · %s · %.1fs · %s", snapshot.roomCode, snapshot.isPlaying ? "Playback live" : "Paused", position, connectionStatus));
     }
 
     @Override
@@ -145,8 +162,9 @@ public final class MainActivity extends Activity implements RoomStageClient.List
     @Override
     public void onStatus(String message) {
         runOnUiThread(() -> {
+            connectionStatus = message;
             if (status != null) status.setText(message);
-            if (stageClock != null && snapshot == null) stageClock.setText(message);
+            if (stageClock != null) updateStage();
         });
     }
 }
