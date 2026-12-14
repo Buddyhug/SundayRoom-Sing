@@ -17,6 +17,7 @@ The local-development manifest permits cleartext HTTP. Use the HTTPS host URL fo
 - Displays room, title, artist, lyric lines, playback position, and connection state.
 - Reconnects automatically after LAN or server interruptions with bounded exponential backoff, capped at 30 seconds.
 - Cancels its socket and retry callbacks when the Android activity is destroyed.
+- Disconnects and releases media when the activity stops, then reconnects from the saved room when the TV resumes.
 - Follows the Host Stage clock and labels itself read-only.
 - Uses the same signed stage-session reconnect behavior as the Apple TV starter.
 - Plays authorized local media IDs through Android `MediaPlayer`, while demo lyric fixtures remain metadata-only. The Host Stage remains the only playback writer.

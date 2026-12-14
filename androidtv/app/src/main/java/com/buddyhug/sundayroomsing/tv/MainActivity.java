@@ -32,6 +32,7 @@ public final class MainActivity extends Activity implements RoomStageClient.List
     private String connectionStatus = "Ready";
     private MediaPlayer mediaPlayer;
     private boolean playerPrepared;
+    private boolean stageActive;
     private String loadedMediaId = "";
 
     @Override
@@ -49,6 +50,21 @@ public final class MainActivity extends Activity implements RoomStageClient.List
         releasePlayer();
         handler.removeCallbacksAndMessages(null);
         super.onDestroy();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (stageActive) {
+            client.disconnect();
+            releasePlayer();
+        }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (stageActive) client.connect(client.savedServer(), client.savedRoom());
     }
 
     private void showSetup() {
@@ -74,6 +90,7 @@ public final class MainActivity extends Activity implements RoomStageClient.List
     }
 
     private void showStage() {
+        stageActive = true;
         LinearLayout root = baseLayout();
         stageTitle = text("Stage ready", 48, Color.WHITE);
         stageArtist = text("Choose a song from the Host Stage.", 24, Color.LTGRAY);
@@ -92,6 +109,7 @@ public final class MainActivity extends Activity implements RoomStageClient.List
     @Override
     public void onBackPressed() {
         if (stageTitle != null) {
+            stageActive = false;
             client.disconnect();
             handler.removeCallbacks(clockTick);
             stageTitle = null;
