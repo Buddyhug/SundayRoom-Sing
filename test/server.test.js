@@ -459,6 +459,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   const protocolDts = fs.readFileSync(path.join(__dirname, '..', 'types', 'protocol.d.ts'), 'utf8');
   const indexHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
   const recapHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'recap.html'), 'utf8');
+  const dockerfile = fs.readFileSync(path.join(__dirname, '..', 'Dockerfile'), 'utf8');
+  const composeYaml = fs.readFileSync(path.join(__dirname, '..', 'docker-compose.yml'), 'utf8');
   assert.match(singHtml, /\/js\/cdg-player\.js/);
   assert.match(singHtml, /\/js\/audio-engine\.js/);
   assert.match(singHtml, /\/js\/vocal-range\.js/);
@@ -519,6 +521,10 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(indexHtml, /pitch not measured/);
   assert.match(recapHtml, /formatScore/);
   assert.match(recapHtml, /pitch not measured/);
+  assert.match(dockerfile, /HEALTHCHECK/);
+  assert.match(dockerfile, /ENABLE_MDNS=false/);
+  assert.match(composeYaml, /\.\/data:\/app\/data/);
+  assert.match(composeYaml, /\.\/songs:\/app\/songs:ro/);
   assert.match(audioEngineJs, /did not provide a video track/);
   assert.match(audioEngineJs, /highlightStopTimer/);
   assert.match(audioEngineJs, /videoTracks\.forEach/);

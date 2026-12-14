@@ -32,6 +32,16 @@ Or on Windows LANs, double-click **`start-karaoke.bat`** or run **`start-karaoke
 
 ## Setting Up Your Windows PC as a Dedicated Karaoke Server
 
+## Running with Docker
+
+Docker Desktop can run SundayRoom with persistent room/profile data and a read-only host songs folder:
+
+```powershell
+docker compose up --build -d
+```
+
+Open `http://localhost:3000/` for the local HTTP page. HTTPS is also exposed at `https://localhost:3443/` for browser microphone and camera permissions; the self-signed certificate may require a one-time browser trust exception. Keep authorized media in `songs/`; it is mounted read-only into the container. Runtime state stays in `data/` and is not committed to Git. Stop the container with `docker compose down`.
+
 To turn a Windows PC into an always-ready home LAN karaoke server:
 
 1. Double-click **`setup-windows-server.bat`** (or run `powershell -ExecutionPolicy Bypass -File setup-windows-server.ps1`).

@@ -3449,7 +3449,9 @@ function createServerInstance(options = {}) {
 if (require.main === module) {
   const PORT = Number(process.env.PORT || 3000);
   const HTTPS_PORT = Number(process.env.HTTPS_PORT || 3443);
-  const { server, httpsServer } = createServerInstance({ enableMdns: true, enableHttps: true });
+  const enableMdns = process.env.ENABLE_MDNS !== 'false';
+  const enableHttps = process.env.ENABLE_HTTPS !== 'false';
+  const { server, httpsServer } = createServerInstance({ enableMdns, enableHttps });
   const lanIp = getLanIp();
 
   server.listen(PORT, '0.0.0.0', () => {

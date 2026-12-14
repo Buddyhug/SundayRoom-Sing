@@ -1,0 +1,7 @@
+.git
+.github
+node_modules
+data
+stem-worker/.venv
+*.log
+.DS_Store
