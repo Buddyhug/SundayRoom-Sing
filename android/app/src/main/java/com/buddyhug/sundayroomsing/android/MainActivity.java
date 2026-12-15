@@ -34,23 +34,27 @@ public final class MainActivity extends Activity {
         EditText hostUrl = new EditText(this);
         hostUrl.setHint("Host URL, e.g. http://192.168.1.234:3100");
         hostUrl.setSingleLine(true);
+        hostUrl.setContentDescription("SundayRoom host URL");
         hostUrl.setText(getPreferences(MODE_PRIVATE).getString("hostUrl", "http://192.168.1.234:3100"));
         root.addView(hostUrl, fieldParams());
 
         EditText roomCode = new EditText(this);
         roomCode.setHint("Room code");
         roomCode.setSingleLine(true);
+        roomCode.setContentDescription("SundayRoom room code");
         roomCode.setText(getPreferences(MODE_PRIVATE).getString("roomCode", "KVCV"));
         root.addView(roomCode, fieldParams());
 
         EditText singerName = new EditText(this);
         singerName.setHint("Singer name");
         singerName.setSingleLine(true);
+        singerName.setContentDescription("Singer name");
         singerName.setText(getPreferences(MODE_PRIVATE).getString("singerName", "Singer"));
         root.addView(singerName, fieldParams());
 
         Button check = new Button(this);
         check.setText("TEST CONNECTION");
+        check.setContentDescription("Test SundayRoom connection");
         check.setOnClickListener(view -> {
             saveFields(hostUrl, roomCode, singerName);
             checkHealth(hostUrl.getText().toString().trim());
@@ -59,6 +63,7 @@ public final class MainActivity extends Activity {
 
         Button join = new Button(this);
         join.setText("JOIN ROOM");
+        join.setContentDescription("Join SundayRoom as a guest");
         join.setOnClickListener(view -> {
             saveFields(hostUrl, roomCode, singerName);
             if (roomClient == null) roomClient = new RoomClient(this, new RoomClient.Listener() {
@@ -71,6 +76,7 @@ public final class MainActivity extends Activity {
 
         Button create = new Button(this);
         create.setText("CREATE HOST ROOM");
+        create.setContentDescription("Create a SundayRoom host room");
         create.setOnClickListener(view -> {
             saveFields(hostUrl, roomCode, singerName);
             if (roomClient == null) roomClient = new RoomClient(this, new RoomClient.Listener() {
@@ -83,6 +89,7 @@ public final class MainActivity extends Activity {
 
         Button queueDemo = new Button(this);
         queueDemo.setText("QUEUE DEMO SONG");
+        queueDemo.setContentDescription("Queue the demo song");
         queueDemo.setOnClickListener(view -> {
             if (roomClient == null) {
                 status.setText("Join a room before queuing a song");
@@ -94,6 +101,7 @@ public final class MainActivity extends Activity {
 
         Button disconnect = new Button(this);
         disconnect.setText("DISCONNECT");
+        disconnect.setContentDescription("Disconnect from SundayRoom");
         disconnect.setOnClickListener(view -> {
             if (roomClient != null) roomClient.disconnect();
             else status.setText("Already disconnected");
