@@ -14,7 +14,7 @@ import okhttp3.WebSocket;
 import okhttp3.WebSocketListener;
 
 final class RoomClient {
-    interface Listener { void onStatus(String status); }
+    interface Listener { void onStatus(String status); void onRoomState(String summary); }
 
     private final OkHttpClient httpClient = new OkHttpClient();
     private final SharedPreferences preferences;
@@ -105,7 +105,12 @@ final class RoomClient {
                     if (!token.isEmpty()) preferences.edit().putString("sessionToken", token).apply();
                     listener.onStatus("Connected as guest");
                 } else if ("ROOM_STATE".equals(type)) {
-                    listener.onStatus("Connected · room " + message.optJSONObject("room").optString("code", room));
+                    JSONObject roomState = message.optJSONObject("room");
+                    String code = roomState == null ? room : roomState.optString("code", room);
+                    JSONObject nowPlaying = roomState == null ? null : roomState.optJSONObject("nowPlaying");
+                    String title = nowPlaying == null ? "Waiting for a song" : nowPlaying.optString("title", "Untitled");
+                    int guestCount = roomState == null ? 0 : roomState.optJSONObject("guests") == null ? 0 : roomState.optJSONObject("guests").length();
+                    listener.onRoomState("Room " + code + " · " + title + " · " + guestCount + " guest(s)");
                 } else if ("ERROR".equals(type)) {
                     listener.onStatus(message.optString("message", "Room rejected the connection"));
                 }

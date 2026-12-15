@@ -56,7 +56,10 @@ public final class MainActivity extends Activity {
         Button join = new Button(this);
         join.setText("JOIN ROOM");
         join.setOnClickListener(view -> {
-            if (roomClient == null) roomClient = new RoomClient(this, statusText -> runOnUiThread(() -> status.setText(statusText)));
+            if (roomClient == null) roomClient = new RoomClient(this, new RoomClient.Listener() {
+                @Override public void onStatus(String statusText) { runOnUiThread(() -> status.setText(statusText)); }
+                @Override public void onRoomState(String summary) { runOnUiThread(() -> status.setText(summary)); }
+            });
             roomClient.joinGuest(hostUrl.getText().toString(), roomCode.getText().toString(), singerName.getText().toString());
         });
         root.addView(join, fieldParams());
