@@ -4,7 +4,7 @@ This is a native Android TV read-only stage scaffold that follows the existing A
 
 ## Open and run
 
-1. Open the `androidtv/` folder in Android Studio.
+1. Open the `androidtv/` folder in Android Studio, or run `gradlew.bat assembleDebug` from that folder.
 2. Allow Gradle to resolve the Android Gradle Plugin and OkHttp dependency.
 3. Install or select Android API 37. The current Windows SDK has API 37 and Build Tools 36.0.0.
 4. Run the `app` configuration on an Android TV emulator or a physical Android TV device.
@@ -22,5 +22,6 @@ The local-development manifest permits cleartext HTTP. Use the HTTPS host URL fo
 - Uses the same signed stage-session reconnect behavior as the Apple TV starter.
 - Plays authorized local media IDs through Android `MediaPlayer`, while demo lyric fixtures remain metadata-only. The Host Stage remains the only playback writer.
 - Native playback still requires Android Studio/device validation, especially for LAN HTTP range streaming and TV audio output.
+- The checked-in Gradle wrapper downloads Gradle 8.11.1 on first use; Android SDK licenses and network access are still required.
 
 The Windows workspace has the Android SDK installed, but Gradle and `adb` are not on PATH. Android Studio can supply the project sync and device tooling.
