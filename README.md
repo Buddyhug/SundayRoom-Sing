@@ -42,6 +42,8 @@ docker compose up --build -d
 
 Open `http://localhost:3000/` for the local HTTP page. HTTPS is also exposed at `https://localhost:3443/` for browser microphone and camera permissions; the self-signed certificate may require a one-time browser trust exception. Keep authorized media in `songs/`; it is mounted read-only into the container. Runtime state stays in `data/` and is not committed to Git. Stop the container with `docker compose down`.
 
+Check a Docker host before connecting a TV with `node scripts/check-sundayroom-health.mjs http://localhost:3100 TV01`.
+
 To turn a Windows PC into an always-ready home LAN karaoke server:
 
 1. Double-click **`setup-windows-server.bat`** (or run `powershell -ExecutionPolicy Bypass -File setup-windows-server.ps1`).
