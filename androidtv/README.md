@@ -10,6 +10,8 @@ This is a native Android TV read-only stage scaffold that follows the existing A
 4. Run the `app` configuration on an Android TV emulator or a physical Android TV device.
 5. Enter the host URL and room code. Use `http://10.0.2.2:3000` from the Android emulator or the Windows host LAN IP from a physical TV.
 
+Use **CLEAR FIELDS** if the TV keyboard appends text instead of replacing a saved value.
+
 The Windows workspace has verified `assembleDebug`, installed the resulting APK with ADB, and launched `MainActivity` on a connected device. A live room and authorized media session are still required to validate WebSocket playback and LAN range streaming.
 
 The local-development manifest permits cleartext HTTP. Use the HTTPS host URL for microphone/camera-capable browser clients and for a trusted native deployment; do not expose the local server outside the private LAN.

@@ -78,6 +78,13 @@ public final class MainActivity extends Activity implements RoomStageClient.List
         Button connect = new Button(this);
         connect.setText("START STAGE");
         connect.setOnClickListener(view -> showStage());
+        Button clear = new Button(this);
+        clear.setText("CLEAR FIELDS");
+        clear.setOnClickListener(view -> {
+            serverInput.setText("");
+            roomInput.setText("");
+            serverInput.requestFocus();
+        });
         status = text("Ready", 16, Color.LTGRAY);
         root.addView(title);
         root.addView(subtitle);
@@ -85,6 +92,7 @@ public final class MainActivity extends Activity implements RoomStageClient.List
         root.addView(serverInput);
         root.addView(roomInput);
         root.addView(connect);
+        root.addView(clear);
         root.addView(status);
         setContentView(root);
     }
