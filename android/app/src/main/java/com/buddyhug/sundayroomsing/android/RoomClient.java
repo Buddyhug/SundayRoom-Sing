@@ -67,6 +67,9 @@ final class RoomClient {
         room = roomCode.trim().toUpperCase();
         name = displayName.trim().isEmpty() ? "Singer" : displayName.trim();
         action = requestedAction;
+        String savedRoom = preferences.getString("roomCode", "");
+        if (!room.equals(savedRoom)) preferences.edit().remove("sessionToken").apply();
+        preferences.edit().putString("roomCode", room).apply();
         reconnectEnabled = true;
         reconnectAttempt = 0;
         generation++;
