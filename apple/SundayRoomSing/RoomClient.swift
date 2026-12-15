@@ -1,0 +1,115 @@
+import Foundation
+
+final class RoomClient: NSObject {
+    struct RoomSummary {
+        let code: String
+        let title: String
+        let artist: String
+        let queuedCount: Int
+        let guestCount: Int
+    }
+
+    var onStatus: ((String) -> Void)?
+    var onRoomSummary: ((RoomSummary) -> Void)?
+
+    private var task: URLSessionWebSocketTask?
+    private var serverURL = ""
+    private var roomCode = ""
+    private var singerName = "Singer"
+    private var reconnectAttempt = 0
+    private var reconnectEnabled = false
+    private var generation = UUID()
+    private let defaults = UserDefaults.standard
+
+    func joinGuest(server: String, room: String, singer: String) {
+        serverURL = server.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        roomCode = room.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        singerName = singer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Singer" : singer
+        if defaults.string(forKey: "roomCode") != roomCode { defaults.removeObject(forKey: "sessionToken") }
+        defaults.set(roomCode, forKey: "roomCode")
+        reconnectEnabled = true
+        reconnectAttempt = 0
+        generation = UUID()
+        open(generation)
+    }
+
+    func disconnect() {
+        reconnectEnabled = false
+        generation = UUID()
+        task?.cancel(with: .goingAway, reason: nil)
+        task = nil
+        onStatus?("Disconnected")
+    }
+
+    private func open(_ expectedGeneration: UUID) {
+        guard var components = URLComponents(string: serverURL), let host = components.host else {
+            onStatus?("Invalid host URL")
+            return
+        }
+        components.scheme = components.scheme == "https" ? "wss" : "ws"
+        components.path = ""
+        components.query = nil
+        components.fragment = nil
+        guard let socketURL = components.url else {
+            onStatus?("Invalid WebSocket URL")
+            return
+        }
+        _ = host
+        task?.cancel()
+        task = URLSession.shared.webSocketTask(with: socketURL)
+        task?.resume()
+        onStatus?("Connecting…")
+        sendJoin()
+        receive(expectedGeneration)
+    }
+
+    private func sendJoin() {
+        var payload: [String: Any] = ["type": "GUEST_JOIN", "code": roomCode, "name": singerName]
+        if let token = defaults.string(forKey: "sessionToken"), !token.isEmpty { payload["sessionToken"] = token }
+        guard let data = try? JSONSerialization.data(withJSONObject: payload), let text = String(data: data, encoding: .utf8) else { return }
+        task?.send(.string(text)) { [weak self] error in
+            if let error { self?.onStatus?("Join error: \(error.localizedDescription)") }
+        }
+    }
+
+    private func receive(_ expectedGeneration: UUID) {
+        task?.receive { [weak self] result in
+            guard let self, expectedGeneration == self.generation else { return }
+            switch result {
+            case .failure(let error):
+                self.onStatus?("Disconnected: \(error.localizedDescription)")
+                self.scheduleReconnect(expectedGeneration)
+            case .success(let message):
+                self.handle(message)
+                self.receive(expectedGeneration)
+            }
+        }
+    }
+
+    private func handle(_ message: URLSessionWebSocketTask.Message) {
+        let data: Data?
+        switch message {
+        case .string(let text): data = text.data(using: .utf8)
+        case .data(let bytes): data = bytes
+        @unknown default: data = nil
+        }
+        guard let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let type = json["type"] as? String else { return }
+        if type == "SESSION", let token = json["token"] as? String { defaults.set(token, forKey: "sessionToken"); onStatus?("Connected as \(json["role"] as? String ?? "guest")") }
+        if type == "ROOM_STATE", let room = json["room"] as? [String: Any] { emitSummary(room) }
+        if type == "ERROR" { onStatus?(json["message"] as? String ?? "Room rejected the connection") }
+    }
+
+    private func emitSummary(_ room: [String: Any]) {
+        let nowPlaying = room["nowPlaying"] as? [String: Any]
+        let summary = RoomSummary(code: room["code"] as? String ?? roomCode, title: nowPlaying?["title"] as? String ?? "Waiting for a song", artist: nowPlaying?["artist"] as? String ?? "", queuedCount: (room["queue"] as? [Any])?.count ?? 0, guestCount: (room["guests"] as? [String: Any])?.count ?? 0)
+        onRoomSummary?(summary)
+    }
+
+    private func scheduleReconnect(_ expectedGeneration: UUID) {
+        guard reconnectEnabled, expectedGeneration == generation else { return }
+        let delay = min(30.0, pow(2.0, Double(min(reconnectAttempt, 5))))
+        reconnectAttempt += 1
+        onStatus?("Reconnecting in \(Int(delay))s")
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.open(expectedGeneration) }
+    }
+}
