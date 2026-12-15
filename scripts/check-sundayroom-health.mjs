@@ -25,7 +25,9 @@ for (const page of ['/sing.html', '/guest.html']) {
 const capabilitiesResponse = await fetchWithTimeout(`${baseUrl}/api/capabilities`);
 if (!capabilitiesResponse.ok) throw new Error(`/api/capabilities failed with HTTP ${capabilitiesResponse.status}`);
 const capabilities = await capabilitiesResponse.json();
-if (capabilities.status !== 'ok' && !capabilities.capabilities) throw new Error('Capabilities contract is missing');
+if ((capabilities.status !== undefined && capabilities.status !== 'ok') || !capabilities.capabilities) {
+  throw new Error('Capabilities contract is missing or unhealthy');
+}
 for (const capability of ['roomSessions', 'cdgPlayback']) {
   if (capabilities.capabilities?.[capability] !== true) {
     throw new Error(`Required capability ${capability} is unavailable`);
