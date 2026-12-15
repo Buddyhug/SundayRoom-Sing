@@ -461,6 +461,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   const recapHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'recap.html'), 'utf8');
   const dockerfile = fs.readFileSync(path.join(__dirname, '..', 'Dockerfile'), 'utf8');
   const composeYaml = fs.readFileSync(path.join(__dirname, '..', 'docker-compose.yml'), 'utf8');
+  const serverSource = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const firewallScript = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'allow-sundayroom-firewall.ps1'), 'utf8');
   const androidLaunchScript = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'launch-sundayroom-androidtv.ps1'), 'utf8');
   const androidBuild = fs.readFileSync(path.join(__dirname, '..', 'androidtv', 'app', 'build.gradle.kts'), 'utf8');
@@ -561,6 +562,10 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(androidClient, /reconnectScheduled/);
   assert.match(androidClient, /void disconnect\(\)/);
   assert.match(androidClient, /check the host URL, Windows firewall, and private LAN/);
+  assert.match(serverSource, /const HOST_ONLY_COMMANDS = new Set/);
+  assert.match(serverSource, /'ADVANCE_SONG'/);
+  assert.match(serverSource, /'PLAYBACK_UPDATE'/);
+  assert.match(serverSource, /Only the host stage can perform this action/);
   const androidActivity = fs.readFileSync(path.join(__dirname, '..', 'androidtv', 'app', 'src', 'main', 'java', 'com', 'buddyhug', 'sundayroomsing', 'tv', 'MainActivity.java'), 'utf8');
   assert.match(androidActivity, /onDestroy/);
   assert.match(androidActivity, /onBackPressed/);
