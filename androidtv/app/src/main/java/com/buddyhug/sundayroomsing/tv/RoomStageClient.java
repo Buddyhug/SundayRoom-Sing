@@ -55,6 +55,7 @@ final class RoomStageClient {
     private String server = "";
     private String room = "";
     private boolean reconnectEnabled;
+    private boolean reconnectScheduled;
     private int reconnectAttempt;
     private long connectionGeneration;
 
@@ -69,6 +70,7 @@ final class RoomStageClient {
         server = normalized;
         room = roomCode.trim();
         reconnectEnabled = true;
+        reconnectScheduled = false;
         reconnectAttempt = 0;
         connectionGeneration++;
         handler.removeCallbacksAndMessages(null);
@@ -77,6 +79,7 @@ final class RoomStageClient {
 
     void disconnect() {
         reconnectEnabled = false;
+        reconnectScheduled = false;
         connectionGeneration++;
         handler.removeCallbacksAndMessages(null);
         if (socket != null) {
@@ -106,11 +109,15 @@ final class RoomStageClient {
     }
 
     private void scheduleReconnect(long generation) {
-        if (!reconnectEnabled || generation != connectionGeneration) return;
+        if (!reconnectEnabled || reconnectScheduled || generation != connectionGeneration) return;
+        reconnectScheduled = true;
         long delay = Math.min(30000L, 1000L * (1L << Math.min(reconnectAttempt, 5)));
         reconnectAttempt++;
         listener.onStatus("Stage disconnected · retrying in " + (delay / 1000) + "s");
-        handler.postDelayed(() -> open(generation), delay);
+        handler.postDelayed(() -> {
+            reconnectScheduled = false;
+            open(generation);
+        }, delay);
     }
 
     String savedServer() {
