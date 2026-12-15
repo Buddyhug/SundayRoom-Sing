@@ -12,7 +12,7 @@ This is a native Android TV read-only stage scaffold that follows the existing A
 
 Use **CLEAR FIELDS** if the TV keyboard appends text instead of replacing a saved value.
 
-For a physical Shield, enter the Windows computer's Wi-Fi/LAN address and published SundayRoom port, for example `http://192.168.1.234:3100`. Do not use `localhost` or emulator-only `10.0.2.2`. If the stage stays on reconnect, verify Windows Defender Firewall allows inbound TCP on that port and that the Wi-Fi network does not isolate wireless clients. Docker Desktop must publish the port with `-p 3100:3000`.
+For a physical Shield, enter the Windows computer's Wi-Fi/LAN address and published SundayRoom port, for example `http://192.168.1.234:3100`. Do not use `localhost` or emulator-only `10.0.2.2`. If the stage stays on reconnect, set the Windows Wi-Fi network to **Private**, allow inbound TCP on the published port through Windows Defender Firewall, and verify the Wi-Fi network does not isolate wireless clients. Docker Desktop must publish the port with `-p 3100:3000`.
 
 The Windows workspace has verified `assembleDebug`, installed the resulting APK with ADB, and launched `MainActivity` on a connected device. A live room and authorized media session are still required to validate WebSocket playback and LAN range streaming.
 
