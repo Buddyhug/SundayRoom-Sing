@@ -1,0 +1,74 @@
+package com.buddyhug.sundayroomsing.android;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.graphics.Color;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+
+public final class MainActivity extends Activity {
+    private final OkHttpClient httpClient = new OkHttpClient();
+    private TextView status;
+
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(32, 48, 32, 32);
+        root.setBackgroundColor(Color.rgb(5, 8, 22));
+
+        TextView title = new TextView(this);
+        title.setText("SUNDAYROOM SING\nAndroid host and guest");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(28);
+        root.addView(title, fieldParams());
+
+        EditText hostUrl = new EditText(this);
+        hostUrl.setHint("Host URL, e.g. http://192.168.1.234:3100");
+        hostUrl.setSingleLine(true);
+        hostUrl.setText("http://192.168.1.234:3100");
+        root.addView(hostUrl, fieldParams());
+
+        EditText roomCode = new EditText(this);
+        roomCode.setHint("Room code");
+        roomCode.setSingleLine(true);
+        root.addView(roomCode, fieldParams());
+
+        Button check = new Button(this);
+        check.setText("TEST CONNECTION");
+        check.setOnClickListener(view -> checkHealth(hostUrl.getText().toString().trim()));
+        root.addView(check, fieldParams());
+
+        status = new TextView(this);
+        status.setTextColor(Color.LTGRAY);
+        status.setText("Ready");
+        root.addView(status, fieldParams());
+        setContentView(root);
+    }
+
+    private void checkHealth(String baseUrl) {
+        status.setText("Checking host…");
+        Request request = new Request.Builder().url(baseUrl.replaceAll("/$", "") + "/api/health").build();
+        httpClient.newCall(request).enqueue(new okhttp3.Callback() {
+            @Override public void onFailure(okhttp3.Call call, java.io.IOException error) {
+                runOnUiThread(() -> status.setText("Unreachable: " + error.getMessage()));
+            }
+
+            @Override public void onResponse(okhttp3.Call call, okhttp3.Response response) {
+                runOnUiThread(() -> status.setText(response.isSuccessful() ? "Host reachable" : "HTTP " + response.code()));
+                response.close();
+            }
+        });
+    }
+
+    private LinearLayout.LayoutParams fieldParams() {
+        return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+}
