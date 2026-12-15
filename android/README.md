@@ -26,4 +26,6 @@ From the repository root, build the debug APK with `npm run android:build`. The 
 
 Install it on a connected phone with `./scripts/install-sundayroom-android.ps1` or select a target with `-Serial 192.168.1.120:5555`.
 
+Launch the installed app with `./scripts/launch-sundayroom-android.ps1` or provide the same `-Serial` target.
+
 The development manifest permits cleartext HTTP for private-LAN URLs such as `http://192.168.1.234:3100`. Use HTTPS for any deployment outside the trusted home network.
