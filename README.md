@@ -21,7 +21,7 @@ Every repository verification and Android TV build must print the active checkpo
 - **Completed:** `1.1` server/session baseline, `1.2` host/guest room isolation, `1.3` queue and playback contracts, `1.4` local media and lyric surface, `1.5` signed native-TV stage sessions.
 - **Completed:** `1.6` Android TV/Shield read-only stage validated against live `KVCV`, including remote focus, connection test, signed stage join, room state, lyrics, and connected status.
 - **Next:** close Milestone 1 only after reconnect, authorized playback, and guest-permission checks pass together across two phones and the host.
-- **Remaining milestones:** `2` complete karaoke playback, `3` sound and AI, `4` party and arcade, `5` recap/recording/road trip, `6` packaging/deployment, `7` original SundayRoom vision.
+- **Remaining milestones:** `2` complete karaoke playback, `3` sound and AI, `4` party and arcade, `5` recap/recording/road trip, `6` packaging/deployment, `7` original SundayRoom vision, `8.0.0` release hardening and final acceptance.
 
 ### Entry URLs
 - **Launch Hub:** `http://<LAN-IP>:3000/`

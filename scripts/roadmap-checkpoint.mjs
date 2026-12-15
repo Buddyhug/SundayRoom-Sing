@@ -2,7 +2,7 @@ const checkpoint = {
   current: '1.7',
   completed: '1.6',
   next: '1.7 LAN acceptance',
-  remaining: ['2', '3', '4', '5', '6', '7']
+  remaining: ['2', '3', '4', '5', '6', '7', '8.0.0']
 };
 
 console.log('');
