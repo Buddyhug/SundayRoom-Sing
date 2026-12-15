@@ -58,6 +58,8 @@ Check a Docker host before connecting a TV with `npm run health:check -- http://
 
 Build the Android TV debug APK from the repository root with `npm run androidtv:build`.
 
+Run the focused roadmap checks with `npm run test:milestone1` and `npm run test:milestone2`; both commands print the active three-part checkpoint before testing. Milestone 2's focused suite covers the Sing stage, local media, Enhanced LRC, and CD+G paths.
+
 To turn a Windows PC into an always-ready home LAN karaoke server:
 
 1. Double-click **`setup-windows-server.bat`** (or run `powershell -ExecutionPolicy Bypass -File setup-windows-server.ps1`).
