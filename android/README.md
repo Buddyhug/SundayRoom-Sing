@@ -24,4 +24,6 @@ The browser Host Stage remains playback authority until the phone host flow pass
 
 From the repository root, build the debug APK with `npm run android:build`. The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
 
+Install it on a connected phone with `./scripts/install-sundayroom-android.ps1` or select a target with `-Serial 192.168.1.120:5555`.
+
 The development manifest permits cleartext HTTP for private-LAN URLs such as `http://192.168.1.234:3100`. Use HTTPS for any deployment outside the trusted home network.
