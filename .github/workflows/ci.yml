@@ -16,4 +16,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - name: Start local server
+        run: |
+          npm start > /tmp/sundayroom-server.log 2>&1 &
+          for attempt in {1..20}; do
+            if curl --fail --silent http://localhost:3000/api/health > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/sundayroom-server.log
+          exit 1
+      - run: npm run health:check -- http://localhost:3000
       - run: docker compose config --quiet
