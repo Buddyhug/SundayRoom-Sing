@@ -537,10 +537,15 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(androidLaunchScript, /com\.buddyhug\.sundayroomsing\.tv\/\.MainActivity/);
   assert.match(androidLaunchScript, /ADB was not found/);
   const healthScript = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'check-sundayroom-health.mjs'), 'utf8');
+  const ciWorkflow = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'ci.yml'), 'utf8');
   assert.match(healthScript, /AbortController/);
   assert.match(healthScript, /timed out after 8 seconds/);
   assert.match(healthScript, /'\/sing\.html'/);
   assert.match(healthScript, /'\/guest\.html'/);
+  assert.match(healthScript, /\/api\/capabilities/);
+  assert.match(ciWorkflow, /npm test/);
+  assert.match(ciWorkflow, /npm run health:check/);
+  assert.match(ciWorkflow, /docker compose config --quiet/);
   assert.match(healthScript, /\/api\/capabilities/);
   assert.match(androidBuild, /com\.squareup\.okhttp3:okhttp/);
   assert.match(androidManifest, /android\.software\.leanback/);
