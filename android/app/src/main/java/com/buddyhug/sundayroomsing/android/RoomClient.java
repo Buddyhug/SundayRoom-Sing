@@ -157,7 +157,13 @@ final class RoomClient {
                     double position = playback.optDouble("positionSec", 0);
                     listener.onStatus(state + " · " + String.format(java.util.Locale.US, "%.1fs", position));
                 } else if ("ERROR".equals(type)) {
-                    listener.onStatus(message.optString("message", "Room rejected the connection"));
+                    String errorMessage = message.optString("message", "Room rejected the connection");
+                    listener.onStatus(errorMessage);
+                    String normalizedError = errorMessage.toLowerCase(java.util.Locale.US);
+                    if (normalizedError.contains("session") || normalizedError.contains("token")) {
+                        preferences.edit().remove("sessionToken").apply();
+                        webSocket.close(1000, "refresh room session");
+                    }
                 }
             } catch (Exception error) {
                 listener.onStatus("Invalid room message");
