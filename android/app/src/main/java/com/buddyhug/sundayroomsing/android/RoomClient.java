@@ -27,6 +27,7 @@ final class RoomClient {
     private long generation;
     private int reconnectAttempt;
     private boolean reconnectEnabled;
+    private long playbackRevision = -1;
 
     RoomClient(Context context, Listener listener) {
         preferences = context.getSharedPreferences("sundayroom_android", Context.MODE_PRIVATE);
@@ -111,6 +112,15 @@ final class RoomClient {
                     String title = nowPlaying == null ? "Waiting for a song" : nowPlaying.optString("title", "Untitled");
                     int guestCount = roomState == null ? 0 : roomState.optJSONObject("guests") == null ? 0 : roomState.optJSONObject("guests").length();
                     listener.onRoomState("Room " + code + " · " + title + " · " + guestCount + " guest(s)");
+                } else if ("PLAYBACK_STATE".equals(type)) {
+                    JSONObject playback = message.optJSONObject("playback");
+                    if (playback == null) return;
+                    long revision = playback.optLong("revision", -1);
+                    if (revision < playbackRevision) return;
+                    playbackRevision = revision;
+                    String state = playback.optBoolean("isPlaying", false) ? "Playing" : "Paused";
+                    double position = playback.optDouble("positionSec", 0);
+                    listener.onStatus(state + " · " + String.format(java.util.Locale.US, "%.1fs", position));
                 } else if ("ERROR".equals(type)) {
                     listener.onStatus(message.optString("message", "Room rejected the connection"));
                 }
