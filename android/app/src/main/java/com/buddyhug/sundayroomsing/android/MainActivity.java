@@ -34,28 +34,33 @@ public final class MainActivity extends Activity {
         EditText hostUrl = new EditText(this);
         hostUrl.setHint("Host URL, e.g. http://192.168.1.234:3100");
         hostUrl.setSingleLine(true);
-        hostUrl.setText("http://192.168.1.234:3100");
+        hostUrl.setText(getPreferences(MODE_PRIVATE).getString("hostUrl", "http://192.168.1.234:3100"));
         root.addView(hostUrl, fieldParams());
 
         EditText roomCode = new EditText(this);
         roomCode.setHint("Room code");
         roomCode.setSingleLine(true);
+        roomCode.setText(getPreferences(MODE_PRIVATE).getString("roomCode", "KVCV"));
         root.addView(roomCode, fieldParams());
 
         EditText singerName = new EditText(this);
         singerName.setHint("Singer name");
         singerName.setSingleLine(true);
-        singerName.setText("Singer");
+        singerName.setText(getPreferences(MODE_PRIVATE).getString("singerName", "Singer"));
         root.addView(singerName, fieldParams());
 
         Button check = new Button(this);
         check.setText("TEST CONNECTION");
-        check.setOnClickListener(view -> checkHealth(hostUrl.getText().toString().trim()));
+        check.setOnClickListener(view -> {
+            saveFields(hostUrl, roomCode, singerName);
+            checkHealth(hostUrl.getText().toString().trim());
+        });
         root.addView(check, fieldParams());
 
         Button join = new Button(this);
         join.setText("JOIN ROOM");
         join.setOnClickListener(view -> {
+            saveFields(hostUrl, roomCode, singerName);
             if (roomClient == null) roomClient = new RoomClient(this, new RoomClient.Listener() {
                 @Override public void onStatus(String statusText) { runOnUiThread(() -> status.setText(statusText)); }
                 @Override public void onRoomState(String summary) { runOnUiThread(() -> status.setText(summary)); }
@@ -67,6 +72,7 @@ public final class MainActivity extends Activity {
         Button create = new Button(this);
         create.setText("CREATE HOST ROOM");
         create.setOnClickListener(view -> {
+            saveFields(hostUrl, roomCode, singerName);
             if (roomClient == null) roomClient = new RoomClient(this, new RoomClient.Listener() {
                 @Override public void onStatus(String statusText) { runOnUiThread(() -> status.setText(statusText)); }
                 @Override public void onRoomState(String summary) { runOnUiThread(() -> status.setText(summary)); }
@@ -113,6 +119,14 @@ public final class MainActivity extends Activity {
                 response.close();
             }
         });
+    }
+
+    private void saveFields(EditText hostUrl, EditText roomCode, EditText singerName) {
+        getPreferences(MODE_PRIVATE).edit()
+                .putString("hostUrl", hostUrl.getText().toString().trim())
+                .putString("roomCode", roomCode.getText().toString().trim().toUpperCase())
+                .putString("singerName", singerName.getText().toString().trim())
+                .apply();
     }
 
     private LinearLayout.LayoutParams fieldParams() {
