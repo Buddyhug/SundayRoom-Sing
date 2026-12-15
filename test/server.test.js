@@ -565,6 +565,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(androidClient, /reconnectScheduled/);
   assert.match(androidClient, /void disconnect\(\)/);
   assert.match(androidClient, /remove\("session"\)/);
+  assert.match(androidClient, /refresh stage session/);
   assert.match(androidClient, /check the host URL, Windows firewall, and private LAN/);
   assert.match(serverSource, /const HOST_ONLY_COMMANDS = new Set/);
   assert.match(serverSource, /'ADVANCE_SONG'/);

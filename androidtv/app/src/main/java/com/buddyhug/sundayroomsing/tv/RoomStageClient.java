@@ -174,7 +174,15 @@ final class RoomStageClient {
                     listener.onSnapshot(snapshot);
                     return;
                 }
-                if ("ERROR".equals(type)) listener.onStatus(message.optString("message", "The stage was rejected."));
+                if ("ERROR".equals(type)) {
+                    String errorMessage = message.optString("message", "The stage was rejected.");
+                    listener.onStatus(errorMessage);
+                    if (errorMessage.toLowerCase(java.util.Locale.US).contains("session")
+                            && errorMessage.toLowerCase(java.util.Locale.US).contains("valid")) {
+                        preferences.edit().remove("session").apply();
+                        webSocket.close(1000, "refresh stage session");
+                    }
+                }
             } catch (Exception error) {
                 listener.onStatus("Invalid room message");
             }
