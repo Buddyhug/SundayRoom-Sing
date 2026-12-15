@@ -546,6 +546,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(androidActivity, /onBackPressed/);
   assert.match(androidActivity, /connectionStatus/);
   assert.match(androidActivity, /MediaPlayer/);
+  assert.match(androidActivity, /healthClient\.dispatcher\(\)\.cancelAll\(\)/);
   assert.match(androidActivity, /\/media\//);
   assert.match(androidActivity, /onStop/);
   assert.match(androidActivity, /onStart/);

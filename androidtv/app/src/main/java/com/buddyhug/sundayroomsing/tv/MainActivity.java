@@ -60,6 +60,7 @@ public final class MainActivity extends Activity implements RoomStageClient.List
     @Override
     protected void onDestroy() {
         if (client != null) client.disconnect();
+        healthClient.dispatcher().cancelAll();
         releasePlayer();
         handler.removeCallbacksAndMessages(null);
         super.onDestroy();
