@@ -7,5 +7,6 @@ androidtv/local.properties
 androidtv/device-screen.png
 androidtv/stage-screen.png
 androidtv/stage*.png
+androidtv/live-screen.png
 *.log
 .DS_Store
