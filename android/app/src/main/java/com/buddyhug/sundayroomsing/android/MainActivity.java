@@ -115,8 +115,36 @@ public final class MainActivity extends Activity {
             }
 
             @Override public void onResponse(okhttp3.Call call, okhttp3.Response response) {
-                runOnUiThread(() -> status.setText(response.isSuccessful() ? "Host reachable" : "HTTP " + response.code()));
+                if (!response.isSuccessful()) {
+                    runOnUiThread(() -> status.setText("HTTP " + response.code()));
+                    response.close();
+                    return;
+                }
                 response.close();
+                Request capabilitiesRequest = new Request.Builder()
+                        .url(baseUrl.replaceAll("/$", "") + "/api/capabilities")
+                        .build();
+                httpClient.newCall(capabilitiesRequest).enqueue(new okhttp3.Callback() {
+                    @Override public void onFailure(okhttp3.Call capabilitiesCall, java.io.IOException capabilitiesError) {
+                        runOnUiThread(() -> status.setText("Health OK · capabilities unavailable"));
+                    }
+
+                    @Override public void onResponse(okhttp3.Call capabilitiesCall, okhttp3.Response capabilitiesResponse) {
+                        boolean ready = false;
+                        try {
+                            org.json.JSONObject body = new org.json.JSONObject(capabilitiesResponse.body().string());
+                            org.json.JSONObject capabilities = body.optJSONObject("capabilities");
+                            ready = capabilities != null && capabilities.optBoolean("roomSessions", false)
+                                    && capabilities.optBoolean("cdgPlayback", false);
+                        } catch (Exception ignored) {
+                            ready = false;
+                        } finally {
+                            capabilitiesResponse.close();
+                        }
+                        boolean finalReady = ready;
+                        runOnUiThread(() -> status.setText(finalReady ? "Host ready · room sessions and CD+G enabled" : "Health OK · required capabilities unavailable"));
+                    }
+                });
             }
         });
     }
