@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test test/*.test.js",
-    "health:check": "node scripts/check-sundayroom-health.mjs"
+    "health:check": "node scripts/check-sundayroom-health.mjs",
+    "androidtv:build": "androidtv\\gradlew.bat -p androidtv assembleDebug --offline --no-daemon"
   },
   "keywords": [
     "karaoke",
