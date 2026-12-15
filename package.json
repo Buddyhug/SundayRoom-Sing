@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "health:check": "node scripts/check-sundayroom-health.mjs"
   },
   "keywords": [
     "karaoke",
