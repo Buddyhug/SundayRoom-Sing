@@ -20,6 +20,8 @@ From an elevated PowerShell prompt, the repository helper creates the narrow Pri
 
 The Windows workspace has verified `assembleDebug`, installed the resulting APK with ADB, and launched `MainActivity` on a connected device. A live room and authorized media session are still required to validate WebSocket playback and LAN range streaming.
 
+When another SundayRoom build is installed on the same TV, launch this app explicitly with `adb shell am start -n com.buddyhug.sundayroomsing.tv/.MainActivity` rather than selecting a generic launcher tile.
+
 The local-development manifest permits cleartext HTTP. Use the HTTPS host URL for microphone/camera-capable browser clients and for a trusted native deployment; do not expose the local server outside the private LAN.
 
 ## Current scope
