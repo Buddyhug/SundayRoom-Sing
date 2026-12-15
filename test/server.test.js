@@ -541,6 +541,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(healthScript, /timed out after 8 seconds/);
   assert.match(healthScript, /'\/sing\.html'/);
   assert.match(healthScript, /'\/guest\.html'/);
+  assert.match(healthScript, /\/api\/capabilities/);
   assert.match(androidBuild, /com\.squareup\.okhttp3:okhttp/);
   assert.match(androidManifest, /android\.software\.leanback/);
   assert.match(androidClient, /STAGE_JOIN/);
