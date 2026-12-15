@@ -16,7 +16,7 @@ The initial build is now staged in the current workspace. It preserves the donor
 - Candidate UI file: `C:\Users\dtrue\Downloads\SundayRoom-Full.html` — Fantasy TV, not Sing
 - Current build workspace: `C:\Users\dtrue\Documents\Codex\2026-12-13\http-localhost-3000-host-html`
 
-The donor baseline test result is 13 passing and 2 failing. Both failures are stem-separation tests caused by the environment resolving `python` to the Microsoft Store alias; no Python runtime is available. The remaining server, WebSocket, persistence, QR, lyric, CD+G, library, HTTPS, reaction, Hall of Fame, and downloader-status tests pass.
+The original donor baseline snapshot was 13 passing and 2 failing because that environment resolved `python` to the Microsoft Store alias. The current workspace no longer has that failure: the full suite passes 28 tests, including stem separation, server, WebSocket, persistence, QR, lyric, CD+G, library, HTTPS, reactions, Hall of Fame, and downloader status.
 
 After the first build pass, the targeted lifecycle and authorization tests pass, the local static/WebSocket smoke passes, and the full suite is 14 passing and 2 failing for the same Python-only reason. The second UI pass also adds a tested profile/favorites round-trip. The third pass adds a revisioned playback clock, throttled playback persistence, shared library search/genre filters, and an uncompiled native tvOS starter for Mac/Xcode validation. The latest pass adds explicit direct-versus-network output profiles, saved lyric-offset calibration, network-safe mic monitoring, a host-side four-beat sync test, a read-only stage session for Apple TV, phone level/pitch telemetry, and opt-in peer-to-peer phone mic audio without server relay or storage.
 
