@@ -14,6 +14,7 @@ import okhttp3.Request;
 
 public final class MainActivity extends Activity {
     private final OkHttpClient httpClient = new OkHttpClient();
+    private RoomClient roomClient;
     private TextView status;
 
     @Override
@@ -41,16 +42,37 @@ public final class MainActivity extends Activity {
         roomCode.setSingleLine(true);
         root.addView(roomCode, fieldParams());
 
+        EditText singerName = new EditText(this);
+        singerName.setHint("Singer name");
+        singerName.setSingleLine(true);
+        singerName.setText("Singer");
+        root.addView(singerName, fieldParams());
+
         Button check = new Button(this);
         check.setText("TEST CONNECTION");
         check.setOnClickListener(view -> checkHealth(hostUrl.getText().toString().trim()));
         root.addView(check, fieldParams());
+
+        Button join = new Button(this);
+        join.setText("JOIN ROOM");
+        join.setOnClickListener(view -> {
+            if (roomClient == null) roomClient = new RoomClient(this, statusText -> runOnUiThread(() -> status.setText(statusText)));
+            roomClient.joinGuest(hostUrl.getText().toString(), roomCode.getText().toString(), singerName.getText().toString());
+        });
+        root.addView(join, fieldParams());
 
         status = new TextView(this);
         status.setTextColor(Color.LTGRAY);
         status.setText("Ready");
         root.addView(status, fieldParams());
         setContentView(root);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (roomClient != null) roomClient.disconnect();
+        httpClient.dispatcher().executorService().shutdown();
+        super.onDestroy();
     }
 
     private void checkHealth(String baseUrl) {

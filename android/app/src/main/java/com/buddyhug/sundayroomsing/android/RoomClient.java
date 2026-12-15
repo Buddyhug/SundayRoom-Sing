@@ -1,0 +1,128 @@
+package com.buddyhug.sundayroomsing.android;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
+
+import org.json.JSONObject;
+
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+import okhttp3.WebSocket;
+import okhttp3.WebSocketListener;
+
+final class RoomClient {
+    interface Listener { void onStatus(String status); }
+
+    private final OkHttpClient httpClient = new OkHttpClient();
+    private final SharedPreferences preferences;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Listener listener;
+    private WebSocket socket;
+    private String server = "";
+    private String room = "";
+    private String name = "Singer";
+    private long generation;
+    private int reconnectAttempt;
+    private boolean reconnectEnabled;
+
+    RoomClient(Context context, Listener listener) {
+        preferences = context.getSharedPreferences("sundayroom_android", Context.MODE_PRIVATE);
+        this.listener = listener;
+    }
+
+    void joinGuest(String serverText, String roomCode, String guestName) {
+        server = serverText.trim().replaceAll("/$", "");
+        room = roomCode.trim().toUpperCase();
+        name = guestName.trim().isEmpty() ? "Singer" : guestName.trim();
+        reconnectEnabled = true;
+        reconnectAttempt = 0;
+        generation++;
+        handler.removeCallbacksAndMessages(null);
+        open(generation);
+    }
+
+    void disconnect() {
+        reconnectEnabled = false;
+        generation++;
+        handler.removeCallbacksAndMessages(null);
+        if (socket != null) socket.cancel();
+        socket = null;
+        listener.onStatus("Disconnected");
+    }
+
+    private void open(long expectedGeneration) {
+        try {
+            java.net.URI base = java.net.URI.create(server);
+            String scheme = "https".equalsIgnoreCase(base.getScheme()) ? "wss" : "ws";
+            String port = base.getPort() >= 0 ? ":" + base.getPort() : "";
+            String socketUrl = scheme + "://" + base.getHost() + port;
+            Request request = new Request.Builder().url(socketUrl).build();
+            socket = httpClient.newWebSocket(request, new ListenerImpl(expectedGeneration));
+            listener.onStatus("Connecting…");
+        } catch (Exception error) {
+            listener.onStatus("Connection error: " + error.getMessage());
+            scheduleReconnect(expectedGeneration);
+        }
+    }
+
+    private void scheduleReconnect(long expectedGeneration) {
+        if (!reconnectEnabled || expectedGeneration != generation) return;
+        long delay = Math.min(30000L, 1000L * (1L << Math.min(reconnectAttempt, 5)));
+        reconnectAttempt++;
+        listener.onStatus("Reconnecting in " + (delay / 1000) + "s");
+        handler.postDelayed(() -> open(expectedGeneration), delay);
+    }
+
+    private final class ListenerImpl extends WebSocketListener {
+        private final long expectedGeneration;
+
+        ListenerImpl(long expectedGeneration) { this.expectedGeneration = expectedGeneration; }
+
+        @Override public void onOpen(WebSocket webSocket, Response response) {
+            try {
+                JSONObject join = new JSONObject();
+                join.put("type", "GUEST_JOIN");
+                join.put("code", room);
+                join.put("name", name);
+                String token = preferences.getString("sessionToken", "");
+                if (!token.isEmpty()) join.put("sessionToken", token);
+                webSocket.send(join.toString());
+                reconnectAttempt = 0;
+            } catch (Exception error) {
+                listener.onStatus("Join error: " + error.getMessage());
+            }
+        }
+
+        @Override public void onMessage(WebSocket webSocket, String text) {
+            try {
+                JSONObject message = new JSONObject(text);
+                String type = message.optString("type");
+                if ("SESSION".equals(type)) {
+                    String token = message.optString("token", "");
+                    if (!token.isEmpty()) preferences.edit().putString("sessionToken", token).apply();
+                    listener.onStatus("Connected as guest");
+                } else if ("ROOM_STATE".equals(type)) {
+                    listener.onStatus("Connected · room " + message.optJSONObject("room").optString("code", room));
+                } else if ("ERROR".equals(type)) {
+                    listener.onStatus(message.optString("message", "Room rejected the connection"));
+                }
+            } catch (Exception error) {
+                listener.onStatus("Invalid room message");
+            }
+        }
+
+        @Override public void onFailure(WebSocket webSocket, Throwable error, Response response) {
+            if (expectedGeneration != generation) return;
+            listener.onStatus("Disconnected: " + (error.getMessage() == null ? "network error" : error.getMessage()));
+            scheduleReconnect(expectedGeneration);
+        }
+
+        @Override public void onClosed(WebSocket webSocket, int code, String reason) {
+            if (expectedGeneration != generation) return;
+            scheduleReconnect(expectedGeneration);
+        }
+    }
+}
