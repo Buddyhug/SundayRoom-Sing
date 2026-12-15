@@ -21,3 +21,5 @@ This is the independent Android phone/tablet track (`9.0.0`). It is intentionall
 5. Build on the installed Android SDK, then validate on two Android phones before advancing the LAN gate.
 
 The browser Host Stage remains playback authority until the phone host flow passes authorization, reconnect, and two-device acceptance tests.
+
+The development manifest permits cleartext HTTP for private-LAN URLs such as `http://192.168.1.234:3100`. Use HTTPS for any deployment outside the trusted home network.
