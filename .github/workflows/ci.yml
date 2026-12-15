@@ -35,3 +35,9 @@ jobs:
           exit 1
       - run: npm run health:check -- http://localhost:3000
       - run: docker compose config --quiet
+      - name: Upload server log on failure
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: sundayroom-server-log
+          path: /tmp/sundayroom-server.log
