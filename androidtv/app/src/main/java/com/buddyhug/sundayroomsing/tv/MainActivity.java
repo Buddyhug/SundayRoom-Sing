@@ -141,7 +141,19 @@ public final class MainActivity extends Activity implements RoomStageClient.List
                     try {
                         String body = response.body() == null ? "" : response.body().string();
                         org.json.JSONObject health = new org.json.JSONObject(body);
-                        message = "Host reachable · " + health.optInt("activeRooms", 0) + " active room(s)";
+                        String requestedRoom = roomInput.getText().toString().trim();
+                        boolean roomFound = false;
+                        org.json.JSONArray roomCodes = health.optJSONArray("roomCodes");
+                        if (roomCodes != null) {
+                            for (int index = 0; index < roomCodes.length(); index++) {
+                                if (requestedRoom.equalsIgnoreCase(roomCodes.optString(index))) {
+                                    roomFound = true;
+                                    break;
+                                }
+                            }
+                        }
+                        message = "Host reachable · " + health.optInt("activeRooms", 0) + " active room(s)"
+                                + (requestedRoom.isEmpty() ? "" : (roomFound ? " · room found" : " · room not found"));
                     } catch (Exception ignored) {
                         message = "Host reachable · health response received";
                     }
