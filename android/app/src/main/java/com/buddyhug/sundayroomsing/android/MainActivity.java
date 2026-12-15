@@ -92,6 +92,14 @@ public final class MainActivity extends Activity {
         });
         root.addView(queueDemo, fieldParams());
 
+        Button disconnect = new Button(this);
+        disconnect.setText("DISCONNECT");
+        disconnect.setOnClickListener(view -> {
+            if (roomClient != null) roomClient.disconnect();
+            else status.setText("Already disconnected");
+        });
+        root.addView(disconnect, fieldParams());
+
         status = new TextView(this);
         status.setTextColor(Color.LTGRAY);
         status.setText("Ready");
