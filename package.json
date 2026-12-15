@@ -7,10 +7,10 @@
     "start": "node server.js",
     "test": "node --test test/*.test.js",
     "roadmap:checkpoint": "node scripts/roadmap-checkpoint.mjs",
+    "pretest": "npm run roadmap:checkpoint",
     "health:check": "node scripts/check-sundayroom-health.mjs",
     "preandroidtv:build": "npm run roadmap:checkpoint",
     "androidtv:build": "androidtv\\gradlew.bat -p androidtv assembleDebug --offline --no-daemon",
-    "preverify": "npm run roadmap:checkpoint",
     "verify": "npm test && docker compose config --quiet"
   },
   "keywords": [
