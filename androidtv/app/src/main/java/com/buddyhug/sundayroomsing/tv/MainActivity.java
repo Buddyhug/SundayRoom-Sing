@@ -129,7 +129,16 @@ public final class MainActivity extends Activity implements RoomStageClient.List
                 runOnUiThread(() -> status.setText("Host unreachable: check URL, firewall, and LAN"));
             }
             @Override public void onResponse(Call call, Response response) {
-                String message = response.isSuccessful() ? "Host reachable · room can be tested" : "Host replied HTTP " + response.code();
+                String message = "Host replied HTTP " + response.code();
+                if (response.isSuccessful()) {
+                    try {
+                        String body = response.body() == null ? "" : response.body().string();
+                        org.json.JSONObject health = new org.json.JSONObject(body);
+                        message = "Host reachable · " + health.optInt("activeRooms", 0) + " active room(s)";
+                    } catch (Exception ignored) {
+                        message = "Host reachable · health response received";
+                    }
+                }
                 response.close();
                 runOnUiThread(() -> status.setText(message));
             }
