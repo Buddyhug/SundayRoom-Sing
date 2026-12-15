@@ -14,5 +14,6 @@ androidtv/setup-final.png
 androidtv/live-setup.png
 androidtv/live-room.png
 androidtv/connection-test.png
+androidtv/connection-result.png
 *.log
 .DS_Store
