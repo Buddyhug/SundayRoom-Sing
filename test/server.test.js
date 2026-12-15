@@ -1357,11 +1357,19 @@ test('Milestone-one sessions isolate rooms and reject guest privilege escalation
     spoofWs.send(JSON.stringify({ type: 'PLAYBACK_UPDATE', revision: playback.playback.revision, isPlaying: false, positionSec: 0 }));
     assert.match((await deniedPlaybackP).message, /host stage/i);
 
+    const secondSongP = waitForMessage(hostWs, (m) => m.type === 'ROOM_STATE' && m.room.queue.some((song) => song.id === 'gangnam-style'));
+    hostWs.send(JSON.stringify({ type: 'QUEUE_SONG', songId: 'gangnam-style', singerName: 'Alice' }));
+    await secondSongP;
+    const guestAdvanceP = waitForMessage(aliceWs, (m) => m.type === 'ROOM_STATE' && m.room.nowPlaying?.id === 'gangnam-style');
+    hostWs.send(JSON.stringify({ type: 'ADVANCE_SONG' }));
+    const guestAdvanced = await guestAdvanceP;
+    assert.equal(guestAdvanced.room.nowPlaying.artist, 'PSY');
+
     const wrapP = waitForMessage(hostWs, (m) => m.type === 'SONG_WRAPUP');
     hostWs.send(JSON.stringify({ type: 'SONG_WRAPUP', score: 99, pitchAccuracy: 99 }));
     const wrap = await wrapP;
     assert.equal(wrap.wrapup.score, null);
-    assert.equal(wrap.wrapup.hype, 50);
+    assert.equal(wrap.wrapup.hype, 55);
     assert.equal(wrap.wrapup.scoringStatus, 'unscored');
 
     const defaultRecap = await (await fetch(`${baseUrl}/api/recap/SAFE`)).json();
