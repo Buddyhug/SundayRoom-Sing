@@ -117,7 +117,13 @@ public final class MainActivity extends Activity implements RoomStageClient.List
             return;
         }
         status.setText("Testing host connection…");
-        Request request = new Request.Builder().url(server + "/api/health").get().build();
+        Request request;
+        try {
+            request = new Request.Builder().url(server + "/api/health").get().build();
+        } catch (IllegalArgumentException error) {
+            status.setText("Use a complete URL, such as http://192.168.1.234:3100");
+            return;
+        }
         healthClient.newCall(request).enqueue(new Callback() {
             @Override public void onFailure(Call call, java.io.IOException error) {
                 runOnUiThread(() -> status.setText("Host unreachable: check URL, firewall, and LAN"));
