@@ -543,6 +543,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(healthScript, /'\/sing\.html'/);
   assert.match(healthScript, /'\/guest\.html'/);
   assert.match(healthScript, /\/api\/capabilities/);
+  assert.match(healthScript, /roomSessions/);
+  assert.match(healthScript, /cdgPlayback/);
   assert.match(ciWorkflow, /npm test/);
   assert.match(ciWorkflow, /npm run health:check/);
   assert.match(ciWorkflow, /docker compose config --quiet/);

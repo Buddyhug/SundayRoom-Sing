@@ -26,6 +26,11 @@ const capabilitiesResponse = await fetchWithTimeout(`${baseUrl}/api/capabilities
 if (!capabilitiesResponse.ok) throw new Error(`/api/capabilities failed with HTTP ${capabilitiesResponse.status}`);
 const capabilities = await capabilitiesResponse.json();
 if (capabilities.status !== 'ok' && !capabilities.capabilities) throw new Error('Capabilities contract is missing');
+for (const capability of ['roomSessions', 'cdgPlayback']) {
+  if (capabilities.capabilities?.[capability] !== true) {
+    throw new Error(`Required capability ${capability} is unavailable`);
+  }
+}
 
 const rooms = Array.isArray(health.roomCodes) ? health.roomCodes : [];
 if (expectedRoom && !rooms.some((room) => String(room).toUpperCase() === expectedRoom.toUpperCase())) {
@@ -34,5 +39,5 @@ if (expectedRoom && !rooms.some((room) => String(room).toUpperCase() === expecte
 
 console.log(`SundayRoom ${health.version || 'unknown'} healthy · ${rooms.length} active room(s)`);
 console.log('Host Stage and Guest Remote pages reachable');
-console.log('Capabilities contract reachable');
+console.log('Capabilities contract reachable · room sessions and CD+G playback enabled');
 if (expectedRoom) console.log(`Room ${expectedRoom} is active`);
