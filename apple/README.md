@@ -1,0 +1,23 @@
+# SundayRoom Sing Apple
+
+This is the independent Apple phone/tablet track (`11.0.0`). The tvOS stage remains a separate read-only target under `tvos/`; the Apple phone app owns host and guest controls while the browser Host Stage remains playback authority during the first native release.
+
+## Initial scope
+
+- SwiftUI host and guest flows using the shared HTTP/WebSocket room contract.
+- LAN health and capability checks before joining.
+- QR/room-code join, signed session persistence, room-scoped reconnect, and stale-revision protection.
+- Queue, lyrics, room state, playback clock, and explicit offline/reconnecting states.
+- Microphone permission only when local level or pitch feedback is enabled; no raw-audio persistence.
+- VoiceOver labels, Dynamic Type layout, privacy strings, signing, and TestFlight acceptance.
+
+## Shared native rules
+
+- Do not create a second playback authority or silently create a second room.
+- Treat `ROOM_STATE` and revisioned `PLAYBACK_STATE` as authoritative.
+- Keep host-only writes behind the signed host role.
+- Use HTTPS outside the trusted private LAN.
+
+## Build gate
+
+Xcode and the Apple SDK are required to compile and run this target. On macOS, add the shared protocol client and SwiftUI screens to a signed iOS/iPadOS app target, then validate against the same private-LAN host used by Android. The existing tvOS files in `tvos/SundayRoomSingTV/` provide the read-only stage contract and are not reused as the phone UI.
