@@ -14,6 +14,8 @@ Use **CLEAR FIELDS** if the TV keyboard appends text instead of replacing a save
 
 For a physical Shield, enter the Windows computer's Wi-Fi/LAN address and published SundayRoom port, for example `http://192.168.1.234:3100`. Do not use `localhost` or emulator-only `10.0.2.2`. If the stage stays on reconnect, set the Windows Wi-Fi network to **Private**, allow inbound TCP on the published port through Windows Defender Firewall, and verify the Wi-Fi network does not isolate wireless clients. Docker Desktop must publish the port with `-p 3100:3000`.
 
+From an elevated PowerShell prompt, the repository helper creates the narrow Private-profile rule: `.scriptsallow-sundayroom-firewall.ps1 -Port 3100`.
+
 The Windows workspace has verified `assembleDebug`, installed the resulting APK with ADB, and launched `MainActivity` on a connected device. A live room and authorized media session are still required to validate WebSocket playback and LAN range streaming.
 
 The local-development manifest permits cleartext HTTP. Use the HTTPS host URL for microphone/camera-capable browser clients and for a trusted native deployment; do not expose the local server outside the private LAN.
