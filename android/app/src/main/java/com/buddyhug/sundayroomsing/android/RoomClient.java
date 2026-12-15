@@ -24,6 +24,7 @@ final class RoomClient {
     private String server = "";
     private String room = "";
     private String name = "Singer";
+    private String action = "GUEST_JOIN";
     private long generation;
     private int reconnectAttempt;
     private boolean reconnectEnabled;
@@ -35,9 +36,18 @@ final class RoomClient {
     }
 
     void joinGuest(String serverText, String roomCode, String guestName) {
+        connect(serverText, roomCode, guestName, "GUEST_JOIN");
+    }
+
+    void createHost(String serverText, String roomCode) {
+        connect(serverText, roomCode, "", "HOST_CREATE_ROOM");
+    }
+
+    private void connect(String serverText, String roomCode, String displayName, String requestedAction) {
         server = serverText.trim().replaceAll("/$", "");
         room = roomCode.trim().toUpperCase();
-        name = guestName.trim().isEmpty() ? "Singer" : guestName.trim();
+        name = displayName.trim().isEmpty() ? "Singer" : displayName.trim();
+        action = requestedAction;
         reconnectEnabled = true;
         reconnectAttempt = 0;
         generation++;
@@ -85,9 +95,9 @@ final class RoomClient {
         @Override public void onOpen(WebSocket webSocket, Response response) {
             try {
                 JSONObject join = new JSONObject();
-                join.put("type", "GUEST_JOIN");
+                join.put("type", action);
                 join.put("code", room);
-                join.put("name", name);
+                if ("GUEST_JOIN".equals(action)) join.put("name", name);
                 String token = preferences.getString("sessionToken", "");
                 if (!token.isEmpty()) join.put("sessionToken", token);
                 webSocket.send(join.toString());

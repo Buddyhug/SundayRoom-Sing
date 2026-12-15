@@ -64,6 +64,17 @@ public final class MainActivity extends Activity {
         });
         root.addView(join, fieldParams());
 
+        Button create = new Button(this);
+        create.setText("CREATE HOST ROOM");
+        create.setOnClickListener(view -> {
+            if (roomClient == null) roomClient = new RoomClient(this, new RoomClient.Listener() {
+                @Override public void onStatus(String statusText) { runOnUiThread(() -> status.setText(statusText)); }
+                @Override public void onRoomState(String summary) { runOnUiThread(() -> status.setText(summary)); }
+            });
+            roomClient.createHost(hostUrl.getText().toString(), roomCode.getText().toString());
+        });
+        root.addView(create, fieldParams());
+
         status = new TextView(this);
         status.setTextColor(Color.LTGRAY);
         status.setText("Ready");
