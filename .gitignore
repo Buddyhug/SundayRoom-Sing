@@ -4,5 +4,7 @@ stem-worker/.venv/
 androidtv/.gradle/
 androidtv/**/build/
 androidtv/local.properties
+androidtv/device-screen.png
+androidtv/stage-screen.png
 *.log
 .DS_Store
