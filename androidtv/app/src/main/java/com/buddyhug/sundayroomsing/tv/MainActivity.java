@@ -192,6 +192,9 @@ public final class MainActivity extends Activity implements RoomStageClient.List
         field.setHintTextColor(Color.GRAY);
         field.setSingleLine(true);
         field.setSelectAllOnFocus(true);
+        field.setOnFocusChangeListener((view, hasFocus) -> {
+            if (hasFocus) ((EditText) view).selectAll();
+        });
         field.setTextSize(18);
         return field;
     }

@@ -546,6 +546,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(androidActivity, /onStart/);
   assert.match(androidActivity, /stageActive/);
   assert.match(androidActivity, /setSelectAllOnFocus\(true\)/);
+  assert.match(androidActivity, /setOnFocusChangeListener/);
   assert.match(androidClient, /mediaId/);
   assert.match(audioEngineJs, /did not provide a video track/);
   assert.match(audioEngineJs, /highlightStopTimer/);
