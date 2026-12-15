@@ -44,6 +44,8 @@ Open `http://localhost:3000/` for the local HTTP page. HTTPS is also exposed at 
 
 Check a Docker host before connecting a TV with `npm run health:check -- http://localhost:3100 TV01`.
 
+Build the Android TV debug APK from the repository root with `npm run androidtv:build`.
+
 To turn a Windows PC into an always-ready home LAN karaoke server:
 
 1. Double-click **`setup-windows-server.bat`** (or run `powershell -ExecutionPolicy Bypass -File setup-windows-server.ps1`).
