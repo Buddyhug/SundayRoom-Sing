@@ -15,9 +15,10 @@ Or on Windows LANs, double-click **`start-karaoke.bat`** or run **`start-karaoke
 
 Progress updates use `milestone.subtask` labels so each milestone can be tracked without losing the larger roadmap. For example, `1.3` means Milestone 1, subtask 3; completed subtasks remain in the log and the active label identifies the next acceptance gate.
 
-- **Current:** `1.6` — validate the Android TV/Shield read-only stage against the live `KVCV` room.
+- **Current:** `1.7` — run the two-phone plus host LAN acceptance test for the live `KVCV` room.
 - **Completed:** `1.1` server/session baseline, `1.2` host/guest room isolation, `1.3` queue and playback contracts, `1.4` local media and lyric surface, `1.5` signed native-TV stage sessions.
-- **Next:** `1.7` two-phone plus host LAN acceptance test, then close Milestone 1 only after reconnect, authorized playback, and guest-permission checks pass together.
+- **Completed:** `1.6` Android TV/Shield read-only stage validated against live `KVCV`, including remote focus, connection test, signed stage join, room state, lyrics, and connected status.
+- **Next:** close Milestone 1 only after reconnect, authorized playback, and guest-permission checks pass together across two phones and the host.
 - **Remaining milestones:** `2` complete karaoke playback, `3` sound and AI, `4` party and arcade, `5` recap/recording/road trip, `6` packaging/deployment, `7` original SundayRoom vision.
 
 ### Entry URLs
