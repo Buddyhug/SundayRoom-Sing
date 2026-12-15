@@ -13,14 +13,14 @@ Or on Windows LANs, double-click **`start-karaoke.bat`** or run **`start-karaoke
 
 ## Roadmap Progress Labels
 
-Progress updates use `milestone.subtask` labels so each milestone can be tracked without losing the larger roadmap. For example, `1.3` means Milestone 1, subtask 3; completed subtasks remain in the log and the active label identifies the next acceptance gate.
+Progress updates use `major.minor.patch` labels so each milestone can be tracked without losing the larger roadmap. For example, `1.7.4` means Milestone 1, subtask 7, checkpoint 4; completed checkpoints remain in the log and the active label identifies the next acceptance gate.
 
 Every repository verification and Android TV build must print the active checkpoint first. Run `npm run roadmap:checkpoint` directly to display it without starting a build; update `scripts/roadmap-checkpoint.mjs` whenever a gate changes.
 
-- **Current:** `1.7` — run the two-phone plus host LAN acceptance test for the live `KVCV` room.
-- **Completed:** `1.1` server/session baseline, `1.2` host/guest room isolation, `1.3` queue and playback contracts, `1.4` local media and lyric surface, `1.5` signed native-TV stage sessions.
-- **Completed:** `1.6` Android TV/Shield read-only stage validated against live `KVCV`, including remote focus, connection test, signed stage join, room state, lyrics, and connected status.
-- **Next:** close Milestone 1 only after reconnect, authorized playback, and guest-permission checks pass together across two phones and the host.
+- **Current:** `1.7.0` — run the two-phone plus host LAN acceptance test for the live `KVCV` room.
+- **Completed:** `1.1.0` server/session baseline, `1.2.0` host/guest room isolation, `1.3.0` queue and playback contracts, `1.4.0` local media and lyric surface, `1.5.0` signed native-TV stage sessions.
+- **Completed:** `1.6.0` Android TV/Shield read-only stage validated against live `KVCV`, including remote focus, connection test, signed stage join, room state, lyrics, and connected status.
+- **Next:** `1.7.1` close Milestone 1 only after reconnect, authorized playback, and guest-permission checks pass together across two phones and the host.
 - **Remaining milestones:** `2` complete karaoke playback, `3` sound and AI, `4` party and arcade, `5` recap/recording/road trip, `6` packaging/deployment, `7` original SundayRoom vision, `8.0.0` release hardening and final acceptance.
 
 ### Entry URLs

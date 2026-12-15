@@ -37,7 +37,7 @@ Use this checklist only when the Shield is available for SundayRoom Sing. It avo
 - Result:
 - Notes or logs:
 
-## Milestone 1.7 LAN acceptance
+## Milestone 1.7.0 LAN acceptance
 
 Run this after the Shield stage is connected. Use two separate phone browser sessions, not two tabs sharing one guest identity.
 
@@ -50,4 +50,4 @@ Run this after the Shield stage is connected. Use two separate phone browser ses
 - [ ] A guest cannot advance playback, delete another singer's queue item, or create a duplicate stage.
 - [ ] Stop/restart the server, reconnect the host, and confirm persisted room/profile data remains available.
 
-**Acceptance result:** `PASS` only when every item above is verified on the private LAN. Until then, the roadmap remains at `1.7`.
+**Acceptance result:** `PASS` only when every item above is verified on the private LAN. Until then, the roadmap remains at `1.7.0`.
