@@ -142,8 +142,11 @@ final class RoomClient {
                     String code = roomState == null ? room : roomState.optString("code", room);
                     JSONObject nowPlaying = roomState == null ? null : roomState.optJSONObject("nowPlaying");
                     String title = nowPlaying == null ? "Waiting for a song" : nowPlaying.optString("title", "Untitled");
+                    String artist = nowPlaying == null ? "" : nowPlaying.optString("artist", "");
                     int guestCount = roomState == null ? 0 : roomState.optJSONObject("guests") == null ? 0 : roomState.optJSONObject("guests").length();
-                    listener.onRoomState("Room " + code + " · " + title + " · " + guestCount + " guest(s)");
+                    int queueCount = roomState == null || roomState.optJSONArray("queue") == null ? 0 : roomState.optJSONArray("queue").length();
+                    String track = artist.isEmpty() ? title : title + " — " + artist;
+                    listener.onRoomState("Room " + code + " · " + track + " · " + queueCount + " queued · " + guestCount + " guest(s)");
                 } else if ("PLAYBACK_STATE".equals(type)) {
                     JSONObject playback = message.optJSONObject("playback");
                     if (playback == null) return;
