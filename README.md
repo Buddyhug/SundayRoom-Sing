@@ -81,3 +81,5 @@ To turn a Windows PC into an always-ready home LAN karaoke server:
 ```bash
 npm test
 ```
+
+Run the regression suite and validate the Docker configuration together with `npm run verify`.
