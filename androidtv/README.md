@@ -24,4 +24,8 @@ The local-development manifest permits cleartext HTTP. Use the HTTPS host URL fo
 - Native playback still requires Android Studio/device validation, especially for LAN HTTP range streaming and TV audio output.
 - The checked-in Gradle wrapper downloads Gradle 8.11.1 on first use; Android SDK licenses and network access are still required.
 
+## Windows build note
+
+The current workspace has Android SDK extension packages named `android-37.0` and `android-37.1`. Android Gradle Plugin 8.9.2 expects the legacy `android-37` package name, so `assembleDebug` may stop at SDK resolution until Android Studio installs a compatible base API 37 platform or the project is upgraded to an AGP release that supports the installed extension package layout. This is an environment/toolchain issue, not a signed stage protocol failure.
+
 The Windows workspace has the Android SDK installed, but Gradle and `adb` are not on PATH. Android Studio can supply the project sync and device tooling.
