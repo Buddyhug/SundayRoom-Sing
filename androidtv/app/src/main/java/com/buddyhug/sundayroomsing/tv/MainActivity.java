@@ -91,6 +91,8 @@ public final class MainActivity extends Activity implements RoomStageClient.List
         roomInput = input("Room code", client.savedRoom());
         Button connect = new Button(this);
         connect.setText("START STAGE");
+        connect.setFocusable(true);
+        connect.setFocusableInTouchMode(true);
         connect.setOnClickListener(view -> showStage());
         Button test = new Button(this);
         test.setText("TEST CONNECTION");
@@ -115,6 +117,7 @@ public final class MainActivity extends Activity implements RoomStageClient.List
         root.addView(clear);
         root.addView(status);
         setContentView(root);
+        root.post(connect::requestFocus);
     }
 
     private void testConnection() {
