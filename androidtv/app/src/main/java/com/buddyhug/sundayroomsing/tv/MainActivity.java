@@ -16,6 +16,12 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import okhttp3.Call;
+import okhttp3.Callback;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+
 import java.util.Locale;
 
 public final class MainActivity extends Activity implements RoomStageClient.Listener {
@@ -34,6 +40,7 @@ public final class MainActivity extends Activity implements RoomStageClient.List
     private boolean playerPrepared;
     private boolean stageActive;
     private String loadedMediaId = "";
+    private final OkHttpClient healthClient = new OkHttpClient();
 
     @Override
     public void onCreate(Bundle state) {
@@ -78,6 +85,9 @@ public final class MainActivity extends Activity implements RoomStageClient.List
         Button connect = new Button(this);
         connect.setText("START STAGE");
         connect.setOnClickListener(view -> showStage());
+        Button test = new Button(this);
+        test.setText("TEST CONNECTION");
+        test.setOnClickListener(view -> testConnection());
         Button clear = new Button(this);
         clear.setText("CLEAR FIELDS");
         clear.setOnClickListener(view -> {
@@ -93,10 +103,31 @@ public final class MainActivity extends Activity implements RoomStageClient.List
         root.addView(serverInput);
         root.addView(text("ROOM CODE", 14, Color.rgb(160, 170, 190)));
         root.addView(roomInput);
+        root.addView(test);
         root.addView(connect);
         root.addView(clear);
         root.addView(status);
         setContentView(root);
+    }
+
+    private void testConnection() {
+        String server = serverInput.getText().toString().trim().replaceAll("/$", "");
+        if (server.isEmpty()) {
+            status.setText("Enter a host URL first");
+            return;
+        }
+        status.setText("Testing host connection…");
+        Request request = new Request.Builder().url(server + "/api/health").get().build();
+        healthClient.newCall(request).enqueue(new Callback() {
+            @Override public void onFailure(Call call, java.io.IOException error) {
+                runOnUiThread(() -> status.setText("Host unreachable: check URL, firewall, and LAN"));
+            }
+            @Override public void onResponse(Call call, Response response) {
+                String message = response.isSuccessful() ? "Host reachable · room can be tested" : "Host replied HTTP " + response.code();
+                response.close();
+                runOnUiThread(() -> status.setText(message));
+            }
+        });
     }
 
     private void showStage() {
