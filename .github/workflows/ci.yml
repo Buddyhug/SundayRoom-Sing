@@ -23,6 +23,10 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      - name: Run focused roadmap checks
+        run: |
+          npm run test:milestone1
+          npm run test:milestone2
       - run: npm run verify
       - name: Start local server
         run: |
