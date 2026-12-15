@@ -67,6 +67,11 @@ final class RoomStageClient {
     void connect(String serverText, String roomCode) {
         String normalized = serverText.trim();
         if (normalized.endsWith("/")) normalized = normalized.substring(0, normalized.length() - 1);
+        String savedServer = preferences.getString("server", "");
+        String savedRoom = preferences.getString("room", "");
+        if (!normalized.equalsIgnoreCase(savedServer) || !roomCode.trim().equalsIgnoreCase(savedRoom)) {
+            preferences.edit().remove("session").apply();
+        }
         server = normalized;
         room = roomCode.trim();
         reconnectEnabled = true;
