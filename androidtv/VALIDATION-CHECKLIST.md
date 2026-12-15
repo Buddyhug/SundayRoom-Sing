@@ -36,3 +36,18 @@ Use this checklist only when the Shield is available for SundayRoom Sing. It avo
 - Media fixture:
 - Result:
 - Notes or logs:
+
+## Milestone 1.7 LAN acceptance
+
+Run this after the Shield stage is connected. Use two separate phone browser sessions, not two tabs sharing one guest identity.
+
+- [ ] Host Stage shows the active room code and QR/join link.
+- [ ] Phone A joins and appears in the host guest count.
+- [ ] Phone B joins with a different identity and both names remain visible after refresh.
+- [ ] Each phone can request an authorized local track; host approval and queue order are preserved.
+- [ ] The host starts playback and the Shield title, lyrics, and clock update.
+- [ ] Guest sessions reconnect after a phone refresh without gaining host controls.
+- [ ] A guest cannot advance playback, delete another singer's queue item, or create a duplicate stage.
+- [ ] Stop/restart the server, reconnect the host, and confirm persisted room/profile data remains available.
+
+**Acceptance result:** `PASS` only when every item above is verified on the private LAN. Until then, the roadmap remains at `1.7`.
