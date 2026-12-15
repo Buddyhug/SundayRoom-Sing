@@ -8,5 +8,6 @@ androidtv/device-screen.png
 androidtv/stage-screen.png
 androidtv/stage*.png
 androidtv/live-screen.png
+androidtv/live2-screen.png
 *.log
 .DS_Store
