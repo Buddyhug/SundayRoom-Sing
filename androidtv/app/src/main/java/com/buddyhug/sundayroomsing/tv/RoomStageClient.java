@@ -182,7 +182,10 @@ final class RoomStageClient {
         @Override
         public void onFailure(WebSocket webSocket, Throwable throwable, Response response) {
             if (generation != connectionGeneration) return;
-            listener.onStatus("Stage disconnected: " + throwable.getMessage());
+            String detail = throwable == null || throwable.getMessage() == null || throwable.getMessage().isEmpty()
+                    ? "check the host URL, Windows firewall, and private LAN"
+                    : throwable.getMessage();
+            listener.onStatus("Stage disconnected: " + detail);
             scheduleReconnect(generation);
         }
 
