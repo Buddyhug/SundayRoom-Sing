@@ -1,19 +1,27 @@
 const baseUrl = (process.argv[2] || 'http://localhost:3100').replace(/\/$/, '');
 const expectedRoom = process.argv[3] || '';
 
-const controller = new AbortController();
-const timeout = setTimeout(() => controller.abort(), 8000);
-let response;
-try {
-  response = await fetch(`${baseUrl}/api/health`, { signal: controller.signal });
-} catch (error) {
-  throw new Error(`Health request failed: ${error.name === 'AbortError' ? 'timed out after 8 seconds' : error.message}`);
-} finally {
-  clearTimeout(timeout);
+async function fetchWithTimeout(url) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    return await fetch(url, { signal: controller.signal });
+  } catch (error) {
+    throw new Error(`Request failed for ${url}: ${error.name === 'AbortError' ? 'timed out after 8 seconds' : error.message}`);
+  } finally {
+    clearTimeout(timeout);
+  }
 }
+
+const response = await fetchWithTimeout(`${baseUrl}/api/health`);
 if (!response.ok) throw new Error(`Health request failed with HTTP ${response.status}`);
 const health = await response.json();
 if (health.status !== 'ok') throw new Error(`Server status is ${health.status || 'unknown'}`);
+
+for (const page of ['/sing.html', '/guest.html']) {
+  const pageResponse = await fetchWithTimeout(`${baseUrl}${page}`);
+  if (!pageResponse.ok) throw new Error(`${page} failed with HTTP ${pageResponse.status}`);
+}
 
 const rooms = Array.isArray(health.roomCodes) ? health.roomCodes : [];
 if (expectedRoom && !rooms.some((room) => String(room).toUpperCase() === expectedRoom.toUpperCase())) {
@@ -21,4 +29,5 @@ if (expectedRoom && !rooms.some((room) => String(room).toUpperCase() === expecte
 }
 
 console.log(`SundayRoom ${health.version || 'unknown'} healthy · ${rooms.length} active room(s)`);
+console.log('Host Stage and Guest Remote pages reachable');
 if (expectedRoom) console.log(`Room ${expectedRoom} is active`);

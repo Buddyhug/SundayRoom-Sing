@@ -539,6 +539,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   const healthScript = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'check-sundayroom-health.mjs'), 'utf8');
   assert.match(healthScript, /AbortController/);
   assert.match(healthScript, /timed out after 8 seconds/);
+  assert.match(healthScript, /'\/sing\.html'/);
+  assert.match(healthScript, /'\/guest\.html'/);
   assert.match(androidBuild, /com\.squareup\.okhttp3:okhttp/);
   assert.match(androidManifest, /android\.software\.leanback/);
   assert.match(androidClient, /STAGE_JOIN/);
