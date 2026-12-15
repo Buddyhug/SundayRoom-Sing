@@ -22,4 +22,4 @@ This is the independent Apple phone/tablet track (`11.0.0`). The tvOS stage rema
 
 Xcode and the Apple SDK are required to compile and run this target. On macOS, add the shared protocol client and SwiftUI screens to a signed iOS/iPadOS app target, then validate against the same private-LAN host used by Android. The existing tvOS files in `tvos/SundayRoomSingTV/` provide the read-only stage contract and are not reused as the phone UI.
 
-The initial protocol client is in `apple/SundayRoomSing/RoomClient.swift`. It is deliberately UI-independent so the same signed-session and reconnect behavior can be covered by SwiftUI host and guest screens.
+The initial protocol client is in `apple/SundayRoomSing/RoomClient.swift`, with a SwiftUI starter in `ContentView.swift` and `SundayRoomSingApp.swift`. The protocol client is deliberately UI-independent so the same signed-session and reconnect behavior can be covered by SwiftUI host and guest screens.
