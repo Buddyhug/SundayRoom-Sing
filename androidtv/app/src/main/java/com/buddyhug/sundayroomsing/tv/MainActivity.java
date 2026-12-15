@@ -22,6 +22,8 @@ import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
 
+import java.util.concurrent.TimeUnit;
+
 import java.util.Locale;
 
 public final class MainActivity extends Activity implements RoomStageClient.Listener {
@@ -40,7 +42,11 @@ public final class MainActivity extends Activity implements RoomStageClient.List
     private boolean playerPrepared;
     private boolean stageActive;
     private String loadedMediaId = "";
-    private final OkHttpClient healthClient = new OkHttpClient();
+    private final OkHttpClient healthClient = new OkHttpClient.Builder()
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(5, TimeUnit.SECONDS)
+            .callTimeout(8, TimeUnit.SECONDS)
+            .build();
 
     @Override
     public void onCreate(Bundle state) {
