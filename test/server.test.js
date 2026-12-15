@@ -1349,8 +1349,14 @@ test('Milestone-one sessions isolate rooms and reject guest privilege escalation
     assert.equal(guestPlayback.playback.positionSec, 4);
     assert.equal(guestPlayback.playback.revision, playback.playback.revision);
 
+    const pausedGuestP = waitForMessage(aliceWs, (m) => m.type === 'PLAYBACK_STATE' && m.playback.isPlaying === false);
+    hostWs.send(JSON.stringify({ type: 'PLAYBACK_UPDATE', revision: playback.playback.revision, isPlaying: false, positionSec: 5 }));
+    const paused = await pausedGuestP;
+    assert.equal(paused.playback.positionSec, 5);
+    assert.equal(paused.playback.revision, playback.playback.revision + 1);
+
     const stalePlaybackP = waitForMessage(hostWs, (m) => m.type === 'ERROR');
-    hostWs.send(JSON.stringify({ type: 'PLAYBACK_UPDATE', revision: queued.room.playback.revision, isPlaying: false, positionSec: 5 }));
+    hostWs.send(JSON.stringify({ type: 'PLAYBACK_UPDATE', revision: playback.playback.revision, isPlaying: true, positionSec: 6 }));
     assert.match((await stalePlaybackP).message, /stale playback revision/i);
 
     const deniedPlaybackP = waitForMessage(spoofWs, (m) => m.type === 'ERROR');
