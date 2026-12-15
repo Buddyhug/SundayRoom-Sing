@@ -140,7 +140,8 @@ public final class MainActivity extends Activity implements RoomStageClient.List
                     }
                 }
                 response.close();
-                runOnUiThread(() -> status.setText(message));
+                final String resultMessage = message;
+                runOnUiThread(() -> status.setText(resultMessage));
             }
         });
     }
