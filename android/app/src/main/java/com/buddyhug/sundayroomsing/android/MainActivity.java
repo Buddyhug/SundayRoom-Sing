@@ -75,6 +75,17 @@ public final class MainActivity extends Activity {
         });
         root.addView(create, fieldParams());
 
+        Button queueDemo = new Button(this);
+        queueDemo.setText("QUEUE DEMO SONG");
+        queueDemo.setOnClickListener(view -> {
+            if (roomClient == null) {
+                status.setText("Join a room before queuing a song");
+                return;
+            }
+            roomClient.queueSong("bohemian-rhapsody", "Bohemian Rhapsody", "Queen", singerName.getText().toString());
+        });
+        root.addView(queueDemo, fieldParams());
+
         status = new TextView(this);
         status.setTextColor(Color.LTGRAY);
         status.setText("Ready");

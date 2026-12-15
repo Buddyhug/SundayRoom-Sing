@@ -43,6 +43,25 @@ final class RoomClient {
         connect(serverText, roomCode, "", "HOST_CREATE_ROOM");
     }
 
+    void queueSong(String songId, String title, String artist, String singerName) {
+        if (socket == null) {
+            listener.onStatus("Join a room before queuing a song");
+            return;
+        }
+        try {
+            JSONObject message = new JSONObject();
+            message.put("type", "QUEUE_SONG");
+            message.put("songId", songId);
+            message.put("title", title);
+            message.put("artist", artist);
+            message.put("singerName", singerName);
+            socket.send(message.toString());
+            listener.onStatus("Song sent to the queue");
+        } catch (Exception error) {
+            listener.onStatus("Could not queue song: " + error.getMessage());
+        }
+    }
+
     private void connect(String serverText, String roomCode, String displayName, String requestedAction) {
         server = serverText.trim().replaceAll("/$", "");
         room = roomCode.trim().toUpperCase();
