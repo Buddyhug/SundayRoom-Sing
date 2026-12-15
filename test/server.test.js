@@ -548,6 +548,9 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(ciWorkflow, /npm test/);
   assert.match(ciWorkflow, /npm run health:check/);
   assert.match(ciWorkflow, /docker compose config --quiet/);
+  assert.match(ciWorkflow, /timeout-minutes: 10/);
+  assert.match(ciWorkflow, /actions\/upload-artifact@v4/);
+  assert.match(ciWorkflow, /sundayroom-server-log/);
   assert.match(healthScript, /\/api\/capabilities/);
   assert.match(androidBuild, /com\.squareup\.okhttp3:okhttp/);
   assert.match(androidManifest, /android\.software\.leanback/);
