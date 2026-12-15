@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test test/*.test.js",
+    "test:milestone1": "node --test --test-name-pattern=Milestone-one test/*.test.js",
     "roadmap:checkpoint": "node scripts/roadmap-checkpoint.mjs",
     "pretest": "npm run roadmap:checkpoint",
     "health:check": "node scripts/check-sundayroom-health.mjs",
