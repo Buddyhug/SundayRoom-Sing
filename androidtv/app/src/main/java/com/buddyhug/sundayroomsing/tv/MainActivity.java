@@ -89,7 +89,9 @@ public final class MainActivity extends Activity implements RoomStageClient.List
         root.addView(title);
         root.addView(subtitle);
         root.addView(help);
+        root.addView(text("HOST URL", 14, Color.rgb(160, 170, 190)));
         root.addView(serverInput);
+        root.addView(text("ROOM CODE", 14, Color.rgb(160, 170, 190)));
         root.addView(roomInput);
         root.addView(connect);
         root.addView(clear);
