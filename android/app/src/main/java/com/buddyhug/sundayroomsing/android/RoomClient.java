@@ -136,7 +136,7 @@ final class RoomClient {
                 if ("SESSION".equals(type)) {
                     String token = message.optString("token", "");
                     if (!token.isEmpty()) preferences.edit().putString("sessionToken", token).apply();
-                    listener.onStatus("Connected as guest");
+                    listener.onStatus("Connected as " + message.optString("role", "room member"));
                 } else if ("ROOM_STATE".equals(type)) {
                     JSONObject roomState = message.optJSONObject("room");
                     String code = roomState == null ? room : roomState.optString("code", room);
