@@ -23,6 +23,16 @@ Every repository verification and Android TV build must print the active checkpo
 - **Next:** `1.7.1` close Milestone 1 only after reconnect, authorized playback, and guest-permission checks pass together across two phones and the host.
 - **Remaining milestones:** `2` complete karaoke playback, `3` sound and AI, `4` party and arcade, `5` recap/recording/road trip, `6` packaging/deployment, `7` original SundayRoom vision, `8.0.0` release hardening and final acceptance.
 
+### Native App Expansion Track
+
+After `8.0.0`, the roadmap continues with independent native clients. Each app gets its own project, release pipeline, signed-session integration, offline/error states, accessibility pass, and physical-device acceptance; native clients must remain compatible with the shared SundayRoom protocol rather than creating separate room state.
+
+- **`9.0.0` Android:** phone host/guest app with QR join, queue control, lyrics, playback clock, reconnect handling, microphone permissions, and Android release packaging.
+- **`10.0.0` Android TV:** dedicated TV stage app with remote navigation, LAN setup, authorized local playback, lyrics/CD+G rendering, and Shield/Android TV acceptance.
+- **`11.0.0` Apple:** iPhone/iPad host/guest app with QR join, queue control, lyrics, reconnect handling, microphone permissions, and App Store/TestFlight packaging.
+- **`12.0.0` Apple TV:** dedicated tvOS stage app with Siri Remote navigation, LAN setup, authorized local playback, lyrics/CD+G rendering, and Apple TV acceptance.
+- **Native quality gate:** every client must pass room isolation, signed-session authorization, reconnect, playback-clock synchronization, media permission, and accessibility checks before its release label advances.
+
 ### Entry URLs
 - **Launch Hub:** `http://<LAN-IP>:3000/`
 - **Sing Host Stage:** `http://<LAN-IP>:3000/sing.html?mode=host`
