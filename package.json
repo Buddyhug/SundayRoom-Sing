@@ -11,6 +11,7 @@
     "roadmap:checkpoint": "node scripts/roadmap-checkpoint.mjs",
     "pretest": "npm run roadmap:checkpoint",
     "health:check": "node scripts/check-sundayroom-health.mjs",
+    "android:build": "androidtv\\gradlew.bat -p android assembleDebug --offline --no-daemon",
     "preandroidtv:build": "npm run roadmap:checkpoint",
     "androidtv:build": "androidtv\\gradlew.bat -p androidtv assembleDebug --offline --no-daemon",
     "verify": "npm test && docker compose config --quiet"

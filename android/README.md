@@ -22,4 +22,6 @@ This is the independent Android phone/tablet track (`9.0.0`). It is intentionall
 
 The browser Host Stage remains playback authority until the phone host flow passes authorization, reconnect, and two-device acceptance tests.
 
+From the repository root, build the debug APK with `npm run android:build`. The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
+
 The development manifest permits cleartext HTTP for private-LAN URLs such as `http://192.168.1.234:3100`. Use HTTPS for any deployment outside the trusted home network.
