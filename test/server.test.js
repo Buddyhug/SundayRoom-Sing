@@ -536,6 +536,9 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(androidLaunchScript, /platform-tools\\adb\.exe/);
   assert.match(androidLaunchScript, /com\.buddyhug\.sundayroomsing\.tv\/\.MainActivity/);
   assert.match(androidLaunchScript, /ADB was not found/);
+  const healthScript = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'check-sundayroom-health.mjs'), 'utf8');
+  assert.match(healthScript, /AbortController/);
+  assert.match(healthScript, /timed out after 8 seconds/);
   assert.match(androidBuild, /com\.squareup\.okhttp3:okhttp/);
   assert.match(androidManifest, /android\.software\.leanback/);
   assert.match(androidClient, /STAGE_JOIN/);

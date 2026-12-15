@@ -1,7 +1,16 @@
 const baseUrl = (process.argv[2] || 'http://localhost:3100').replace(/\/$/, '');
 const expectedRoom = process.argv[3] || '';
 
-const response = await fetch(`${baseUrl}/api/health`);
+const controller = new AbortController();
+const timeout = setTimeout(() => controller.abort(), 8000);
+let response;
+try {
+  response = await fetch(`${baseUrl}/api/health`, { signal: controller.signal });
+} catch (error) {
+  throw new Error(`Health request failed: ${error.name === 'AbortError' ? 'timed out after 8 seconds' : error.message}`);
+} finally {
+  clearTimeout(timeout);
+}
 if (!response.ok) throw new Error(`Health request failed with HTTP ${response.status}`);
 const health = await response.json();
 if (health.status !== 'ok') throw new Error(`Server status is ${health.status || 'unknown'}`);
