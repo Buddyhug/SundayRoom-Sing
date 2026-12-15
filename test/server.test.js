@@ -534,7 +534,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(firewallScript, /-Profile Private/);
   assert.match(firewallScript, /-Direction Inbound/);
   assert.match(androidLaunchScript, /platform-tools\\adb\.exe/);
-  assert.match(androidLaunchScript, /com\.buddyhug\.sundayroomsing\.tv\\\/\.MainActivity/);
+  assert.match(androidLaunchScript, /com\.buddyhug\.sundayroomsing\.tv\/\.MainActivity/);
   assert.match(androidLaunchScript, /ADB was not found/);
   assert.match(androidBuild, /com\.squareup\.okhttp3:okhttp/);
   assert.match(androidManifest, /android\.software\.leanback/);
