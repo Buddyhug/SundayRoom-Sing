@@ -5,7 +5,7 @@ const checkpoint = {
   remaining: ['2', '3', '4', '5', '6', '7', '8.0.0']
 };
 
-const labelPattern = /^\d+\.\d+\.\d+$/;
+const labelPattern = /^\d+(?:\.\d+)+$/;
 for (const label of [checkpoint.current, checkpoint.completed, checkpoint.next, '8.0.0']) {
   if (!labelPattern.test(label)) throw new Error(`Invalid roadmap checkpoint label: ${label}`);
 }

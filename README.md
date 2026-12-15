@@ -13,7 +13,7 @@ Or on Windows LANs, double-click **`start-karaoke.bat`** or run **`start-karaoke
 
 ## Roadmap Progress Labels
 
-Progress updates use `major.minor.patch` labels so each milestone can be tracked without losing the larger roadmap. For example, `1.7.4` means Milestone 1, subtask 7, checkpoint 4; completed checkpoints remain in the log and the active label identifies the next acceptance gate.
+Progress updates use hierarchical numeric labels so each milestone can be tracked without losing nested roadmap detail. For example, `1.7.4` means Milestone 1, subtask 7, checkpoint 4, while `1.7.1.2.1` can identify a deeper implementation step; completed checkpoints remain in the log and the active label identifies the next acceptance gate.
 
 Every repository verification and Android TV build must print the active checkpoint first. Run `npm run roadmap:checkpoint` directly to display it without starting a build; update `scripts/roadmap-checkpoint.mjs` whenever a gate changes.
 
@@ -58,7 +58,7 @@ Check a Docker host before connecting a TV with `npm run health:check -- http://
 
 Build the Android TV debug APK from the repository root with `npm run androidtv:build`.
 
-Run the focused roadmap checks with `npm run test:milestone1` and `npm run test:milestone2`; both commands print the active three-part checkpoint before testing. Milestone 2's focused suite covers the Sing stage, local media, Enhanced LRC, and CD+G paths.
+Run the focused roadmap checks with `npm run test:milestone1` and `npm run test:milestone2`; both commands print the active hierarchical checkpoint before testing. Labels may use as many numeric dot-separated levels as the implementation needs. Milestone 2's focused suite covers the Sing stage, local media, Enhanced LRC, and CD+G paths.
 
 To turn a Windows PC into an always-ready home LAN karaoke server:
 
