@@ -1,4 +1,5 @@
 param(
+    [ValidateRange(1, 65535)]
     [int]$Port = 3100
 )
 
