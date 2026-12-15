@@ -462,6 +462,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   const dockerfile = fs.readFileSync(path.join(__dirname, '..', 'Dockerfile'), 'utf8');
   const composeYaml = fs.readFileSync(path.join(__dirname, '..', 'docker-compose.yml'), 'utf8');
   const firewallScript = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'allow-sundayroom-firewall.ps1'), 'utf8');
+  const androidLaunchScript = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'launch-sundayroom-androidtv.ps1'), 'utf8');
   const androidBuild = fs.readFileSync(path.join(__dirname, '..', 'androidtv', 'app', 'build.gradle.kts'), 'utf8');
   const androidManifest = fs.readFileSync(path.join(__dirname, '..', 'androidtv', 'app', 'src', 'main', 'AndroidManifest.xml'), 'utf8');
   const androidClient = fs.readFileSync(path.join(__dirname, '..', 'androidtv', 'app', 'src', 'main', 'java', 'com', 'buddyhug', 'sundayroomsing', 'tv', 'RoomStageClient.java'), 'utf8');
@@ -532,6 +533,9 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(firewallScript, /ValidateRange\(1, 65535\)/);
   assert.match(firewallScript, /-Profile Private/);
   assert.match(firewallScript, /-Direction Inbound/);
+  assert.match(androidLaunchScript, /platform-tools\\adb\.exe/);
+  assert.match(androidLaunchScript, /com\.buddyhug\.sundayroomsing\.tv\\\/\.MainActivity/);
+  assert.match(androidLaunchScript, /ADB was not found/);
   assert.match(androidBuild, /com\.squareup\.okhttp3:okhttp/);
   assert.match(androidManifest, /android\.software\.leanback/);
   assert.match(androidClient, /STAGE_JOIN/);
