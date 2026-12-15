@@ -1,0 +1,23 @@
+# SundayRoom Sing Android
+
+This is the independent Android phone/tablet track (`9.0.0`). It is intentionally separate from `androidtv/`; the phone app may host or join rooms, while the TV app remains a read-only stage.
+
+## Initial scope
+
+- Configure a SundayRoom LAN URL and validate `/api/health` and `/api/capabilities`.
+- Create or reconnect a signed host/guest session with persistent bounded identifiers.
+- Join rooms by QR code or room code.
+- Show queue, current song, lyrics, connection state, and reconnect state.
+- Keep host-only queue/playback writes behind the host role.
+- Request microphone permission only when the user enables local level or pitch feedback.
+- Never persist raw microphone audio.
+
+## Build sequence
+
+1. Create an independent Android Studio project with application ID `com.buddyhug.sundayroomsing.android`.
+2. Extract the shared WebSocket message models from the server contract.
+3. Add bounded reconnect and revision-aware playback state handling.
+4. Add phone host and guest screens with accessibility labels and offline states.
+5. Build on the installed Android SDK, then validate on two Android phones before advancing the LAN gate.
+
+The browser Host Stage remains playback authority until the phone host flow passes authorization, reconnect, and two-device acceptance tests.
