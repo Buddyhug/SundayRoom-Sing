@@ -12,6 +12,13 @@ This is the independent Android phone/tablet track (`9.0.0`). It is intentionall
 - Request microphone permission only when the user enables local level or pitch feedback.
 - Never persist raw microphone audio.
 
+## Implemented in the current slice
+
+- Standalone Gradle project and debug APK build.
+- Host and guest room entry, signed session persistence, room-scoped token reset, reconnect backoff, and explicit disconnect.
+- Live room/playback summaries, demo-song queue action, health/capabilities readiness check, accessibility labels, and LAN HTTP development support.
+- PowerShell install and launch helpers for USB or Wi-Fi ADB targets.
+
 ## Build sequence
 
 1. Create an independent Android Studio project with application ID `com.buddyhug.sundayroomsing.android`.
