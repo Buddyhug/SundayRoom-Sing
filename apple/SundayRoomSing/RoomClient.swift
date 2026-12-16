@@ -26,8 +26,21 @@ final class RoomClient: NSObject {
         DispatchQueue.main.async { [weak self] in self?.onStatus?(message) }
     }
 
+    private func normalizedServer(_ value: String) -> String? {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard let components = URLComponents(string: trimmed),
+              let scheme = components.scheme?.lowercased(),
+              (scheme == "http" || scheme == "https"),
+              components.host != nil else { return nil }
+        return trimmed
+    }
+
     func joinGuest(server: String, room: String, singer: String) {
-        serverURL = server.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard let normalized = normalizedServer(server) else {
+            report("Enter a valid host URL, including http:// or https://")
+            return
+        }
+        serverURL = normalized
         roomCode = room.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         singerName = singer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Singer" : singer
         requestedAction = "GUEST_JOIN"
@@ -40,7 +53,11 @@ final class RoomClient: NSObject {
     }
 
     func createHost(server: String, room: String) {
-        serverURL = server.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard let normalized = normalizedServer(server) else {
+            report("Enter a valid host URL, including http:// or https://")
+            return
+        }
+        serverURL = normalized
         roomCode = room.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         requestedAction = "HOST_CREATE_ROOM"
         if defaults.string(forKey: "roomCode") != roomCode { defaults.removeObject(forKey: "sessionToken") }

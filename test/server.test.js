@@ -620,10 +620,15 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(appleRoomClient, /Room is no longer available\. Re-enter the room details/);
   assert.match(appleRoomClient, /reconnectEnabled = false/);
   assert.match(appleRoomClient, /DispatchQueue\.main\.async/);
+  assert.match(appleRoomClient, /normalizedServer/);
+  assert.match(appleRoomClient, /including http:\/\/ or https:\/\//);
+  assert.match(appleContentView, /@State private var hostURL = ""/);
   const tvRoomClient = fs.readFileSync(path.join(__dirname, '..', 'tvos', 'SundayRoomSingTV', 'RoomClient.swift'), 'utf8');
   assert.match(tvRoomClient, /\/api\/health/);
   assert.match(tvRoomClient, /\/api\/capabilities/);
   assert.match(tvRoomClient, /func checkReadiness/);
+  assert.match(tvRoomClient, /components\.host != nil/);
+  assert.match(tvRoomClient, /sundayroom\.tv\.server.*\?\? ""/);
   const nativeContractCheck = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'check-native-contract.mjs'), 'utf8');
   assert.match(nativeContractCheck, /Android phone client/);
   assert.match(nativeContractCheck, /Apple TV client/);

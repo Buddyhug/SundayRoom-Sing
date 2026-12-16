@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ContentView: View {
-    @State private var hostURL = "http://192.168.1.234:3100"
+    @State private var hostURL = ""
     @State private var roomCode = "KVCV"
     @State private var singerName = "Singer"
     @State private var status = "Ready"

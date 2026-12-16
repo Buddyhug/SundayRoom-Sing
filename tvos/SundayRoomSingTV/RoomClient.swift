@@ -67,17 +67,21 @@ final class RoomClient: ObservableObject {
     private var socket: URLSessionWebSocketTask?
 
     init() {
-        serverURLText = UserDefaults.standard.string(forKey: "sundayroom.tv.server") ?? "http://192.168.1.234:3000"
+        serverURLText = UserDefaults.standard.string(forKey: "sundayroom.tv.server") ?? ""
         roomCode = UserDefaults.standard.string(forKey: "sundayroom.tv.room") ?? ""
         sessionToken = UserDefaults.standard.string(forKey: "sundayroom.tv.session") ?? ""
     }
 
     func connect() {
         let server = serverURLText.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        guard URL(string: server) != nil else {
-            errorMessage = "Enter a valid server URL."
+        guard let components = URLComponents(string: server),
+              let scheme = components.scheme?.lowercased(),
+              (scheme == "http" || scheme == "https"),
+              components.host != nil else {
+            errorMessage = "Enter a valid host URL, including http:// or https://."
             return
         }
+        serverURLText = server
         errorMessage = "Checking host…"
         checkReadiness(server)
     }
