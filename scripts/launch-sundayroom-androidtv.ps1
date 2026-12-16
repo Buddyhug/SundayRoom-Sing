@@ -1,5 +1,5 @@
 param(
-    [string]$Serial = "1320323000803"
+    [string]$Serial = ""
 )
 
 $adb = Join-Path $env:LOCALAPPDATA "Android\Sdk\platform-tools\adb.exe"
@@ -7,9 +7,16 @@ if (-not (Test-Path -LiteralPath $adb)) {
     throw "ADB was not found at $adb"
 }
 
-& $adb -s $Serial shell am force-stop "com.sundayroom.app"
+if (-not $Serial) {
+    $connectedDevices = @(& $adb devices | Select-Object -Skip 1 | Where-Object { $_ -match '^\S+\s+device\s*$' } | ForEach-Object { ($_ -split '\s+')[0] })
+    if ($connectedDevices.Count -eq 0) { throw "No Android TV device is connected. Connect a device or pass -Serial." }
+    if ($connectedDevices.Count -gt 1) { throw "Multiple Android devices are connected ($($connectedDevices -join ', ')). Pass -Serial to choose one." }
+    $Serial = $connectedDevices[0]
+}
+
+& $adb -s $Serial shell am force-stop "com.buddyhug.sundayroomsing.tv"
 if ($LASTEXITCODE -ne 0) {
-    throw "Could not stop the legacy SundayRoom package on $Serial"
+    throw "Could not stop SundayRoom Sing Android TV on $Serial"
 }
 
 & $adb -s $Serial shell am start -n "com.buddyhug.sundayroomsing.tv/.MainActivity"

@@ -1,5 +1,5 @@
 param(
-  [string]$Serial = '1320323000803',
+  [string]$Serial = '',
   [string]$ApkPath = ''
 )
 
@@ -7,6 +7,13 @@ $ErrorActionPreference = 'Stop'
 $adb = Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe'
 if (-not (Test-Path -LiteralPath $adb)) {
   throw "ADB was not found at $adb. Install Android platform-tools first."
+}
+
+if (-not $Serial) {
+  $connectedDevices = @(& $adb devices | Select-Object -Skip 1 | Where-Object { $_ -match '^\S+\s+device\s*$' } | ForEach-Object { ($_ -split '\s+')[0] })
+  if ($connectedDevices.Count -eq 0) { throw "No Android TV device is connected. Connect a device or pass -Serial." }
+  if ($connectedDevices.Count -gt 1) { throw "Multiple Android devices are connected ($($connectedDevices -join ', ')). Pass -Serial to choose one." }
+  $Serial = $connectedDevices[0]
 }
 
 if (-not $ApkPath) {
