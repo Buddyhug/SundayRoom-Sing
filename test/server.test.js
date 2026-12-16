@@ -604,6 +604,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.doesNotMatch(hostJs, /Math\.floor\(78 \+ Math\.random/);
   assert.doesNotMatch(hostJs, /Math\.floor\(68 \+ Math\.random/);
   assert.match(singJs, /state\.room\?\.playback\?\.isPlaying/);
+  assert.match(singJs, /audio\.addEventListener\('ended',[\s\S]*send\(\{ type: 'ADVANCE_SONG' \}\)/);
   assert.match(singJs, /data-action=\"queue-setlist\"/);
   assert.match(singJs, /type: 'IMPORT_PLAYLIST'/);
   assert.match(singJs, /data-filter-key=\"language\"/);

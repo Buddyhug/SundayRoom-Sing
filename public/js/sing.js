@@ -957,6 +957,7 @@
     });
     audio.addEventListener('ended', () => {
       sendPlaybackUpdate(false, Number(audio.currentTime || 0));
+      send({ type: 'ADVANCE_SONG' });
       updateStageControls();
       updateStageClock();
     });
