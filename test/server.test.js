@@ -607,6 +607,10 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(androidActivity, /room not found/);
   assert.match(androidActivity, /callTimeout\(8, TimeUnit.SECONDS\)/);
   assert.match(androidClient, /mediaId/);
+  const androidPhoneActivity = fs.readFileSync(path.join(__dirname, '..', 'android', 'app', 'src', 'main', 'java', 'com', 'buddyhug', 'sundayroomsing', 'android', 'MainActivity.java'), 'utf8');
+  assert.match(androidPhoneActivity, /hostUrl\.setSelectAllOnFocus\(true\)/);
+  assert.match(androidPhoneActivity, /roomCode\.setSelectAllOnFocus\(true\)/);
+  assert.match(androidPhoneActivity, /singerName\.setSelectAllOnFocus\(true\)/);
   assert.match(audioEngineJs, /did not provide a video track/);
   assert.match(audioEngineJs, /highlightStopTimer/);
   assert.match(audioEngineJs, /videoTracks\.forEach/);

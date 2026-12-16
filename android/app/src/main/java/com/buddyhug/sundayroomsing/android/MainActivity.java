@@ -45,6 +45,7 @@ public final class MainActivity extends Activity {
         EditText hostUrl = new EditText(this);
         hostUrl.setHint("Host URL, e.g. http://192.168.1.234:3100");
         hostUrl.setSingleLine(true);
+        hostUrl.setSelectAllOnFocus(true);
         hostUrl.setContentDescription("SundayRoom host URL");
         hostUrl.setText(getPreferences(MODE_PRIVATE).getString("hostUrl", "http://192.168.1.234:3100"));
         root.addView(hostUrl, fieldParams());
@@ -52,6 +53,7 @@ public final class MainActivity extends Activity {
         EditText roomCode = new EditText(this);
         roomCode.setHint("Room code");
         roomCode.setSingleLine(true);
+        roomCode.setSelectAllOnFocus(true);
         roomCode.setContentDescription("SundayRoom room code");
         roomCode.setText(getPreferences(MODE_PRIVATE).getString("roomCode", "KVCV"));
         root.addView(roomCode, fieldParams());
@@ -59,6 +61,7 @@ public final class MainActivity extends Activity {
         EditText singerName = new EditText(this);
         singerName.setHint("Singer name");
         singerName.setSingleLine(true);
+        singerName.setSelectAllOnFocus(true);
         singerName.setContentDescription("Singer name");
         singerName.setText(getPreferences(MODE_PRIVATE).getString("singerName", "Singer"));
         root.addView(singerName, fieldParams());
