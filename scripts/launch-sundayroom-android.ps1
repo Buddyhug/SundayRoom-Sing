@@ -3,6 +3,7 @@ param(
   [string]$HostUrl = '',
   [string]$RoomCode = '',
   [string]$SingerName = '',
+  [switch]$UseAdbReverse,
   [ValidateSet('none', 'join', 'host')]
   [string]$Action = 'none'
 )
@@ -22,6 +23,13 @@ if (-not $Serial) {
     throw "Multiple Android devices are connected ($($connectedDevices -join ', ')). Pass -Serial to choose one."
   }
   $Serial = $connectedDevices[0]
+}
+
+if ($UseAdbReverse) {
+  & $adb -s $Serial reverse tcp:3100 tcp:3100
+  if ($LASTEXITCODE -ne 0) {
+    throw "Could not configure ADB reverse port 3100 on $Serial."
+  }
 }
 
 $arguments = @()

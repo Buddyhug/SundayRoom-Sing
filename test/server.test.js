@@ -464,6 +464,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   const serverSource = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const firewallScript = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'allow-sundayroom-firewall.ps1'), 'utf8');
   const androidLaunchScript = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'launch-sundayroom-androidtv.ps1'), 'utf8');
+  const androidPhoneLaunchScript = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'launch-sundayroom-android.ps1'), 'utf8');
   const androidInstallScript = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'install-sundayroom-androidtv.ps1'), 'utf8');
   const androidAcceptance = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'check-android-acceptance.ps1'), 'utf8');
   const androidTvAcceptance = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'check-androidtv-acceptance.ps1'), 'utf8');
@@ -640,6 +641,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(androidPhoneActivity, /singerName\.setSelectAllOnFocus\(true\)/);
   assert.match(androidPhoneActivity, /getIntent\(\)\.getStringExtra\("hostUrl"\)/);
   assert.match(androidPhoneActivity, /"join"\.equalsIgnoreCase\(launchAction\)/);
+  assert.match(androidPhoneLaunchScript, /UseAdbReverse/);
   assert.match(androidPhoneClient, /private boolean connected/);
   assert.match(androidPhoneClient, /socket == null \|\| !connected/);
   assert.match(androidPhoneClient, /Song could not reach the room/);
