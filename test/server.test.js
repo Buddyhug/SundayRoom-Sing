@@ -270,6 +270,9 @@ test('End-to-end REST API, WebSocket room lifecycle, cooldowns, and JSON persist
     const crowdDisabledP = waitForMessage(guestWs, (m) => m.type === 'ERROR' && /Crowd events are disabled/.test(m.message));
     guestWs.send(JSON.stringify({ type: 'CROWD_EVENT', event: 'FIRE' }));
     await crowdDisabledP;
+    const reactionDisabledP = waitForMessage(guestWs, (m) => m.type === 'ERROR' && /Crowd events are disabled/.test(m.message));
+    guestWs.send(JSON.stringify({ type: 'REACTION_BURST', emoji: '🔥' }));
+    await reactionDisabledP;
     const crowdOnP = waitForMessage(guestWs, (m) => m.type === 'ROOM_STATE' && m.room.settings.crowdEventsEnabled === true);
     hostWs.send(JSON.stringify({ type: 'TOGGLE_CROWD_EVENTS', enabled: true }));
     await crowdOnP;

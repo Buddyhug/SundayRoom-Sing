@@ -3028,6 +3028,9 @@ function createServerInstance(options = {}) {
         }
 
         case 'REACTION_BURST': {
+          if (room.settings.crowdEventsEnabled === false) {
+            return sendJson(ws, { type: 'ERROR', message: 'Crowd events are disabled by the host.' });
+          }
           const emoji = ALLOWED_REACTIONS.has(msg.emoji) ? msg.emoji : '🔥';
           room.hype = Math.min(100, (room.hype || 50) + 1);
           awardPoints(room, guestId, HYPE_REWARDS.REACTION_BURST);
@@ -3286,6 +3289,9 @@ function createServerInstance(options = {}) {
         }
 
         case 'ROLE_SWAP': {
+          if (room.settings.crowdEventsEnabled === false) {
+            return sendJson(ws, { type: 'ERROR', message: 'Crowd events are disabled by the host.' });
+          }
           if (room.nowPlaying) {
             const prevSinger = room.nowPlaying.singerName;
             const prevPartner = room.nowPlaying.partnerName || 'Crowd Partner';
@@ -3313,6 +3319,9 @@ function createServerInstance(options = {}) {
         }
 
         case 'RHYTHM_HIT': {
+          if (room.settings.crowdEventsEnabled === false) {
+            return sendJson(ws, { type: 'ERROR', message: 'Crowd events are disabled by the host.' });
+          }
           const instrument = ['tambourine', 'clap', 'cowbell'].includes(msg.instrument)
             ? msg.instrument
             : 'clap';
@@ -3327,6 +3336,9 @@ function createServerInstance(options = {}) {
         }
 
         case 'CHOIR_SWELL': {
+          if (room.settings.crowdEventsEnabled === false) {
+            return sendJson(ws, { type: 'ERROR', message: 'Crowd events are disabled by the host.' });
+          }
           room.choirSwell = Math.min(100, (room.choirSwell || 0) + 12);
           room.hype = Math.min(100, room.hype + 3);
           awardPoints(room, guestId, HYPE_REWARDS.CHOIR_SWELL);
