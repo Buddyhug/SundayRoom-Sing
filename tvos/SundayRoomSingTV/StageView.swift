@@ -90,7 +90,11 @@ struct StageView: View {
         guard let current = client.nowPlaying,
               current.isLocalMedia == true,
               let id = current.id,
-              let baseURL = URL(string: client.serverURLText.trimmingCharacters(in: .whitespacesAndNewlines)) else { return }
+              let baseURL = URL(string: client.serverURLText.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+            player.pause()
+            player.replaceCurrentItem(with: nil)
+            return
+        }
         let encodedId = id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? id
         player.replaceCurrentItem(with: AVPlayerItem(url: baseURL.appendingPathComponent("media/\(encodedId)")))
         syncPlayerToRoomClock()

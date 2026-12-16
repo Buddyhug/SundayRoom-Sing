@@ -631,6 +631,9 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(tvRoomClient, /sundayroom\.tv\.server.*\?\? ""/);
   assert.match(tvRoomClient, /nowPlaying = nil/);
   assert.match(tvRoomClient, /playback = \.empty/);
+  const tvStageView = fs.readFileSync(path.join(__dirname, '..', 'tvos', 'SundayRoomSingTV', 'StageView.swift'), 'utf8');
+  assert.match(tvStageView, /player\.pause\(\)/);
+  assert.match(tvStageView, /player\.replaceCurrentItem\(with: nil\)/);
   const nativeContractCheck = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'check-native-contract.mjs'), 'utf8');
   assert.match(nativeContractCheck, /Android phone client/);
   assert.match(nativeContractCheck, /Apple TV client/);
