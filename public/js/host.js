@@ -26,7 +26,7 @@
   let lastActiveLineIdx = -2;
   let cdgPlayer = null;
   let cdgLoaded = false;
-  let autoDjEnabled = false;
+  let autoDjEnabled = localStorage.getItem('karaoke_auto_dj_enabled') === 'true';
   let sessionToken = localStorage.getItem('sundayroom.sing.host.token') || '';
 
   // Pitch metrics per song
@@ -318,6 +318,7 @@
           audio.startIntermission();
         } catch (error) {
           autoDjEnabled = false;
+          localStorage.setItem('karaoke_auto_dj_enabled', 'false');
           setToggleBtn('btn-autodj-toggle', false, 'Auto-DJ Lounge');
           toast(`Auto-DJ unavailable: ${error.message}`);
         }
@@ -398,6 +399,11 @@
     setToggleBtn('btn-toggle-bilingual', roomState.settings.bilingual, 'Bilingual Lyrics');
     setToggleBtn('btn-toggle-sip', roomState.settings.sipCue, 'Party Sip Cues');
     document.getElementById('btn-toggle-mc').textContent = `MC: ${roomState.settings.mcStyle.toUpperCase()}`;
+    const autoDjButton = document.getElementById('btn-autodj-toggle');
+    if (autoDjButton) {
+      autoDjButton.classList.toggle('active-toggle', autoDjEnabled);
+      autoDjButton.textContent = autoDjEnabled ? 'Auto-DJ: ON' : 'Auto-DJ Lounge';
+    }
 
     // Populate catalog dropdown once
     if (els.catalogSelect.options.length === 0 && catalog.length > 0) {
@@ -1321,6 +1327,7 @@
 
   document.getElementById('btn-autodj-toggle')?.addEventListener('click', (e) => {
     autoDjEnabled = !autoDjEnabled;
+    localStorage.setItem('karaoke_auto_dj_enabled', String(autoDjEnabled));
     e.currentTarget.classList.toggle('active-toggle', autoDjEnabled);
     e.currentTarget.textContent = autoDjEnabled ? 'Auto-DJ: ON' : 'Auto-DJ Lounge';
     if (autoDjEnabled && (!roomState || !roomState.nowPlaying)) {
@@ -1329,6 +1336,7 @@
         toast('Auto-DJ Lounge music playing between songs!');
       } catch (error) {
         autoDjEnabled = false;
+        localStorage.setItem('karaoke_auto_dj_enabled', 'false');
         e.currentTarget.classList.remove('active-toggle');
         e.currentTarget.textContent = 'Auto-DJ Lounge';
         toast(`Auto-DJ unavailable: ${error.message}`);

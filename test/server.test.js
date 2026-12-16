@@ -518,6 +518,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(hostJs, /Auto-DJ unavailable/);
   assert.match(hostJs, /Sync test unavailable/);
   assert.match(hostJs, /Warm-up unavailable/);
+  assert.match(hostJs, /karaoke_auto_dj_enabled/);
   assert.match(hostJs, /const payload = \{\s*type: 'SONG_WRAPUP',\s*hype/);
   assert.match(hostJs, /pitchSamplesTotal > 10/);
   assert.match(hostJs, /No validated match/);
