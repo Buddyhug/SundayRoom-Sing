@@ -512,8 +512,11 @@
       ? '<canvas id="stageCdg" class="stage-cdg" width="300" height="216" aria-label="CD+G karaoke graphics"></canvas>'
       : '';
     const mediaLabel = isHostStage ? (isLocal ? (isVideo ? 'Authorized local video' : 'Authorized local audio') : 'Demo lyric fixture') : 'Host Stage playback';
+    const seekControl = isHostStage && isLocal
+      ? `<label class="field-label stage-seek-label">Seek track <input data-stage-seek type="range" min="0" max="${Math.max(1, Number(current.durationSec || 1))}" step="0.1" value="${Math.max(0, Number(state.room?.playback?.positionSec || 0))}" aria-label="Seek current track" /></label>`
+      : '';
     const stageControls = isHostStage
-      ? `<div class="stage-controls"><button class="primary-button" data-action="toggle-stage">${isPlaying ? 'Pause stage' : (isLocal ? (isVideo ? 'Play local video' : 'Play local track') : 'Start demo lyric clock')}</button><button class="ghost-button" data-action="finish-stage">End song</button><span class="small-note" data-playback-status>${escapeHtml(playbackStatus)}</span></div>${stageSyncMarkup()}`
+      ? `<div class="stage-controls"><button class="primary-button" data-action="toggle-stage">${isPlaying ? 'Pause stage' : (isLocal ? (isVideo ? 'Play local video' : 'Play local track') : 'Start demo lyric clock')}</button><button class="ghost-button" data-action="finish-stage">End song</button><span class="small-note" data-playback-status>${escapeHtml(playbackStatus)}</span></div>${seekControl}${stageSyncMarkup()}`
       : `<div class="stage-controls"><span class="small-note" data-playback-status>${escapeHtml(playbackStatus)}</span></div><div class="small-note">Playback controls and output calibration stay on the Host Stage.</div>`;
     return `<div class="stage-content"><div class="eyebrow">Now singing · ${mediaLabel}</div><h2 class="stage-title">${escapeHtml(current.title)}</h2><div class="stage-artist">${escapeHtml(current.artist || 'SundayRoom Sing')} · ${escapeHtml(current.singerName || 'Singer')}${performanceMode}</div>${stageGraphics}${mediaElement}<div class="lyrics" id="lyrics">${lyricMarkup}</div><div class="progress"><span id="stageProgress"></span></div>${stageControls}<div class="stage-media-note">Authorized media stays on the Host Stage; guests receive the synchronized room clock.</div></div>`;
   }
@@ -592,6 +595,13 @@
       const audio = document.getElementById('stageAudio');
       if (audio) audio.playbackRate = state.stageTempo;
       if (output) output.textContent = `${state.stageTempo.toFixed(2)}×`;
+    }));
+    screen.querySelectorAll('[data-stage-seek]').forEach((range) => range.addEventListener('input', () => {
+      const audio = document.getElementById('stageAudio');
+      const position = Math.max(0, Number(range.value || 0));
+      if (audio) audio.currentTime = position;
+      sendPlaybackUpdate(Boolean(state.room?.playback?.isPlaying), position);
+      updateStageClock();
     }));
     screen.querySelectorAll('[data-tempo-range]').forEach((range) => range.addEventListener('input', () => {
       const output = screen.querySelector('[data-tempo-value]');
@@ -1549,6 +1559,11 @@
       duration = Number(state.room.playback.durationSec || duration);
     }
     progress.style.width = `${Math.min(100, (position / Math.max(duration, 1)) * 100)}%`;
+    const seek = document.querySelector('[data-stage-seek]');
+    if (seek && document.activeElement !== seek) {
+      seek.max = String(Math.max(1, duration));
+      seek.value = String(Math.min(duration, position));
+    }
     const lyricPosition = Math.max(0, position - state.stageOffsetMs / 1000);
     const lyricElements = Array.from(document.querySelectorAll('[data-lyric-index]'));
     const activeLyricIndex = lyricElements.reduce((activeIndex, line, index) => {
