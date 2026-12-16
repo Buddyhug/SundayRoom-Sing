@@ -23,6 +23,8 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      - name: Check native protocol contracts
+        run: npm run native:contract
       - name: Run focused roadmap checks
         run: |
           npm run test:milestone1
