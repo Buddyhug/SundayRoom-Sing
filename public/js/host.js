@@ -302,7 +302,15 @@
           if (playing) audio.playBacking();
         } else {
           activeLocalLibraryId = null;
-          if (playing) audio.startBeat(np.bpm || 115);
+          if (playing) {
+            try {
+              audio.startBeat(np.bpm || 115);
+            } catch (error) {
+              playing = false;
+              els.playPauseBtn.textContent = 'Play (Space)';
+              toast(`Playback unavailable: ${error.message}`);
+            }
+          }
         }
       }
     } else if (!np) {
@@ -1174,8 +1182,14 @@
         stageVideoEl.playbackRate = audio.tempo;
         stageVideoEl.play().catch(() => {});
       } else {
-        audio.startBeat(roomState.nowPlaying.bpm || 115);
-        audio.playBacking();
+        try {
+          audio.startBeat(roomState.nowPlaying.bpm || 115);
+          audio.playBacking();
+        } catch (error) {
+          playing = false;
+          els.playPauseBtn.textContent = 'Play (Space)';
+          toast(`Playback unavailable: ${error.message}`);
+        }
       }
     } else {
       audio.stopBeat();
