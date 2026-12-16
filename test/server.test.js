@@ -529,6 +529,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(hostJs, /Warm-up unavailable/);
   assert.match(hostJs, /Test beat unavailable/);
   assert.match(hostJs, /Playback unavailable/);
+  assert.match(hostJs, /Re-enter the room details to reconnect/);
+  assert.match(hostJs, /reconnectEnabled = false/);
   assert.match(hostJs, /karaoke_mic1_device/);
   assert.match(hostJs, /karaoke_mic2_device/);
   assert.match(hostJs, /karaoke_output_device/);

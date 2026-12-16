@@ -33,6 +33,7 @@
   let cdgLoaded = false;
   let autoDjEnabled = localStorage.getItem('karaoke_auto_dj_enabled') === 'true';
   let sessionToken = localStorage.getItem('sundayroom.sing.host.token') || '';
+  let reconnectEnabled = true;
 
   // Pitch metrics per song
   let pitchSamplesTotal = 0;
@@ -1032,6 +1033,7 @@
 
   // WebSocket Connection
   function connectWs() {
+    reconnectEnabled = true;
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     ws = new WebSocket(`${proto}//${window.location.host}`);
 
@@ -1079,14 +1081,25 @@
         showWrapupModal(msg.wrapup);
         refreshHallOfFame();
       } else if (msg.type === 'ERROR') {
-        toast(msg.message);
+        const errorText = msg.message || 'The room rejected that action.';
+        const normalizedError = errorText.toLowerCase();
+        if (normalizedError.includes('does not exist')
+          || normalizedError.includes('room not found')
+          || (normalizedError.includes('session') && normalizedError.includes('not valid'))) {
+          reconnectEnabled = false;
+          sessionToken = '';
+          localStorage.removeItem('sundayroom.sing.host.token');
+          toast(`${errorText} Re-enter the room details to reconnect.`);
+        } else {
+          toast(errorText);
+        }
       }
     });
 
     ws.addEventListener('close', () => {
       els.wsStatus.textContent = 'Reconnecting...';
       els.wsStatus.className = 'badge badge-coral';
-      setTimeout(connectWs, 2000);
+      if (reconnectEnabled) setTimeout(connectWs, 2000);
     });
   }
 
