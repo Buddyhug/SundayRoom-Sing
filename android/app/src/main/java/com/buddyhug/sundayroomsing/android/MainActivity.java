@@ -11,6 +11,7 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import okhttp3.OkHttpClient;
@@ -150,7 +151,9 @@ public final class MainActivity extends Activity {
         });
         root.addView(disconnect, fieldParams());
 
-        setContentView(root);
+        ScrollView scrollView = new ScrollView(this);
+        scrollView.addView(root);
+        setContentView(scrollView);
     }
 
     @Override
