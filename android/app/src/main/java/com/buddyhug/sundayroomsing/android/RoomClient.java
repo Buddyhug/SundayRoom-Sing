@@ -30,6 +30,7 @@ final class RoomClient {
     private boolean reconnectEnabled;
     private boolean connected;
     private boolean roomReady;
+    private String pendingQueueTitle = "";
     private long playbackRevision = -1;
 
     RoomClient(Context context, Listener listener) {
@@ -62,7 +63,8 @@ final class RoomClient {
             message.put("artist", artist);
             message.put("singerName", singerName);
             if (socket.send(message.toString())) {
-                listener.onStatus("Song sent to the queue");
+                pendingQueueTitle = title;
+                listener.onStatus("Submitting song to the room…");
             } else {
                 connected = false;
                 roomReady = false;
@@ -168,7 +170,20 @@ final class RoomClient {
                     int guestCount = roomState == null ? 0 : roomState.optJSONObject("guests") == null ? 0 : roomState.optJSONObject("guests").length();
                     int queueCount = roomState == null || roomState.optJSONArray("queue") == null ? 0 : roomState.optJSONArray("queue").length();
                     String track = artist.isEmpty() ? title : title + " — " + artist;
-                    listener.onRoomState("Room " + code + " · " + track + " · " + queueCount + " queued · " + guestCount + " guest(s)");
+                    String summary = "Room " + code + " · " + track + " · " + queueCount + " queued · " + guestCount + " guest(s)";
+                    if (!pendingQueueTitle.isEmpty()) {
+                        boolean confirmed = title.equals(pendingQueueTitle);
+                        org.json.JSONArray queue = roomState == null ? null : roomState.optJSONArray("queue");
+                        for (int index = 0; !confirmed && queue != null && index < queue.length(); index++) {
+                            JSONObject queueItem = queue.optJSONObject(index);
+                            confirmed = queueItem != null && pendingQueueTitle.equals(queueItem.optString("title", ""));
+                        }
+                        if (confirmed) {
+                            summary = "Queued " + pendingQueueTitle + " · " + summary;
+                            pendingQueueTitle = "";
+                        }
+                    }
+                    listener.onRoomState(summary);
                 } else if ("PLAYBACK_STATE".equals(type)) {
                     JSONObject playback = message.optJSONObject("playback");
                     if (playback == null) return;
