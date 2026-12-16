@@ -35,6 +35,11 @@ public final class MainActivity extends Activity {
         title.setTextSize(28);
         root.addView(title, fieldParams());
 
+        status = new TextView(this);
+        status.setTextColor(Color.LTGRAY);
+        status.setText("Ready");
+        root.addView(status, fieldParams());
+
         EditText hostUrl = new EditText(this);
         hostUrl.setHint("Host URL, e.g. http://192.168.1.234:3100");
         hostUrl.setSingleLine(true);
@@ -145,10 +150,6 @@ public final class MainActivity extends Activity {
         });
         root.addView(disconnect, fieldParams());
 
-        status = new TextView(this);
-        status.setTextColor(Color.LTGRAY);
-        status.setText("Ready");
-        root.addView(status, fieldParams());
         setContentView(root);
     }
 
