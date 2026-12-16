@@ -567,6 +567,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(indexHtml, /pitch not measured/);
   assert.match(recapHtml, /formatScore/);
   assert.match(recapHtml, /pitch not measured/);
+  assert.match(recapHtml, /btn-export-recap/);
+  assert.match(recapHtml, /sundayroom-recap-\$\{recapData\.code/);
   assert.match(dockerfile, /HEALTHCHECK/);
   assert.match(dockerfile, /ENABLE_MDNS=false/);
   assert.match(composeYaml, /\.\/data:\/app\/data/);

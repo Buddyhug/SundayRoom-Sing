@@ -118,6 +118,7 @@
         <input type="text" id="recap-room-input" maxlength="6" placeholder="ROOM" aria-label="Room code" />
         <button class="btn btn-gold" id="btn-load-recap">Load</button>
         <button class="btn" id="btn-copy-link">Copy Link</button>
+        <button class="btn" id="btn-export-recap" disabled>Export JSON</button>
         <button class="btn btn-ghost" id="btn-print-poster">Print Poster</button>
       </div>
     </header>
@@ -177,6 +178,8 @@
       const errorBox = document.getElementById('recap-error');
       const errorMsg = document.getElementById('recap-error-msg');
       const contentBox = document.getElementById('recap-content');
+      const exportButton = document.getElementById('btn-export-recap');
+      let recapData = null;
 
       function toast(msg) {
         const stack = document.getElementById('toast-stack');
@@ -210,6 +213,8 @@
             throw new Error(err.error || 'Room not found');
           }
           const data = await res.json();
+          recapData = data;
+          exportButton.disabled = false;
           document.documentElement.setAttribute('data-vibe', data.vibe || 'gold');
           errorBox.classList.add('hidden');
           contentBox.classList.remove('hidden');
@@ -277,6 +282,8 @@
             guestEl.innerHTML = '<p class="text-sm text-dim mt-sm">No guests recorded yet.</p>';
           }
         } catch (err) {
+          recapData = null;
+          exportButton.disabled = true;
           contentBox.classList.add('hidden');
           errorBox.classList.remove('hidden');
           errorMsg.textContent = err.message;
@@ -290,6 +297,17 @@
           .catch(() => toast(window.location.href));
       });
       document.getElementById('btn-print-poster').addEventListener('click', () => window.print());
+      exportButton.addEventListener('click', () => {
+        if (!recapData) return;
+        const blob = new Blob([JSON.stringify(recapData, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `sundayroom-recap-${recapData.code || 'room'}.json`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 0);
+        toast('Recap JSON exported.');
+      });
 
       const initialCode = params.get('room');
       if (initialCode) {
