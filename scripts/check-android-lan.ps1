@@ -35,5 +35,14 @@ if ($physicalTargets.Count -lt 1) {
   throw "LAN acceptance needs a separate physical phone or tablet; emulator-only and Shield-only selections are not sufficient."
 }
 
+Write-Output "Selected Android targets:"
+foreach ($device in $devices) {
+  $parts = $device -split '\s+'
+  $serialValue = $parts[0]
+  $modelValue = if ($device -match 'model:(\S+)') { $Matches[1] } else { 'unknown-model' }
+  $kind = if ($physicalTargets -contains $device) { 'physical-phone-or-tablet' } elseif ($modelValue -match 'SHIELD|mdarcy') { 'shield-or-tv' } elseif ($serialValue -match '^emulator-') { 'emulator' } else { 'physical-device' }
+  Write-Output "  $serialValue ($modelValue) [$kind]"
+}
+
 & node (Join-Path $PSScriptRoot 'check-sundayroom-health.mjs') $BaseUrl $RoomCode
 Write-Output "Android LAN acceptance prerequisites are ready."

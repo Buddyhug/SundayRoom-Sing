@@ -648,6 +648,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(nativeArtifactCheck, /Android phone\/tablet/);
   assert.match(nativeArtifactCheck, /Android TV/);
   assert.match(androidLanScript, /physical phone or tablet/);
+  assert.match(androidLanScript, /Selected Android targets/);
+  assert.match(androidLanScript, /physical-phone-or-tablet/);
   assert.match(androidLanScript, /emulator-/);
   assert.match(androidTvAcceptance, /uiautomator dump/);
   assert.match(androidLaunchScript, /com\.buddyhug\.sundayroomsing\.tv/);
