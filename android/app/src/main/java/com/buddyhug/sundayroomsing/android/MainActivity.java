@@ -47,7 +47,7 @@ public final class MainActivity extends Activity {
         hostUrl.setSingleLine(true);
         hostUrl.setSelectAllOnFocus(true);
         hostUrl.setContentDescription("SundayRoom host URL");
-        hostUrl.setText(getPreferences(MODE_PRIVATE).getString("hostUrl", "http://192.168.1.234:3100"));
+        hostUrl.setText(getPreferences(MODE_PRIVATE).getString("hostUrl", ""));
         root.addView(hostUrl, fieldParams());
 
         EditText roomCode = new EditText(this);

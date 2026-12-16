@@ -39,6 +39,6 @@ When more than one Android target is connected, pass `-Serial` to both commands.
 
 The Shield is a TV-stage target, not a second phone for LAN acceptance. Keep the IPTV/TV app in the foreground while validating the independent phone app on a separate Android phone or tablet.
 
-The development manifest permits cleartext HTTP for private-LAN URLs such as `http://192.168.1.234:3100`. Use HTTPS for any deployment outside the trusted home network.
+The development manifest permits cleartext HTTP for private-LAN URLs such as `http://192.168.1.234:3100`. Enter the current Windows LAN address in the phone setup field; fresh installs intentionally do not assume a stale address. Use HTTPS for any deployment outside the trusted home network.
 
 Before the two-device gate, run `npm run android:lan-check -- http://192.168.1.234:3100 KVCV`. It requires a separate phone or tablet alongside the Shield and verifies the server contract and active room.
