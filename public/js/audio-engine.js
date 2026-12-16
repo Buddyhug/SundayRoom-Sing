@@ -290,14 +290,20 @@
     async setOutputDevice(sinkId) {
       this.ensureContext();
       this.outputSinkId = sinkId || '';
-      if (this.ctx && typeof this.ctx.setSinkId === 'function' && sinkId) {
+      if (!sinkId) return true;
+      let applied = false;
+      if (this.ctx && typeof this.ctx.setSinkId === 'function') {
         await this.ctx.setSinkId(sinkId);
+        applied = true;
       }
       for (const el of [this.backingAudioEl, this.vocalsStemEl, this.instrumentalStemEl]) {
         if (el && typeof el.setSinkId === 'function' && sinkId) {
-          await el.setSinkId(sinkId).catch(() => {});
+          await el.setSinkId(sinkId);
+          applied = true;
         }
       }
+      if (!applied) throw new Error('This browser does not support output-device routing.');
+      return true;
     }
 
     async enableMicrophone(deviceId = null) {

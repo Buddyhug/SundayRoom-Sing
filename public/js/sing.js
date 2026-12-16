@@ -918,6 +918,9 @@
         setHostSoundcheckStatus('Output route saved. Monitoring remains muted for feedback safety.');
       } catch (error) {
         setHostSoundcheckStatus(`Output routing unavailable: ${error.message}`);
+        state.soundcheck.outputId = '';
+        localStorage.removeItem('karaoke_soundcheck_output');
+        event.currentTarget.value = '';
       }
     });
   }
