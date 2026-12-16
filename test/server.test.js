@@ -64,8 +64,15 @@ test('downloader accepts approved media hosts and rejects private or credentiale
   assert.equal(isPrivateIp('169.254.1.10'), true);
   assert.equal(isPrivateIp('::1'), true);
   assert.equal(isPrivateIp('8.8.8.8'), false);
-  assert.equal(isPathInside('C:\\songs', 'C:\\songs\\track.mp3'), true);
-  assert.equal(isPathInside('C:\\songs', 'C:\\songs\\..\\secrets.txt'), false);
+  const allowedRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sundayroom-path-test-'));
+  const insidePath = path.join(allowedRoot, 'track.mp3');
+  const siblingPath = path.join(path.dirname(allowedRoot), `${path.basename(allowedRoot)}-sibling`, 'secrets.txt');
+  try {
+    assert.equal(isPathInside(allowedRoot, insidePath), true);
+    assert.equal(isPathInside(allowedRoot, siblingPath), false);
+  } finally {
+    fs.rmSync(allowedRoot, { recursive: true, force: true });
+  }
 });
 
 test('parseLrc parses metadata, duet tags, and sorts timed lines', () => {
