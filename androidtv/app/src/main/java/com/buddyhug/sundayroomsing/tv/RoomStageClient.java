@@ -224,6 +224,7 @@ final class RoomStageClient {
         JSONObject nowPlaying = room.optJSONObject("nowPlaying");
         if (nowPlaying == null) {
             snapshot.mediaId = "";
+            snapshot.isLocalMedia = false;
             snapshot.title = "Stage ready";
             snapshot.artist = "Choose a song from the Host Stage.";
             snapshot.lines.clear();
@@ -241,7 +242,14 @@ final class RoomStageClient {
                 }
             }
         }
-        applyPlayback(room.optJSONObject("playback"));
+        JSONObject playback = room.optJSONObject("playback");
+        if (playback == null) {
+            snapshot.isPlaying = false;
+            snapshot.positionSec = 0;
+            snapshot.updatedAt = 0;
+        } else {
+            applyPlayback(playback);
+        }
     }
 
     private void applyPlayback(JSONObject playback) {
