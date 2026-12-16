@@ -555,6 +555,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(hostJs, /karaoke_auto_dj_enabled/);
   assert.match(singJs, /data-soundcheck-status role="status" aria-live="polite"/);
   assert.match(hostJs, /const payload = \{\s*type: 'SONG_WRAPUP',\s*hype/);
+  assert.match(hostJs, /payload\.pitchSamplesTotal = pitchSamplesTotal/);
+  assert.match(serverSource, /scoringStatus: allowUnverifiedScoring \? 'legacy-unverified' : \(measuredPitch \? 'measured' : 'unscored'\)/);
   assert.match(hostJs, /pitchSamplesTotal > 10/);
   assert.match(hostJs, /No validated match/);
   assert.match(hostJs, /function drawHighlightFrame/);
@@ -1483,10 +1485,19 @@ test('Milestone-one sessions isolate rooms and reject guest privilege escalation
     assert.equal(wrap.wrapup.hype, 55);
     assert.equal(wrap.wrapup.scoringStatus, 'unscored');
 
+    const measuredWrapP = waitForMessage(hostWs, (m) => m.type === 'SONG_WRAPUP' && m.wrapup.scoringStatus === 'measured');
+    hostWs.send(JSON.stringify({ type: 'SONG_WRAPUP', pitchAccuracy: 91, pitchSamplesTotal: 24, pitchSamplesHit: 22, heatmap: [91, 90] }));
+    const measuredWrap = await measuredWrapP;
+    assert.equal(measuredWrap.wrapup.pitchAccuracy, 91);
+    assert.equal(measuredWrap.wrapup.pitchSamplesTotal, 24);
+    assert.equal(measuredWrap.wrapup.pitchSamplesHit, 22);
+
     const defaultRecap = await (await fetch(`${baseUrl}/api/recap/SAFE`)).json();
     assert.equal(defaultRecap.history[0].score, null);
-    assert.equal(defaultRecap.history[0].pitchAccuracy, null);
-    assert.equal(defaultRecap.superlatives.some((award) => award.award === 'Pitch Perfectionist'), false);
+    const measuredEntry = defaultRecap.history.find((entry) => entry.scoringStatus === 'measured');
+    assert.ok(measuredEntry);
+    assert.equal(measuredEntry.pitchAccuracy, 91);
+    assert.equal(measuredEntry.pitchSamplesTotal, 24);
     const defaultBattle = await (await fetch(`${baseUrl}/api/battle`)).json();
     assert.equal(defaultBattle.topPerformances.length, 0);
 

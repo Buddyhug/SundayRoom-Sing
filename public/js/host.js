@@ -849,6 +849,8 @@
     };
     if (pitchSamplesTotal > 10) {
       payload.pitchAccuracy = Math.round((pitchSamplesHit / pitchSamplesTotal) * 100);
+      payload.pitchSamplesTotal = pitchSamplesTotal;
+      payload.pitchSamplesHit = pitchSamplesHit;
       payload.heatmap = pitchBins.map((sum, idx) =>
         pitchBinCounts[idx] > 0 ? Math.round(sum / pitchBinCounts[idx]) : null
       );

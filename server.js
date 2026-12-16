@@ -104,7 +104,7 @@ const WS_ACTION_FIELDS = Object.freeze({
   REMOVE_QUEUED_SONG: ['queueId'],
   PLAYBACK_UPDATE: ['revision', 'isPlaying', 'positionSec'],
   ADVANCE_SONG: ['skipRecord'],
-  SONG_WRAPUP: ['score', 'hype', 'pitchAccuracy', 'heatmap', 'vocalTwin'],
+  SONG_WRAPUP: ['score', 'hype', 'pitchAccuracy', 'pitchSamplesTotal', 'pitchSamplesHit', 'heatmap', 'vocalTwin'],
   REACTION_BURST: ['emoji', 'from'],
   SET_VIBE: ['vibe'],
   TOGGLE_APPROVAL: ['enabled'],
@@ -235,6 +235,8 @@ function validateWsMessage(msg) {
     ['score', 0, 100, true],
     ['hype', 0, 100, true],
     ['pitchAccuracy', 0, 100, true],
+    ['pitchSamplesTotal', 0, 100000, true],
+    ['pitchSamplesHit', 0, 100000, true],
     ['preferredTempo', 0.7, 1.4, false],
     ['preferredKey', -6, 6, true]
   ]) {
@@ -314,6 +316,8 @@ function validateWsMessage(msg) {
         || msg.heatmap.some((sample) => sample !== null && (!Number.isFinite(sample) || sample < 0 || sample > 100)))) {
         return 'Heatmap must contain at most 16 samples between 0 and 100.';
       }
+      if (Number.isInteger(msg.pitchSamplesHit) && Number.isInteger(msg.pitchSamplesTotal)
+        && msg.pitchSamplesHit > msg.pitchSamplesTotal) return 'Pitch hits cannot exceed total pitch samples.';
       if (hasOwn(msg, 'vocalTwin') && msg.vocalTwin !== null && (typeof msg.vocalTwin !== 'object' || Array.isArray(msg.vocalTwin))) return 'Vocal Twin data must be an object.';
       if (msg.vocalTwin && typeof msg.vocalTwin === 'object') {
         for (const field of Object.keys(msg.vocalTwin)) {
@@ -1356,6 +1360,8 @@ function publicHistoryEntry(entry) {
     pitchAccuracy: entry.pitchAccuracy === null || entry.pitchAccuracy === undefined
       ? null
       : publicNumber(entry.pitchAccuracy, 0, 100, null),
+    pitchSamplesTotal: publicNumber(entry.pitchSamplesTotal, 0, 100000, 0),
+    pitchSamplesHit: publicNumber(entry.pitchSamplesHit, 0, 100000, 0),
     heatmap: Array.isArray(entry.heatmap)
       ? entry.heatmap.slice(0, 16).map((value) => value === null ? null : publicNumber(value, 0, 100, null))
       : [],
@@ -2969,10 +2975,13 @@ function createServerInstance(options = {}) {
           const hype = allowUnverifiedScoring
             ? Math.max(0, Math.min(100, Math.round(Number(msg.hype ?? room.hype ?? 80))))
             : Math.max(0, Math.min(100, Math.round(Number(room.hype ?? 50))));
-          const pitchAccuracy = allowUnverifiedScoring
+          const pitchSamplesTotal = Number.isInteger(msg.pitchSamplesTotal) ? msg.pitchSamplesTotal : 0;
+          const pitchSamplesHit = Number.isInteger(msg.pitchSamplesHit) ? msg.pitchSamplesHit : 0;
+          const measuredPitch = pitchSamplesTotal > 10 && Number.isFinite(msg.pitchAccuracy);
+          const pitchAccuracy = allowUnverifiedScoring || measuredPitch
             ? Math.max(0, Math.min(100, Math.round(Number(msg.pitchAccuracy ?? 82))))
             : null;
-          const heatmap = allowUnverifiedScoring && Array.isArray(msg.heatmap) ? msg.heatmap.slice(0, 16) : [];
+          const heatmap = (allowUnverifiedScoring || measuredPitch) && Array.isArray(msg.heatmap) ? msg.heatmap.slice(0, 16) : [];
           const vocalTwin = allowUnverifiedScoring && msg.vocalTwin && typeof msg.vocalTwin === 'object'
             ? {
                 name: sanitizeText(msg.vocalTwin.name || 'Arena Powerhouse', 48),
@@ -2992,9 +3001,11 @@ function createServerInstance(options = {}) {
             score,
             hype,
             pitchAccuracy,
+            pitchSamplesTotal,
+            pitchSamplesHit,
             heatmap,
             vocalTwin,
-            scoringStatus: allowUnverifiedScoring ? 'legacy-unverified' : 'unscored',
+            scoringStatus: allowUnverifiedScoring ? 'legacy-unverified' : (measuredPitch ? 'measured' : 'unscored'),
             autoEncore: hype >= 90,
             completedAt: new Date().toISOString()
           };

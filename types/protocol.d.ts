@@ -89,7 +89,7 @@ export type ClientMessage =
   | (ClientMessageBase & { type: 'REMOVE_QUEUED_SONG'; queueId: string })
   | (ClientMessageBase & { type: 'PLAYBACK_UPDATE'; revision?: number; isPlaying?: boolean; positionSec?: number })
   | (ClientMessageBase & { type: 'ADVANCE_SONG'; skipRecord?: boolean })
-  | (ClientMessageBase & { type: 'SONG_WRAPUP'; score?: number; hype?: number; pitchAccuracy?: number; heatmap?: Array<number | null>; vocalTwin?: { name?: string; matchPct?: number } | null })
+  | (ClientMessageBase & { type: 'SONG_WRAPUP'; score?: number; hype?: number; pitchAccuracy?: number; pitchSamplesTotal?: number; pitchSamplesHit?: number; heatmap?: Array<number | null>; vocalTwin?: { name?: string; matchPct?: number } | null })
   | (ClientMessageBase & { type: 'REACTION_BURST'; emoji?: string; from?: string })
   | (ClientMessageBase & { type: 'SET_VIBE'; vibe: RoomVibe })
   | (ClientMessageBase & { type: 'TOGGLE_APPROVAL'; enabled?: boolean })
@@ -220,6 +220,8 @@ export interface PerformanceWrapup {
   score: number | null;
   hype: number;
   pitchAccuracy: number | null;
+  pitchSamplesTotal: number;
+  pitchSamplesHit: number;
   heatmap: Array<number | null>;
   vocalTwin: { name: string; matchPct: number } | null;
   scoringStatus: ScoringStatus;
