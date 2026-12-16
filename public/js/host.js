@@ -1541,6 +1541,11 @@
         button.disabled = false;
         button.textContent = '15s Highlight · Stage + Audio';
         toast('Composed Highlight .webm clip downloaded!');
+      }, (err) => {
+        isHighlightRecording = false;
+        button.disabled = false;
+        button.textContent = '15s Highlight · Stage + Audio';
+        toast(err.message);
       });
     } catch (err) {
       isHighlightRecording = false;

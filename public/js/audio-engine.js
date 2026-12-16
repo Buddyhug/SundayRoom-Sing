@@ -1023,7 +1023,7 @@
     /**
      * 15-second Highlight Clip .webm recorder (stage canvas + mixed Web Audio)
      */
-    recordHighlightClip(canvasEl, durationMs = 15000, onComplete) {
+    recordHighlightClip(canvasEl, durationMs = 15000, onComplete, onError) {
       this.ensureContext();
       if (this.highlightRecorder && this.highlightRecorder.state !== 'inactive') {
         throw new Error('A highlight recording is already in progress.');
@@ -1063,6 +1063,7 @@
       } catch {
         throw new Error('This browser cannot record a compatible WebM highlight.');
       }
+      let recordingFailed = false;
       this.highlightRecorder.ondataavailable = (e) => {
         if (e.data.size > 0) this.highlightChunks.push(e.data);
       };
@@ -1073,6 +1074,7 @@
           this.highlightStopTimer = null;
         }
         const blob = new Blob(this.highlightChunks, { type: recorder.mimeType || 'video/webm' });
+        if (recordingFailed) return;
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -1082,6 +1084,16 @@
         videoTracks.forEach((track) => track.stop());
         if (this.highlightRecorder === recorder) this.highlightRecorder = null;
         if (onComplete) onComplete();
+      };
+      recorder.onerror = () => {
+        recordingFailed = true;
+        if (this.highlightStopTimer) {
+          clearTimeout(this.highlightStopTimer);
+          this.highlightStopTimer = null;
+        }
+        videoTracks.forEach((track) => track.stop());
+        if (this.highlightRecorder === recorder) this.highlightRecorder = null;
+        if (onError) onError(new Error('The browser stopped the highlight recorder unexpectedly.'));
       };
       try {
         recorder.start();

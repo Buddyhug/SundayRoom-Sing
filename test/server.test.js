@@ -693,6 +693,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(audioEngineJs, /highlightStopTimer/);
   assert.match(audioEngineJs, /A highlight recording is already in progress/);
   assert.match(audioEngineJs, /durationMs < 1000 \|\| durationMs > 60000/);
+  assert.match(audioEngineJs, /onError/);
+  assert.match(hostJs, /toast\(err\.message\)/);
   assert.match(audioEngineJs, /videoTracks\.forEach/);
   assert.match(protocolDts, /export type ClientMessage =/);
   assert.match(protocolDts, /type: 'PLAYBACK_UPDATE'/);
