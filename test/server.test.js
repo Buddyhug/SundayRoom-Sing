@@ -619,6 +619,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   const nativeContractCheck = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'check-native-contract.mjs'), 'utf8');
   assert.match(nativeContractCheck, /Android phone client/);
   assert.match(nativeContractCheck, /Apple TV client/);
+  assert.match(nativeContractCheck, /must not assume localhost/);
   const nativeArtifactCheck = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'check-native-artifacts.mjs'), 'utf8');
   assert.match(nativeArtifactCheck, /Android phone\/tablet/);
   assert.match(nativeArtifactCheck, /Android TV/);

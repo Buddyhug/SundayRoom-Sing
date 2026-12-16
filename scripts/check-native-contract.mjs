@@ -13,6 +13,7 @@ const checks = [
 for (const [label, relativePath, requiredTokens] of checks) {
   const filePath = path.join(root, relativePath);
   const source = fs.readFileSync(filePath, 'utf8');
+  if (/localhost/i.test(source)) throw new Error(`${label} must not assume localhost on a physical device.`);
   const missing = requiredTokens.filter((token) => !source.includes(token));
   if (missing.length) throw new Error(`${label} is missing contract token(s): ${missing.join(', ')}`);
   console.log(`${label}: shared readiness/session contract present.`);
