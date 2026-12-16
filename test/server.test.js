@@ -511,6 +511,9 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(hostHtml, /id="btn-ytdlp-cancel"/);
   assert.match(hostJs, /method: 'DELETE'/);
   assert.match(hostJs, /job\.status === 'cancelled'/);
+  assert.match(hostHtml, /id="btn-youtube-search"/);
+  assert.match(hostJs, /api\/downloader\/search\?q=/);
+  assert.match(guestJs, /btn-guest-youtube-search/);
   assert.match(singJs, /devicechange/);
   assert.match(singJs, /let deviceIssue = false/);
   assert.match(singJs, /const deviceIssueMessages = \[\]/);
@@ -891,6 +894,8 @@ test('End-to-end stem separation API splits stereo WAV into playable vocals & in
 
     const deniedDownloadStatus = await fetch(`${baseUrl}/api/downloader/fake-job`);
     assert.equal(deniedDownloadStatus.status, 401);
+    const deniedYouTubeSearch = await fetch(`${baseUrl}/api/downloader/search?q=holiday%20song`);
+    assert.equal(deniedYouTubeSearch.status, 401);
 
     const deniedStem = await fetch(`${baseUrl}/api/stems/separate`, {
       method: 'POST',

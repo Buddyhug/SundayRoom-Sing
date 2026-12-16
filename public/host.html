@@ -734,6 +734,11 @@
             <input type="text" id="ytdlp-input" placeholder="Search karaoke or paste URL..." />
             <button id="btn-ytdlp-fetch" class="btn btn-sm btn-gold">Get</button>
           </div>
+          <div class="flex gap-xs mt-sm">
+            <button id="btn-youtube-search" class="btn btn-sm" type="button">Search YouTube</button>
+            <span class="text-xs text-dim">Results download locally; no YouTube player or feed ads are used.</span>
+          </div>
+          <div id="youtube-search-results" class="mt-sm" aria-live="polite"></div>
           <div class="flex items-center gap-xs mt-sm">
             <div class="text-xs text-dim" id="ytdlp-progress-label">Caches video directly into your PC's songs/ library.</div>
             <button id="btn-ytdlp-cancel" class="btn btn-sm btn-coral hidden" type="button">Cancel</button>

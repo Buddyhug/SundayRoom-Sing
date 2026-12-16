@@ -1614,6 +1614,34 @@
   });
 
   // On-Demand yt-dlp Downloader
+  function renderYouTubeResults(container, results, inputEl) {
+    if (!container) return;
+    container.innerHTML = results.length ? results.map((result) => `
+      <button type="button" class="btn btn-sm btn-ghost" data-youtube-url="${encodeURIComponent(result.url)}" style="display:block;width:100%;text-align:left;margin-top:4px;">${escapeHtml(result.title)}${result.uploader ? ` · ${escapeHtml(result.uploader)}` : ''}</button>`).join('') : '<div class="text-xs text-dim">No YouTube results found.</div>';
+    container.querySelectorAll('[data-youtube-url]').forEach((button) => button.addEventListener('click', () => {
+      inputEl.value = decodeURIComponent(button.dataset.youtubeUrl || '');
+      container.innerHTML = '<div class="text-xs text-dim">Selected result. Press Get to download and queue it.</div>';
+      inputEl.focus();
+    }));
+  }
+
+  document.getElementById('btn-youtube-search')?.addEventListener('click', async () => {
+    const inputEl = document.getElementById('ytdlp-input');
+    const container = document.getElementById('youtube-search-results');
+    const query = (inputEl?.value || '').trim();
+    if (!query) return toast('Enter a song or artist to search YouTube');
+    container.textContent = 'Searching YouTube…';
+    try {
+      const res = await fetch(`/api/downloader/search?q=${encodeURIComponent(query)}`, { headers: { 'X-SundayRoom-Session': sessionToken } });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'YouTube search failed');
+      renderYouTubeResults(container, data.results || [], inputEl);
+    } catch (error) {
+      container.textContent = error.message;
+      toast(error.message);
+    }
+  });
+
   async function checkYtDlpStatus() {
     const badge = document.getElementById('ytdlp-status-badge');
     if (!badge) return;

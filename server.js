@@ -1765,6 +1765,19 @@ function createServerInstance(options = {}) {
     res.json({ ...downloader.getStatus(), enabled: enableExperimentalFeatures });
   });
 
+  app.get('/api/downloader/search', async (req, res) => {
+    if (!enableExperimentalFeatures) {
+      return res.status(404).json({ error: 'YouTube search is disabled until host-approved media import is configured.' });
+    }
+    const session = sessions.verify(req.get('x-sundayroom-session'));
+    if (!session || !['host', 'guest'].includes(session.role) || !state.rooms.has(session.roomCode)) {
+      return res.status(401).json({ error: 'A valid room session is required for YouTube search.' });
+    }
+    const out = await downloader.searchYouTube(req.query.q);
+    if (out.error) return res.status(out.statusCode || 400).json({ error: out.error });
+    res.json({ results: out.results, playback: 'local-download' });
+  });
+
   app.post('/api/downloader/fetch', async (req, res) => {
     if (!enableExperimentalFeatures) {
       return res.status(404).json({ error: 'Downloader is disabled until host-approved media import is configured.' });

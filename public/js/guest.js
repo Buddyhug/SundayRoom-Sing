@@ -373,6 +373,29 @@
   });
 
   // Guest yt-dlp Song Downloader
+  document.getElementById('btn-guest-youtube-search')?.addEventListener('click', async () => {
+    const inputEl = document.getElementById('guest-ytdlp-input');
+    const container = document.getElementById('guest-youtube-search-results');
+    const query = (inputEl?.value || '').trim();
+    if (!query) return toast('Enter a song or artist to search YouTube');
+    container.textContent = 'Searching YouTube…';
+    try {
+      const res = await fetch(`/api/downloader/search?q=${encodeURIComponent(query)}`, { headers: { 'X-SundayRoom-Session': sessionToken } });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'YouTube search failed');
+      container.innerHTML = (data.results || []).length ? data.results.map((result) => `
+        <button type="button" class="btn btn-sm btn-ghost" data-youtube-url="${encodeURIComponent(result.url)}" style="display:block;width:100%;text-align:left;margin-top:4px;">${escapeHtml(result.title)}${result.uploader ? ` · ${escapeHtml(result.uploader)}` : ''}</button>`).join('') : '<div class="text-xs text-dim">No YouTube results found.</div>';
+      container.querySelectorAll('[data-youtube-url]').forEach((button) => button.addEventListener('click', () => {
+        inputEl.value = decodeURIComponent(button.dataset.youtubeUrl || '');
+        container.innerHTML = '<div class="text-xs text-dim">Selected result. Press Get to request it.</div>';
+        inputEl.focus();
+      }));
+    } catch (error) {
+      container.textContent = error.message;
+      toast(error.message);
+    }
+  });
+
   async function checkGuestYtDlp() {
     const badge = document.getElementById('guest-ytdlp-badge');
     if (!badge) return;
