@@ -469,6 +469,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   const androidBuild = fs.readFileSync(path.join(__dirname, '..', 'androidtv', 'app', 'build.gradle.kts'), 'utf8');
   const androidManifest = fs.readFileSync(path.join(__dirname, '..', 'androidtv', 'app', 'src', 'main', 'AndroidManifest.xml'), 'utf8');
   const androidClient = fs.readFileSync(path.join(__dirname, '..', 'androidtv', 'app', 'src', 'main', 'java', 'com', 'buddyhug', 'sundayroomsing', 'tv', 'RoomStageClient.java'), 'utf8');
+  const androidPhoneClient = fs.readFileSync(path.join(__dirname, '..', 'android', 'app', 'src', 'main', 'java', 'com', 'buddyhug', 'sundayroomsing', 'android', 'RoomClient.java'), 'utf8');
   assert.match(singHtml, /\/js\/cdg-player\.js/);
   assert.match(singHtml, /\/js\/audio-engine\.js/);
   assert.match(singHtml, /\/js\/vocal-range\.js/);
@@ -577,11 +578,14 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(androidClient, /STAGE_JOIN/);
   assert.match(androidClient, /PLAYBACK_STATE/);
   assert.match(androidClient, /scheduleReconnect/);
+  assert.match(androidClient, /if \(socket != null\) socket\.cancel\(\)/);
+  assert.match(androidPhoneClient, /playbackRevision = -1/);
   assert.match(androidClient, /Math\.min\(30000L/);
   assert.match(androidClient, /reconnectScheduled/);
   assert.match(androidClient, /void disconnect\(\)/);
   assert.match(androidClient, /remove\("session"\)/);
   assert.match(androidClient, /refresh stage session/);
+  assert.match(androidClient, /if \(socket != null\) socket\.cancel\(\)/);
   assert.match(androidClient, /check the host URL, Windows firewall, and private LAN/);
   assert.match(serverSource, /const HOST_ONLY_COMMANDS = new Set/);
   assert.match(serverSource, /'ADVANCE_SONG'/);

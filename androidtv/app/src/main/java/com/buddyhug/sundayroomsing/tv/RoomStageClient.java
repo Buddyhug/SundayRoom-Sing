@@ -75,6 +75,8 @@ final class RoomStageClient {
         reconnectAttempt = 0;
         connectionGeneration++;
         handler.removeCallbacksAndMessages(null);
+        if (socket != null) socket.cancel();
+        socket = null;
         open(connectionGeneration);
     }
 

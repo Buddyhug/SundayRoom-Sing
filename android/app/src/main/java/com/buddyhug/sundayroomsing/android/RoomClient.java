@@ -68,12 +68,17 @@ final class RoomClient {
         name = displayName.trim().isEmpty() ? "Singer" : displayName.trim();
         action = requestedAction;
         String savedRoom = preferences.getString("roomCode", "");
-        if (!room.equals(savedRoom)) preferences.edit().remove("sessionToken").apply();
+        if (!room.equals(savedRoom)) {
+            preferences.edit().remove("sessionToken").apply();
+            playbackRevision = -1;
+        }
         preferences.edit().putString("roomCode", room).apply();
         reconnectEnabled = true;
         reconnectAttempt = 0;
         generation++;
         handler.removeCallbacksAndMessages(null);
+        if (socket != null) socket.cancel();
+        socket = null;
         open(generation);
     }
 
