@@ -38,6 +38,7 @@ export type ClientMessageType =
   | 'TOGGLE_ACAPPELLA'
   | 'TOGGLE_SIP'
   | 'TOGGLE_BILINGUAL'
+  | 'TOGGLE_CROWD_EVENTS'
   | 'CROWD_EVENT'
   | 'ROLE_SWAP'
   | 'BATTLE_VOTE'
@@ -103,6 +104,7 @@ export type ClientMessage =
   | (ClientMessageBase & { type: 'TOGGLE_ACAPPELLA'; enabled?: boolean })
   | (ClientMessageBase & { type: 'TOGGLE_SIP'; enabled?: boolean })
   | (ClientMessageBase & { type: 'TOGGLE_BILINGUAL'; enabled?: boolean })
+  | (ClientMessageBase & { type: 'TOGGLE_CROWD_EVENTS'; enabled?: boolean })
   | (ClientMessageBase & { type: 'CROWD_EVENT'; event: CrowdEventType; from?: string; payload?: Record<string, unknown> | null })
   | (ClientMessageBase & { type: 'ROLE_SWAP' })
   | (ClientMessageBase & { type: 'BATTLE_VOTE'; team: 'A' | 'B' })
@@ -234,6 +236,7 @@ export interface RoomSettings {
   acappella: boolean;
   sipCue: boolean;
   bilingual: boolean;
+  crowdEventsEnabled: boolean;
 }
 
 export interface RoomState {

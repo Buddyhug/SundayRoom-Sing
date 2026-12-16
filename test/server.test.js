@@ -684,6 +684,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(protocolDts, /export type ClientMessage =/);
   assert.match(protocolDts, /type: 'PLAYBACK_UPDATE'/);
   assert.match(protocolDts, /type: 'PHONE_MIC_SIGNAL'/);
+  assert.match(protocolDts, /type: 'TOGGLE_CROWD_EVENTS'/);
   assert.doesNotMatch(hostJs, /Math\.floor\(78 \+ Math\.random/);
   assert.doesNotMatch(hostJs, /Math\.floor\(68 \+ Math\.random/);
   assert.match(singJs, /state\.room\?\.playback\?\.isPlaying/);
