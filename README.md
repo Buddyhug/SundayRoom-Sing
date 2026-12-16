@@ -17,7 +17,7 @@ Progress updates use hierarchical numeric labels so each milestone can be tracke
 
 Every repository verification and Android TV build must print the active checkpoint first. Run `npm run roadmap:checkpoint` directly to display it without starting a build; update `scripts/roadmap-checkpoint.mjs` whenever a gate changes.
 
-- **Current:** `3.0.3` — Android LAN acceptance passes on two independent phone emulators with shared room and playback state.
+- **Current:** `3.0.4` — Native queue readiness and room-error handling pass after live two-device Android acceptance.
 - **Completed:** `1.1.0` server/session baseline, `1.2.0` host/guest room isolation, `1.3.0` queue and playback contracts, `1.4.0` local media and lyric surface, `1.5.0` signed native-TV stage sessions.
 - **Completed:** `1.6.0` Android TV/Shield read-only stage validated against live `KVCV`, including remote focus, connection test, signed stage join, room state, lyrics, and connected status.
 - **Completed:** `1.7.1` reconnect, authorized playback, and guest-permission checks pass together across two phones and the browser host.
@@ -25,7 +25,8 @@ Every repository verification and Android TV build must print the active checkpo
 - **Completed:** `2.0.1` host seeking updates the authoritative playback clock while keeping lyrics and CD+G synchronized.
 - **Completed:** `3.0.1` microphone permissions and unsupported output routing report truthful, recoverable device states.
 - **Completed:** `3.0.2` soundcheck persistence, disconnected-device recovery, Android setup replacement behavior, and playback failure recovery.
-- **Next:** `3.0.4` continue the sound and device-readiness implementation batch.
+- **Completed:** `3.0.3` Android LAN acceptance passes on two independent phone emulators with shared room and playback state.
+- **Next:** `3.0.5` continue the sound and device-readiness implementation batch.
 - **Remaining milestones:** `2` complete karaoke playback, `3` sound and AI, `4` party and arcade, `5` recap/recording/road trip, `6` packaging/deployment, `7` original SundayRoom vision, `8.0.0` release hardening and final acceptance.
 
 ### Native App Expansion Track
