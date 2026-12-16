@@ -9,8 +9,8 @@ test('roadmap checkpoint output keeps hierarchical labels and final target', () 
 
   assert.match(output, /Current: \d+(?:\.\d+)+/);
   assert.match(output, /Completed gate: \d+(?:\.\d+)+/);
-  assert.match(output, /Current: 3\.0\.6/);
-  assert.match(output, /Completed gate: 3\.0\.5/);
-  assert.match(output, /Next acceptance: 3\.0\.7/);
+  assert.match(output, /Current: 3\.0\.7/);
+  assert.match(output, /Completed gate: 3\.0\.6/);
+  assert.match(output, /Next acceptance: 3\.0\.8/);
   assert.match(output, /8\.0\.0/);
 });
