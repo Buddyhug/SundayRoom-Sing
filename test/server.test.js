@@ -465,6 +465,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   const firewallScript = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'allow-sundayroom-firewall.ps1'), 'utf8');
   const androidLaunchScript = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'launch-sundayroom-androidtv.ps1'), 'utf8');
   const androidInstallScript = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'install-sundayroom-androidtv.ps1'), 'utf8');
+  const androidAcceptance = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'check-android-acceptance.ps1'), 'utf8');
   const androidBuild = fs.readFileSync(path.join(__dirname, '..', 'androidtv', 'app', 'build.gradle.kts'), 'utf8');
   const androidManifest = fs.readFileSync(path.join(__dirname, '..', 'androidtv', 'app', 'src', 'main', 'AndroidManifest.xml'), 'utf8');
   const androidClient = fs.readFileSync(path.join(__dirname, '..', 'androidtv', 'app', 'src', 'main', 'java', 'com', 'buddyhug', 'sundayroomsing', 'tv', 'RoomStageClient.java'), 'utf8');
@@ -553,6 +554,9 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(androidInstallScript, /platform-tools\\adb\.exe/);
   assert.match(androidInstallScript, /install -r/);
   assert.match(androidInstallScript, /ApkPath/);
+  assert.match(androidAcceptance, /regex\]::Escape\(\$RoomCode\)/);
+  assert.match(androidAcceptance, /matchedDevices/);
+  assert.match(androidAcceptance, /-join "`n"/);
   const healthScript = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'check-sundayroom-health.mjs'), 'utf8');
   const ciWorkflow = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'ci.yml'), 'utf8');
   assert.match(healthScript, /AbortController/);
