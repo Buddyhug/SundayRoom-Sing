@@ -747,7 +747,9 @@
       const mic1Removed = state.soundcheck.micId && !inputIds.has(state.soundcheck.micId);
       const mic2Removed = state.soundcheck.mic2Id && !inputIds.has(state.soundcheck.mic2Id);
       const outputRemoved = state.soundcheck.outputId && !outputIds.has(state.soundcheck.outputId);
+      let deviceIssue = false;
       if (mic1Removed || mic2Removed) {
+        deviceIssue = true;
         if (state.soundcheck.active) stopHostSoundcheck(true);
         if (mic1Removed) {
           state.soundcheck.micId = '';
@@ -760,12 +762,13 @@
         setHostSoundcheckStatus('A selected microphone was disconnected. Choose an available input and restart the muted check.');
       }
       if (outputRemoved) {
+        deviceIssue = true;
         state.soundcheck.outputId = '';
         localStorage.removeItem('karaoke_soundcheck_output');
         setHostSoundcheckStatus('The selected output was disconnected. Browser default output is selected.');
       }
       renderHostSoundcheckOptions();
-      if (!state.soundcheck.active) setHostSoundcheckStatus(state.soundcheck.devices.inputs.length ? 'Choose a mic, then start a muted level check.' : 'No microphone is visible yet. Grant mic access, then refresh devices.');
+      if (!deviceIssue && !state.soundcheck.active) setHostSoundcheckStatus(state.soundcheck.devices.inputs.length ? 'Choose a mic, then start a muted level check.' : 'No microphone is visible yet. Grant mic access, then refresh devices.');
     } catch (error) {
       setHostSoundcheckStatus(`Device list unavailable: ${error.message}`);
     }
