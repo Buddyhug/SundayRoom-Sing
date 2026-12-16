@@ -62,12 +62,13 @@ final class RoomClient {
             message.put("title", title);
             message.put("artist", artist);
             message.put("singerName", singerName);
+            pendingQueueTitle = title;
             if (socket.send(message.toString())) {
-                pendingQueueTitle = title;
                 listener.onStatus("Submitting song to the room…");
             } else {
                 connected = false;
                 roomReady = false;
+                pendingQueueTitle = "";
                 listener.onStatus("Song could not reach the room; reconnecting now");
             }
         } catch (Exception error) {
