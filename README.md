@@ -71,6 +71,8 @@ Build the Android TV debug APK from the repository root with `npm run androidtv:
 
 Run the focused roadmap checks with `npm run test:milestone1` and `npm run test:milestone2`; both commands print the active hierarchical checkpoint before testing. Labels may use as many numeric dot-separated levels as the implementation needs. Milestone 2's focused suite covers the Sing stage, local media, Enhanced LRC, and CD+G paths.
 
+After joining two Android clients to the same room, verify their live state with `npm run android:acceptance -- -RoomCode DSTA -SongTitle "Bohemian Rhapsody"`. Pass `-Serial emulator-5554 -Serial emulator-5556` when other Android devices, such as a Shield, are connected.
+
 To turn a Windows PC into an always-ready home LAN karaoke server:
 
 1. Double-click **`setup-windows-server.bat`** (or run `powershell -ExecutionPolicy Bypass -File setup-windows-server.ps1`).
