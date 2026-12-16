@@ -26,7 +26,7 @@
     dedication: '',
     partnerName: localStorage.getItem(`${storageKey}guest.partner`) || '',
     favoriteOnly: false,
-    playback: { startedAt: 0, mediaId: '', queueId: '', demo: false, lastSyncAt: 0, mediaError: '' },
+    playback: { startedAt: 0, mediaId: '', queueId: '', demo: false, autoStart: false, lastSyncAt: 0, mediaError: '' },
     phoneMic: { active: false, stream: null, context: null, source: null, analyser: null, timer: null, peer: null, audioEnabled: false },
     vocalRange: loadSavedVocalRange(),
     remoteMic: null,
@@ -227,14 +227,23 @@
         state.room = message.room;
         state.catalog = Array.isArray(message.catalog) ? message.catalog : state.catalog;
         state.library = Array.isArray(message.library) ? message.library : state.library;
-        if (previousQueueId !== (state.room?.nowPlaying?.queueId || '')) {
-          state.playback = { startedAt: 0, mediaId: '', queueId: '', demo: false, lastSyncAt: 0, mediaError: '' };
+        const nextQueueId = state.room?.nowPlaying?.queueId || '';
+        const shouldAutoStart = state.mode === 'host'
+          && state.playback.autoStart
+          && Boolean(previousQueueId)
+          && previousQueueId !== nextQueueId
+          && Boolean(nextQueueId);
+        if (previousQueueId !== nextQueueId) {
+          state.playback = { startedAt: 0, mediaId: '', queueId: '', demo: false, autoStart: false, lastSyncAt: 0, mediaError: '' };
         }
         if (state.room?.code) {
           state.code = state.room.code;
           localStorage.setItem(`${storageKey}${state.mode}.code`, state.code);
         }
         render();
+        if (shouldAutoStart) {
+          window.setTimeout(() => document.querySelector('[data-action="toggle-stage"]')?.click(), 0);
+        }
       }
       if (message.type === 'PLAYBACK_STATE' && state.room) {
         state.room.playback = message.playback;
@@ -957,6 +966,7 @@
     });
     audio.addEventListener('ended', () => {
       sendPlaybackUpdate(false, Number(audio.currentTime || 0));
+      state.playback.autoStart = true;
       send({ type: 'ADVANCE_SONG' });
       updateStageControls();
       updateStageClock();
