@@ -803,6 +803,19 @@
     hostSoundcheckTimer = window.setTimeout(updateHostSoundcheckMeter, 120);
   }
 
+  function describeMicrophoneError(error) {
+    if (error?.name === 'NotAllowedError' || error?.name === 'SecurityError') {
+      return 'Microphone permission was denied. Allow microphone access for this page, then try again.';
+    }
+    if (error?.name === 'NotFoundError' || error?.name === 'OverconstrainedError') {
+      return 'The selected microphone is unavailable. Refresh devices and choose another input.';
+    }
+    if (error?.name === 'NotReadableError' || error?.name === 'AbortError') {
+      return 'The microphone is busy or unavailable to the browser. Close other audio apps and try again.';
+    }
+    return `Microphone unavailable: ${error?.message || 'the browser rejected the request.'}`;
+  }
+
   function stopHostSoundcheck(silent = false) {
     if (hostSoundcheckTimer) window.clearTimeout(hostSoundcheckTimer);
     hostSoundcheckTimer = null;
@@ -855,7 +868,7 @@
       engine.disableMicrophone();
       engine.setMicMuted(true);
       state.soundcheck.active = false;
-      setHostSoundcheckStatus(`Microphone unavailable: ${error.message}`);
+      setHostSoundcheckStatus(describeMicrophoneError(error));
       updateHostSoundcheckPanel();
     }
   }
@@ -882,7 +895,7 @@
         setHostSoundcheckStatus(`Microphone changed. ${mic2Active ? 'Mic 1 and Mic 2' : 'Mic 1'} are metered with output monitoring muted.`);
       } catch (error) {
         stopHostSoundcheck(true);
-        setHostSoundcheckStatus(`Microphone unavailable: ${error.message}`);
+        setHostSoundcheckStatus(describeMicrophoneError(error));
         updateHostSoundcheckPanel();
       }
     });

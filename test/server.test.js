@@ -609,6 +609,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(singJs, /data-action="toggle-stage"/);
   assert.match(singJs, /data-stage-seek/);
   assert.match(singJs, /audio\.currentTime = position/);
+  assert.match(singJs, /Microphone permission was denied/);
+  assert.match(singJs, /selected microphone is unavailable/);
   assert.match(singJs, /data-action=\"queue-setlist\"/);
   assert.match(singJs, /type: 'IMPORT_PLAYLIST'/);
   assert.match(singJs, /data-filter-key=\"language\"/);
