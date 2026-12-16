@@ -1343,15 +1343,23 @@
   });
 
   document.getElementById('btn-sync-beeps')?.addEventListener('click', () => {
-    audio.playSyncTestBeeps((beat, total) => {
-      showCrowdBanner(beat < total ? `SYNC TEST BEAT ${beat} / ${total}` : 'SYNC HIT! Adjust Lyric Offset until the stage and singer agree.');
-    });
+    try {
+      audio.playSyncTestBeeps((beat, total) => {
+        showCrowdBanner(beat < total ? `SYNC TEST BEAT ${beat} / ${total}` : 'SYNC HIT! Adjust Lyric Offset until the stage and singer agree.');
+      });
+    } catch (error) {
+      toast(`Sync test unavailable: ${error.message}`);
+    }
   });
 
   document.getElementById('voice-fx-select').addEventListener('change', (e) => {
-    audio.ensureContext();
-    audio.setVoiceFx(e.target.value);
-    toast(`Voice FX: ${e.target.value}`);
+    try {
+      audio.ensureContext();
+      audio.setVoiceFx(e.target.value);
+      toast(`Voice FX: ${e.target.value}`);
+    } catch (error) {
+      toast(`Voice FX unavailable: ${error.message}`);
+    }
   });
   document.getElementById('mic-vol-slider').addEventListener('input', (e) => {
     audio.setMonitorVolume(e.target.value);
@@ -1416,9 +1424,13 @@
 
   // Warm-up, Ghost Duet, Highlight Clip, AR Camera
   document.getElementById('btn-warmup').addEventListener('click', () => {
-    audio.playWarmupScale((step, done) => {
-      showCrowdBanner(done ? 'Warm-Up Complete — Ready to Sing!' : `Vocal Warm-Up: Sing ${step.note} (${Math.round(step.hz)} Hz)`);
-    });
+    try {
+      audio.playWarmupScale((step, done) => {
+        showCrowdBanner(done ? 'Warm-Up Complete — Ready to Sing!' : `Vocal Warm-Up: Sing ${step.note} (${Math.round(step.hz)} Hz)`);
+      });
+    } catch (error) {
+      toast(`Warm-up unavailable: ${error.message}`);
+    }
   });
 
   document.getElementById('btn-ghost-rec').addEventListener('click', (e) => {
