@@ -565,6 +565,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(androidInstallScript, /ApkPath/);
   assert.match(androidAcceptance, /regex\]::Escape\(\$RoomCode\)/);
   assert.match(androidAcceptance, /matchedDevices/);
+  assert.match(androidAcceptance, /after 3 UI dump attempts/);
   assert.match(androidTvAcceptance, /uiautomator dump/);
   assert.match(androidTvAcceptance, /read-only stage\|Playback live\|Stage connected/);
   assert.match(androidAcceptance, /-join "`n"/);

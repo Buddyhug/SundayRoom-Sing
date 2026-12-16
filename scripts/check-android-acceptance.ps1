@@ -19,10 +19,20 @@ if ($Serial.Count -lt 2) {
 }
 
 $matchedDevices = 0
+function Get-WindowXml([string]$device, [string]$path) {
+  for ($attempt = 1; $attempt -le 3; $attempt++) {
+    & $adb -s $device shell rm -f $path *> $null
+    & $adb -s $device shell uiautomator dump $path *> $null
+    if ($LASTEXITCODE -eq 0) {
+      $xml = (& $adb -s $device shell cat $path) -join "`n"
+      if ($xml) { return $xml }
+    }
+    Start-Sleep -Milliseconds 500
+  }
+  throw "Could not inspect Android device $device after 3 UI dump attempts."
+}
 foreach ($device in $Serial) {
-  & $adb -s $device shell uiautomator dump /sdcard/sundayroom-window.xml *> $null
-  if ($LASTEXITCODE -ne 0) { throw "Could not inspect Android device $device." }
-  $xml = (& $adb -s $device shell cat /sdcard/sundayroom-window.xml) -join "`n"
+  $xml = Get-WindowXml $device '/sdcard/sundayroom-window.xml'
   if ($xml -notmatch ("Room\s+" + [regex]::Escape($RoomCode))) {
     throw "Device $device is not joined to room $RoomCode."
   }
