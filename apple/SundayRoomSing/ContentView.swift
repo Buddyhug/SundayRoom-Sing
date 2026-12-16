@@ -24,6 +24,8 @@ struct ContentView: View {
                         .accessibilityLabel("Join SundayRoom as a guest")
                     Button("Host Room") { host() }
                         .accessibilityLabel("Create a SundayRoom host room")
+                    Button("Queue Demo Song") { client.queueDemoSong() }
+                        .accessibilityLabel("Queue a demo song in SundayRoom")
                     Button("Disconnect", role: .destructive) {
                         client.disconnect()
                         status = "Disconnected"

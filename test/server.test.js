@@ -607,6 +607,9 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(appleRoomClient, /HOST_CREATE_ROOM/);
   const appleContentView = fs.readFileSync(path.join(__dirname, '..', 'apple', 'SundayRoomSing', 'ContentView.swift'), 'utf8');
   assert.match(appleContentView, /Button\("Host Room"\)/);
+  assert.match(appleContentView, /Button\("Queue Demo Song"\)/);
+  assert.match(appleRoomClient, /func queueDemoSong/);
+  assert.match(appleRoomClient, /QUEUE_SONG/);
   assert.match(appleRoomClient, /Room is no longer available\. Re-enter the room details/);
   assert.match(appleRoomClient, /reconnectEnabled = false/);
   const tvRoomClient = fs.readFileSync(path.join(__dirname, '..', 'tvos', 'SundayRoomSingTV', 'RoomClient.swift'), 'utf8');

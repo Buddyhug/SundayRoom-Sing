@@ -47,6 +47,18 @@ final class RoomClient: NSObject {
         checkReadiness(generation)
     }
 
+    func queueDemoSong() {
+        guard task != nil else {
+            onStatus?("Join a room before queueing a song.")
+            return
+        }
+        sendPayload([
+            "type": "QUEUE_SONG",
+            "songId": "party-in-the-usa",
+            "singerName": singerName
+        ], failurePrefix: "Queue error")
+    }
+
     func disconnect() {
         reconnectEnabled = false
         generation = UUID()
@@ -117,10 +129,15 @@ final class RoomClient: NSObject {
         var payload: [String: Any] = ["type": requestedAction]
         if !roomCode.isEmpty { payload["code"] = roomCode }
         if requestedAction == "GUEST_JOIN" { payload["name"] = singerName }
-        if let token = defaults.string(forKey: "sessionToken"), !token.isEmpty { payload["sessionToken"] = token }
-        guard let data = try? JSONSerialization.data(withJSONObject: payload), let text = String(data: data, encoding: .utf8) else { return }
+        sendPayload(payload, failurePrefix: "Join error")
+    }
+
+    private func sendPayload(_ payload: [String: Any], failurePrefix: String) {
+        var enriched = payload
+        if let token = defaults.string(forKey: "sessionToken"), !token.isEmpty { enriched["sessionToken"] = token }
+        guard let data = try? JSONSerialization.data(withJSONObject: enriched), let text = String(data: data, encoding: .utf8) else { return }
         task?.send(.string(text)) { [weak self] error in
-            if let error { self?.onStatus?("Join error: \(error.localizedDescription)") }
+            if let error { self?.onStatus?("\(failurePrefix): \(error.localizedDescription)") }
         }
     }
 
