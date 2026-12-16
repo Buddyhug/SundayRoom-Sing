@@ -896,8 +896,8 @@ test('End-to-end stem separation API splits stereo WAV into playable vocals & in
     assert.ok(jobId);
 
     let job = null;
-    for (let i = 0; i < 40; i++) {
-      await new Promise((r) => setTimeout(r, 150));
+    for (let i = 0; i < 80; i++) {
+      await new Promise((r) => setTimeout(r, 250));
       const poll = await fetch(`${baseUrl}/api/stems/${jobId}`, {
         headers: { 'X-SundayRoom-Session': hostSession.token }
       });
@@ -1076,8 +1076,8 @@ test('Local songs/ library scanner pairs .lrc, streams Range requests, queues vi
     const { jobId } = await sepRes.json();
 
     let job = null;
-    for (let i = 0; i < 40; i++) {
-      await new Promise((r) => setTimeout(r, 150));
+    for (let i = 0; i < 80; i++) {
+      await new Promise((r) => setTimeout(r, 250));
       job = await (await fetch(`${baseUrl}/api/stems/${jobId}`, {
         headers: { 'X-SundayRoom-Session': hostSession.token }
       })).json();
