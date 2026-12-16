@@ -110,6 +110,20 @@ public final class MainActivity extends Activity {
         });
         root.addView(copyRoomCode, fieldParams());
 
+        Button copyInvite = new Button(this);
+        copyInvite.setText("COPY GUEST INVITE");
+        copyInvite.setContentDescription("Copy the guest room invite");
+        copyInvite.setOnClickListener(view -> {
+            String baseUrl = hostUrl.getText().toString().trim().replaceAll("/$", "");
+            String code = roomCode.getText().toString().trim().toUpperCase();
+            if (!validateConnectionFields(hostUrl, roomCode)) return;
+            String invite = baseUrl + "/sing.html?mode=guest&room=" + Uri.encode(code);
+            ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            clipboard.setPrimaryClip(ClipData.newPlainText("SundayRoom guest invite", invite));
+            status.setText("Copied guest invite for " + code);
+        });
+        root.addView(copyInvite, fieldParams());
+
         Button queueDemo = new Button(this);
         queueDemo.setText("QUEUE DEMO SONG");
         queueDemo.setContentDescription("Queue the demo song");
