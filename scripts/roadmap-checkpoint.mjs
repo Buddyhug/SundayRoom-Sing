@@ -1,7 +1,7 @@
 const checkpoint = {
-  current: '2.0.0',
-  completed: '1.7.1',
-  next: '2.0.1',
+  current: '2.0.1',
+  completed: '2.0.0',
+  next: '2.0.2',
   remaining: ['2', '3', '4', '5', '6', '7', '8.0.0']
 };
 

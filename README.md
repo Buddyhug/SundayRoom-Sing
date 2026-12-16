@@ -17,11 +17,12 @@ Progress updates use hierarchical numeric labels so each milestone can be tracke
 
 Every repository verification and Android TV build must print the active checkpoint first. Run `npm run roadmap:checkpoint` directly to display it without starting a build; update `scripts/roadmap-checkpoint.mjs` whenever a gate changes.
 
-- **Current:** `2.0.0` — Milestone 2 implementation batch is active after completing the two-phone plus host LAN acceptance gate.
+- **Current:** `2.0.1` — Milestone 2 playback continuation is active after completing the two-phone plus host LAN acceptance gate.
 - **Completed:** `1.1.0` server/session baseline, `1.2.0` host/guest room isolation, `1.3.0` queue and playback contracts, `1.4.0` local media and lyric surface, `1.5.0` signed native-TV stage sessions.
 - **Completed:** `1.6.0` Android TV/Shield read-only stage validated against live `KVCV`, including remote focus, connection test, signed stage join, room state, lyrics, and connected status.
 - **Completed:** `1.7.1` reconnect, authorized playback, and guest-permission checks pass together across two phones and the browser host.
-- **Next:** `2.0.1` continue the Milestone 2 implementation batch.
+- **Completed:** `2.0.0` local host playback advances the queue when a track ends, with autoplay fallback behavior covered by regression tests.
+- **Next:** `2.0.2` continue the Milestone 2 implementation batch.
 - **Remaining milestones:** `2` complete karaoke playback, `3` sound and AI, `4` party and arcade, `5` recap/recording/road trip, `6` packaging/deployment, `7` original SundayRoom vision, `8.0.0` release hardening and final acceptance.
 
 ### Native App Expansion Track
