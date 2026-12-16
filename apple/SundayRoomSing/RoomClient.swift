@@ -16,6 +16,7 @@ final class RoomClient: NSObject {
     private var serverURL = ""
     private var roomCode = ""
     private var singerName = "Singer"
+    private var requestedAction = "GUEST_JOIN"
     private var reconnectAttempt = 0
     private var reconnectEnabled = false
     private var generation = UUID()
@@ -25,6 +26,19 @@ final class RoomClient: NSObject {
         serverURL = server.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         roomCode = room.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         singerName = singer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Singer" : singer
+        requestedAction = "GUEST_JOIN"
+        if defaults.string(forKey: "roomCode") != roomCode { defaults.removeObject(forKey: "sessionToken") }
+        defaults.set(roomCode, forKey: "roomCode")
+        reconnectEnabled = true
+        reconnectAttempt = 0
+        generation = UUID()
+        checkReadiness(generation)
+    }
+
+    func createHost(server: String, room: String) {
+        serverURL = server.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        roomCode = room.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        requestedAction = "HOST_CREATE_ROOM"
         if defaults.string(forKey: "roomCode") != roomCode { defaults.removeObject(forKey: "sessionToken") }
         defaults.set(roomCode, forKey: "roomCode")
         reconnectEnabled = true
@@ -100,7 +114,9 @@ final class RoomClient: NSObject {
     }
 
     private func sendJoin() {
-        var payload: [String: Any] = ["type": "GUEST_JOIN", "code": roomCode, "name": singerName]
+        var payload: [String: Any] = ["type": requestedAction]
+        if !roomCode.isEmpty { payload["code"] = roomCode }
+        if requestedAction == "GUEST_JOIN" { payload["name"] = singerName }
         if let token = defaults.string(forKey: "sessionToken"), !token.isEmpty { payload["sessionToken"] = token }
         guard let data = try? JSONSerialization.data(withJSONObject: payload), let text = String(data: data, encoding: .utf8) else { return }
         task?.send(.string(text)) { [weak self] error in

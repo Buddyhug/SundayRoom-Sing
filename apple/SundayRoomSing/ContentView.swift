@@ -22,6 +22,8 @@ struct ContentView: View {
                 Section {
                     Button("Join Room") { join() }
                         .accessibilityLabel("Join SundayRoom as a guest")
+                    Button("Host Room") { host() }
+                        .accessibilityLabel("Create a SundayRoom host room")
                     Button("Disconnect", role: .destructive) {
                         client.disconnect()
                         status = "Disconnected"
@@ -45,5 +47,9 @@ struct ContentView: View {
 
     private func join() {
         client.joinGuest(server: hostURL, room: roomCode, singer: singerName)
+    }
+
+    private func host() {
+        client.createHost(server: hostURL, room: roomCode)
     }
 }

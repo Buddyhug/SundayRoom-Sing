@@ -603,6 +603,10 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(appleRoomClient, /\/api\/health/);
   assert.match(appleRoomClient, /\/api\/capabilities/);
   assert.match(appleRoomClient, /Required host capabilities unavailable/);
+  assert.match(appleRoomClient, /func createHost/);
+  assert.match(appleRoomClient, /HOST_CREATE_ROOM/);
+  const appleContentView = fs.readFileSync(path.join(__dirname, '..', 'apple', 'SundayRoomSing', 'ContentView.swift'), 'utf8');
+  assert.match(appleContentView, /Button\("Host Room"\)/);
   const tvRoomClient = fs.readFileSync(path.join(__dirname, '..', 'tvos', 'SundayRoomSingTV', 'RoomClient.swift'), 'utf8');
   assert.match(tvRoomClient, /\/api\/health/);
   assert.match(tvRoomClient, /\/api\/capabilities/);
