@@ -87,6 +87,7 @@
       // Mic & DSP chain
       this.micStream = null;
       this.micSource = null;
+      this.mic1PreGain = null;
       this.analyser = null;
       this.mic2Stream = null;
       this.mic2Source = null;
@@ -346,6 +347,10 @@
         try { this.micSource.disconnect(); } catch {}
         this.micSource = null;
       }
+      if (this.mic1PreGain) {
+        try { this.mic1PreGain.disconnect(); } catch {}
+        this.mic1PreGain = null;
+      }
       this.micActive = false;
     }
 
@@ -382,6 +387,10 @@
       if (this.mic2Source) {
         try { this.mic2Source.disconnect(); } catch {}
         this.mic2Source = null;
+      }
+      if (this.mic2Gain) {
+        try { this.mic2Gain.disconnect(); } catch {}
+        this.mic2Gain = null;
       }
       this.mic2Active = false;
     }
