@@ -58,6 +58,7 @@ final class RoomStageClient {
     private boolean reconnectScheduled;
     private int reconnectAttempt;
     private long connectionGeneration;
+    private long playbackRevision = -1;
 
     RoomStageClient(Context context, Listener listener) {
         this.preferences = context.getSharedPreferences("sundayroom_tv", Context.MODE_PRIVATE);
@@ -210,7 +211,9 @@ final class RoomStageClient {
 
     private void applyRoom(JSONObject room) {
         if (room == null) return;
-        snapshot.roomCode = room.optString("code", snapshot.roomCode);
+        String nextRoomCode = room.optString("code", snapshot.roomCode);
+        if (!nextRoomCode.equals(snapshot.roomCode)) playbackRevision = -1;
+        snapshot.roomCode = nextRoomCode;
         JSONObject nowPlaying = room.optJSONObject("nowPlaying");
         if (nowPlaying == null) {
             snapshot.mediaId = "";
@@ -236,6 +239,9 @@ final class RoomStageClient {
 
     private void applyPlayback(JSONObject playback) {
         if (playback == null) return;
+        long revision = playback.optLong("revision", -1);
+        if (revision >= 0 && revision < playbackRevision) return;
+        if (revision >= 0) playbackRevision = revision;
         snapshot.isPlaying = playback.optBoolean("isPlaying", false);
         snapshot.positionSec = playback.optDouble("positionSec", 0);
         snapshot.updatedAt = playback.optDouble("updatedAt", 0);
