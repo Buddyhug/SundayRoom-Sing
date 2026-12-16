@@ -8,7 +8,7 @@ This is a native Android TV read-only stage scaffold that follows the existing A
 2. Allow Gradle to resolve the Android Gradle Plugin and OkHttp dependency.
 3. Install or select Android API 37. The current Windows SDK has API 37 and Build Tools 36.0.0.
 4. Run the `app` configuration on an Android TV emulator or a physical Android TV device.
-5. Enter the host URL and room code. Use `http://10.0.2.2:3000` from the Android emulator or the Windows host LAN IP from a physical TV.
+5. Enter the host URL and room code. Use `http://10.0.2.2:3100` from the Android emulator or the Windows host LAN IP from a physical TV.
 
 Use **CLEAR FIELDS** if the TV keyboard appends text instead of replacing a saved value.
 

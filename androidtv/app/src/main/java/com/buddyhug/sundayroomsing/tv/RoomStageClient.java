@@ -124,7 +124,7 @@ final class RoomStageClient {
     }
 
     String savedServer() {
-        return preferences.getString("server", "http://10.0.2.2:3000");
+        return preferences.getString("server", "http://10.0.2.2:3100");
     }
 
     String savedRoom() {
