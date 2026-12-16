@@ -65,6 +65,8 @@ final class RoomClient: ObservableObject {
 
     private var sessionToken: String
     private var socket: URLSessionWebSocketTask?
+    private var reconnectAttempt = 0
+    private var reconnectEnabled = false
 
     init() {
         serverURLText = UserDefaults.standard.string(forKey: "sundayroom.tv.server") ?? ""
@@ -85,6 +87,8 @@ final class RoomClient: ObservableObject {
         nowPlaying = nil
         playback = .empty
         isConnected = false
+        reconnectAttempt = 0
+        reconnectEnabled = true
         errorMessage = "Checking host…"
         checkReadiness(server)
     }
@@ -99,7 +103,10 @@ final class RoomClient: ObservableObject {
             let healthy = error == nil && (response as? HTTPURLResponse)?.statusCode == 200
                 && (try? JSONSerialization.jsonObject(with: data ?? Data()) as? [String: Any])?["status"] as? String == "ok"
             guard healthy else {
-                Task { @MainActor in self.errorMessage = "Host health check failed." }
+                Task { @MainActor in
+                    self.errorMessage = "Host health check failed."
+                    self.scheduleReconnect()
+                }
                 return
             }
             guard let capabilitiesURL = URL(string: server + "/api/capabilities") else {
@@ -115,7 +122,10 @@ final class RoomClient: ObservableObject {
                     && capabilities?["cdgPlayback"] as? Bool == true
                 Task { @MainActor in
                     if ready { self.openSocket() }
-                    else { self.errorMessage = "Required host capabilities unavailable." }
+                    else {
+                        self.errorMessage = "Required host capabilities unavailable."
+                        self.scheduleReconnect()
+                    }
                 }
             }.resume()
         }.resume()
@@ -155,6 +165,8 @@ final class RoomClient: ObservableObject {
     }
 
     func disconnect() {
+        reconnectEnabled = false
+        reconnectAttempt = 0
         socket?.cancel(with: .goingAway, reason: nil)
         socket = nil
         isConnected = false
@@ -170,6 +182,7 @@ final class RoomClient: ObservableObject {
                 case .failure(let error):
                     self.isConnected = false
                     self.errorMessage = error.localizedDescription
+                    self.scheduleReconnect()
                 case .success(let message):
                     self.handle(message)
                     self.receiveNextMessage()
@@ -199,6 +212,7 @@ final class RoomClient: ObservableObject {
             }
         case "ROOM_STATE":
             isConnected = true
+            reconnectAttempt = 0
             if let room = incoming.room {
                 nowPlaying = room.nowPlaying
                 playback = room.playback ?? .empty
@@ -213,9 +227,25 @@ final class RoomClient: ObservableObject {
             isConnected = false
             nowPlaying = nil
             playback = .empty
-            errorMessage = incoming.message ?? "The room rejected the request."
+            let message = incoming.message ?? "The room rejected the request."
+            let normalized = message.lowercased()
+            if normalized.contains("room") && (normalized.contains("not found") || normalized.contains("invalid")) {
+                reconnectEnabled = false
+            }
+            errorMessage = message
         default:
             break
+        }
+    }
+
+    private func scheduleReconnect() {
+        guard reconnectEnabled else { return }
+        let delay = min(30.0, pow(2.0, Double(min(reconnectAttempt, 5))))
+        reconnectAttempt += 1
+        errorMessage = "Disconnected · retrying in (Int(delay))s"
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self, self.reconnectEnabled else { return }
+            self.checkReadiness(self.serverURLText)
         }
     }
 
