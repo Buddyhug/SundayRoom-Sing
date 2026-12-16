@@ -1389,12 +1389,28 @@
     audio.beatEnabled = !audio.beatEnabled;
     e.currentTarget.classList.toggle('active-toggle', audio.beatEnabled);
     e.currentTarget.textContent = `Test Beat: ${audio.beatEnabled ? 'ON' : 'OFF'}`;
-    if (audio.beatEnabled && playing) audio.startBeat(roomState?.nowPlaying?.bpm || 115);
-    else audio.stopBeat();
+    try {
+      if (audio.beatEnabled && playing) audio.startBeat(roomState?.nowPlaying?.bpm || 115);
+      else audio.stopBeat();
+    } catch (error) {
+      audio.beatEnabled = false;
+      e.currentTarget.classList.remove('active-toggle');
+      e.currentTarget.textContent = 'Test Beat: OFF';
+      toast(`Test beat unavailable: ${error.message}`);
+    }
   });
   document.getElementById('beat-style-select').addEventListener('change', (e) => {
     audio.beatStyle = e.target.value;
-    if (playing && audio.beatEnabled) audio.startBeat(roomState?.nowPlaying?.bpm || 115, e.target.value);
+    if (playing && audio.beatEnabled) {
+      try {
+        audio.startBeat(roomState?.nowPlaying?.bpm || 115, e.target.value);
+      } catch (error) {
+        audio.beatEnabled = false;
+        document.getElementById('btn-beat-toggle').classList.remove('active-toggle');
+        document.getElementById('btn-beat-toggle').textContent = 'Test Beat: OFF';
+        toast(`Test beat unavailable: ${error.message}`);
+      }
+    }
   });
   document.getElementById('tempo-slider').addEventListener('input', (e) => {
     audio.setTempo(e.target.value);
