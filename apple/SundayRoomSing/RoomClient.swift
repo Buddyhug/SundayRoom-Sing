@@ -22,6 +22,10 @@ final class RoomClient: NSObject {
     private var generation = UUID()
     private let defaults = UserDefaults.standard
 
+    private func report(_ message: String) {
+        DispatchQueue.main.async { [weak self] in self?.onStatus?(message) }
+    }
+
     func joinGuest(server: String, room: String, singer: String) {
         serverURL = server.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         roomCode = room.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
@@ -49,7 +53,7 @@ final class RoomClient: NSObject {
 
     func queueDemoSong() {
         guard task != nil else {
-            onStatus?("Join a room before queueing a song.")
+            report("Join a room before queueing a song.")
             return
         }
         sendPayload([
@@ -64,12 +68,12 @@ final class RoomClient: NSObject {
         generation = UUID()
         task?.cancel(with: .goingAway, reason: nil)
         task = nil
-        onStatus?("Disconnected")
+        report("Disconnected")
     }
 
     private func open(_ expectedGeneration: UUID) {
         guard var components = URLComponents(string: serverURL), let host = components.host else {
-            onStatus?("Invalid host URL")
+            report("Invalid host URL")
             return
         }
         components.scheme = components.scheme == "https" ? "wss" : "ws"
@@ -77,14 +81,14 @@ final class RoomClient: NSObject {
         components.query = nil
         components.fragment = nil
         guard let socketURL = components.url else {
-            onStatus?("Invalid WebSocket URL")
+            report("Invalid WebSocket URL")
             return
         }
         _ = host
         task?.cancel()
         task = URLSession.shared.webSocketTask(with: socketURL)
         task?.resume()
-        onStatus?("Connecting…")
+        report("Connecting…")
         sendJoin()
         receive(expectedGeneration)
     }
@@ -92,21 +96,21 @@ final class RoomClient: NSObject {
     private func checkReadiness(_ expectedGeneration: UUID) {
         guard expectedGeneration == generation else { return }
         guard let healthURL = URL(string: serverURL + "/api/health") else {
-            onStatus?("Invalid host URL")
+            report("Invalid host URL")
             return
         }
-        onStatus?("Checking host…")
+        report("Checking host…")
         URLSession.shared.dataTask(with: healthURL) { [weak self] data, response, error in
             guard let self, expectedGeneration == self.generation else { return }
             guard error == nil, let http = response as? HTTPURLResponse, http.statusCode == 200,
                   let data,
                   let health = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   (health["status"] as? String) == "ok" else {
-                self.onStatus?("Host health check failed")
+                self.report("Host health check failed")
                 return
             }
             guard let capabilitiesURL = URL(string: self.serverURL + "/api/capabilities") else {
-                self.onStatus?("Invalid capabilities URL")
+                self.report("Invalid capabilities URL")
                 return
             }
             URLSession.shared.dataTask(with: capabilitiesURL) { [weak self] data, response, error in
@@ -117,7 +121,7 @@ final class RoomClient: NSObject {
                       let capabilities = body["capabilities"] as? [String: Any],
                       capabilities["roomSessions"] as? Bool == true,
                       capabilities["cdgPlayback"] as? Bool == true else {
-                    self.onStatus?("Required host capabilities unavailable")
+                    self.report("Required host capabilities unavailable")
                     return
                 }
                 self.open(expectedGeneration)
@@ -137,7 +141,7 @@ final class RoomClient: NSObject {
         if let token = defaults.string(forKey: "sessionToken"), !token.isEmpty { enriched["sessionToken"] = token }
         guard let data = try? JSONSerialization.data(withJSONObject: enriched), let text = String(data: data, encoding: .utf8) else { return }
         task?.send(.string(text)) { [weak self] error in
-            if let error { self?.onStatus?("\(failurePrefix): \(error.localizedDescription)") }
+            if let error { self?.report("\(failurePrefix): \(error.localizedDescription)") }
         }
     }
 
@@ -146,7 +150,7 @@ final class RoomClient: NSObject {
             guard let self, expectedGeneration == self.generation else { return }
             switch result {
             case .failure(let error):
-                self.onStatus?("Disconnected: \(error.localizedDescription)")
+                self.report("Disconnected: \(error.localizedDescription)")
                 self.scheduleReconnect(expectedGeneration)
             case .success(let message):
                 self.handle(message)
@@ -163,7 +167,7 @@ final class RoomClient: NSObject {
         @unknown default: data = nil
         }
         guard let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let type = json["type"] as? String else { return }
-        if type == "SESSION", let token = json["token"] as? String { defaults.set(token, forKey: "sessionToken"); onStatus?("Connected as \(json["role"] as? String ?? "guest")") }
+        if type == "SESSION", let token = json["token"] as? String { defaults.set(token, forKey: "sessionToken"); report("Connected as \(json["role"] as? String ?? "guest")") }
         if type == "ROOM_STATE", let room = json["room"] as? [String: Any] { emitSummary(room) }
         if type == "ERROR" {
             let message = json["message"] as? String ?? "Room rejected the connection"
@@ -171,9 +175,9 @@ final class RoomClient: NSObject {
             if normalized.contains("room") && (normalized.contains("not found") || normalized.contains("invalid")) {
                 reconnectEnabled = false
                 defaults.removeObject(forKey: "sessionToken")
-                onStatus?("Room is no longer available. Re-enter the room details.")
+                report("Room is no longer available. Re-enter the room details.")
             } else {
-                onStatus?(message)
+                report(message)
             }
         }
     }
@@ -188,7 +192,7 @@ final class RoomClient: NSObject {
         guard reconnectEnabled, expectedGeneration == generation else { return }
         let delay = min(30.0, pow(2.0, Double(min(reconnectAttempt, 5))))
         reconnectAttempt += 1
-        onStatus?("Reconnecting in \(Int(delay))s")
+        report("Reconnecting in \(Int(delay))s")
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.checkReadiness(expectedGeneration) }
     }
 }
