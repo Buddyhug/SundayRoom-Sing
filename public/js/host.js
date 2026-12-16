@@ -62,6 +62,7 @@
     guestCount: document.getElementById('stage-guest-count'),
     wsStatus: document.getElementById('stage-ws-status'),
     vibeSelect: document.getElementById('vibe-select'),
+    crowdToggle: document.getElementById('btn-toggle-crowd'),
     recapLink: document.getElementById('btn-open-recap'),
     guestTabLink: document.getElementById('btn-open-guest-tab'),
     lyricStage: document.getElementById('lyric-stage'),
@@ -412,6 +413,7 @@
     setToggleBtn('btn-toggle-acappella', roomState.settings.acappella, 'A Cappella Drop');
     setToggleBtn('btn-toggle-bilingual', roomState.settings.bilingual, 'Bilingual Lyrics');
     setToggleBtn('btn-toggle-sip', roomState.settings.sipCue, 'Party Sip Cues');
+    if (els.crowdToggle) els.crowdToggle.textContent = `Crowd: ${roomState.settings.crowdEventsEnabled === false ? 'Off' : 'On'}`;
     document.getElementById('btn-toggle-mc').textContent = `MC: ${roomState.settings.mcStyle.toUpperCase()}`;
     const autoDjButton = document.getElementById('btn-autodj-toggle');
     if (autoDjButton) {
@@ -1823,6 +1825,7 @@
   document.getElementById('btn-toggle-acappella').addEventListener('click', () => sendWs({ type: 'TOGGLE_ACAPPELLA' }));
   document.getElementById('btn-toggle-bilingual').addEventListener('click', () => sendWs({ type: 'TOGGLE_BILINGUAL' }));
   document.getElementById('btn-toggle-sip').addEventListener('click', () => sendWs({ type: 'TOGGLE_SIP' }));
+  document.getElementById('btn-toggle-crowd')?.addEventListener('click', () => sendWs({ type: 'TOGGLE_CROWD_EVENTS' }));
   document.getElementById('btn-role-swap').addEventListener('click', () => sendWs({ type: 'ROLE_SWAP' }));
   document.getElementById('btn-spin-hotpotato').addEventListener('click', () => sendWs({ type: 'SPIN_HOT_POTATO' }));
   document.getElementById('btn-clear-madlibs').addEventListener('click', () => sendWs({ type: 'CLEAR_MADLIBS' }));

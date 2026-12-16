@@ -74,7 +74,7 @@ const HOST_ONLY_COMMANDS = new Set([
   'TOGGLE_APPROVAL', 'APPROVE_SONG', 'REJECT_SONG', 'TOGGLE_MC_STYLE',
   'TOGGLE_BLIND_AUDITION', 'SPIN_HOT_POTATO', 'TOGGLE_HOT_POTATO',
   'TOGGLE_ACAPPELLA', 'TOGGLE_SIP', 'TOGGLE_BILINGUAL', 'CLEAR_MADLIBS',
-  'CALLOUT_PROMPT', 'PLAYBACK_UPDATE'
+  'TOGGLE_CROWD_EVENTS', 'CALLOUT_PROMPT', 'PLAYBACK_UPDATE'
 ]);
 
 const WS_MESSAGE_TYPES = new Set([
@@ -119,6 +119,7 @@ const WS_ACTION_FIELDS = Object.freeze({
   TOGGLE_ACAPPELLA: ['enabled'],
   TOGGLE_SIP: ['enabled'],
   TOGGLE_BILINGUAL: ['enabled'],
+  TOGGLE_CROWD_EVENTS: ['enabled'],
   CROWD_EVENT: ['event', 'from', 'payload'],
   ROLE_SWAP: [],
   BATTLE_VOTE: ['team'],
@@ -1261,7 +1262,8 @@ function createRoomState(code) {
       hotPotato: false,
       acappella: false,
       sipCue: false,
-      bilingual: true
+      bilingual: true,
+      crowdEventsEnabled: true
     },
     guests: {},
     queue: [],
@@ -3215,7 +3217,19 @@ function createServerInstance(options = {}) {
           break;
         }
 
+        case 'TOGGLE_CROWD_EVENTS': {
+          room.settings.crowdEventsEnabled = typeof msg.enabled === 'boolean'
+            ? msg.enabled
+            : room.settings.crowdEventsEnabled === false;
+          persistRooms();
+          broadcastRoomState(code);
+          break;
+        }
+
         case 'CROWD_EVENT': {
+          if (room.settings.crowdEventsEnabled === false) {
+            return sendJson(ws, { type: 'ERROR', message: 'Crowd events are disabled by the host.' });
+          }
           const eventName = sanitizeText(msg.event, 30).toUpperCase();
           if (!CROWD_EVENTS.has(eventName)) {
             return sendJson(ws, { type: 'ERROR', message: `Unsupported crowd event: ${eventName}` });

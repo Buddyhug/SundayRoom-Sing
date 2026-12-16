@@ -523,6 +523,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(hostHtml, /Unscored by design: this build records crowd hype without inventing pitch or vocal-match results\./);
   assert.match(hostHtml, /15s Highlight · Stage \+ Audio/);
   assert.match(hostHtml, /id="recording-consent"/);
+  assert.match(hostHtml, /id="btn-toggle-crowd"/);
+  assert.match(hostJs, /TOGGLE_CROWD_EVENTS/);
   assert.match(hostHtml, /Nothing is uploaded automatically/);
   assert.match(hostJs, /audio\.setKey\(e\.target\.value\)/);
   assert.match(hostJs, /Auto-DJ unavailable/);
@@ -602,6 +604,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(androidClient, /if \(socket != null\) socket\.cancel\(\)/);
   assert.match(androidClient, /check the host URL, Windows firewall, and private LAN/);
   assert.match(serverSource, /const HOST_ONLY_COMMANDS = new Set/);
+  assert.match(serverSource, /Crowd events are disabled by the host/);
   assert.match(serverSource, /'ADVANCE_SONG'/);
   assert.match(serverSource, /'PLAYBACK_UPDATE'/);
   assert.match(serverSource, /Only the host stage can perform this action/);
