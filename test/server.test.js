@@ -647,6 +647,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(androidPhoneClient, /private boolean roomReady/);
   assert.match(androidPhoneClient, /Room is still connecting/);
   assert.match(androidPhoneClient, /pendingQueueTitle = ""/);
+  assert.match(androidPhoneClient, /connected = false;\s*roomReady = false;\s*reconnectEnabled = false/);
   assert.match(androidPhoneClient, /roomReady = false/);
   assert.match(audioEngineJs, /did not provide a video track/);
   assert.match(audioEngineJs, /highlightStopTimer/);

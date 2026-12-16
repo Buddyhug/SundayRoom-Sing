@@ -201,6 +201,8 @@ final class RoomClient {
                     String normalizedError = errorMessage.toLowerCase(java.util.Locale.US);
                     if (normalizedError.contains("room")
                             && (normalizedError.contains("not found") || normalizedError.contains("invalid"))) {
+                        connected = false;
+                        roomReady = false;
                         reconnectEnabled = false;
                         pendingQueueTitle = "";
                         handler.removeCallbacksAndMessages(null);
