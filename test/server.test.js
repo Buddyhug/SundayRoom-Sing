@@ -651,6 +651,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.doesNotMatch(androidLaunchScript, /com\.sundayroom\.app/);
   assert.match(androidLaunchScript, /Multiple Android devices are connected/);
   assert.match(androidInstallScript, /Multiple Android devices are connected/);
+  assert.match(serverSource, /removeStemJobFiles\(evictedJob\)/);
+  assert.match(serverSource, /Stem worker failed to produce playable stems\.';\s*\n\s*removeStemJobFiles\(job\)/);
   assert.match(androidTvAcceptance, /read-only stage\|Playback live\|Stage connected/);
   assert.match(androidAcceptance, /-join "`n"/);
   const healthScript = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'check-sundayroom-health.mjs'), 'utf8');

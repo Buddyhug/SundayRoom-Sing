@@ -2008,7 +2008,9 @@ function createServerInstance(options = {}) {
         .filter((job) => job.status !== 'processing')
         .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
       while (stemJobs.size >= MAX_STEM_JOBS && completedStemJobs.length > 0) {
-        stemJobs.delete(completedStemJobs.shift().jobId);
+        const evictedJob = completedStemJobs.shift();
+        stemJobs.delete(evictedJob.jobId);
+        removeStemJobFiles(evictedJob);
       }
       if (stemJobs.size >= MAX_STEM_JOBS) {
         return res.status(429).json({ error: 'The host has reached the retained stem job limit.' });
@@ -2074,9 +2076,7 @@ function createServerInstance(options = {}) {
         if (job.status === 'cancelled') return;
         job.status = 'error';
         job.error = 'Stem worker could not be started.';
-        if (!existingLocalPath) {
-          try { fs.rmSync(inputPath, { force: true }); } catch {}
-        }
+        removeStemJobFiles(job);
       });
       child.on('close', (code) => {
         job.child = null;
@@ -2099,6 +2099,7 @@ function createServerInstance(options = {}) {
         } else {
           job.status = 'error';
           job.error = 'Stem worker failed to produce playable stems.';
+          removeStemJobFiles(job);
         }
       });
 
