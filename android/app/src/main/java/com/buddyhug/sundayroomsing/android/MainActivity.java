@@ -3,6 +3,7 @@ package com.buddyhug.sundayroomsing.android;
 import android.app.Activity;
 import android.os.Bundle;
 import android.graphics.Color;
+import android.net.Uri;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
@@ -176,8 +177,10 @@ public final class MainActivity extends Activity {
             hostUrl.requestFocus();
             return false;
         }
-        if (!baseUrl.startsWith("http://") && !baseUrl.startsWith("https://")) {
-            status.setText("Host URL must start with http:// or https://");
+        Uri parsedUrl = Uri.parse(baseUrl);
+        if (!("http".equalsIgnoreCase(parsedUrl.getScheme()) || "https".equalsIgnoreCase(parsedUrl.getScheme()))
+                || parsedUrl.getHost() == null) {
+            status.setText("Enter a valid host URL, including http:// or https://");
             hostUrl.requestFocus();
             return false;
         }
