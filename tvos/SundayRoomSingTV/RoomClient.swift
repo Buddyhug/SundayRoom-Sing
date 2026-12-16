@@ -73,6 +73,48 @@ final class RoomClient: ObservableObject {
     }
 
     func connect() {
+        let server = serverURLText.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard URL(string: server) != nil else {
+            errorMessage = "Enter a valid server URL."
+            return
+        }
+        errorMessage = "Checking host…"
+        checkReadiness(server)
+    }
+
+    private func checkReadiness(_ server: String) {
+        guard let healthURL = URL(string: server + "/api/health") else {
+            errorMessage = "Invalid host URL."
+            return
+        }
+        URLSession.shared.dataTask(with: healthURL) { [weak self] data, response, error in
+            guard let self else { return }
+            let healthy = error == nil && (response as? HTTPURLResponse)?.statusCode == 200
+                && (try? JSONSerialization.jsonObject(with: data ?? Data()) as? [String: Any])?["status"] as? String == "ok"
+            guard healthy else {
+                Task { @MainActor in self.errorMessage = "Host health check failed." }
+                return
+            }
+            guard let capabilitiesURL = URL(string: server + "/api/capabilities") else {
+                Task { @MainActor in self.errorMessage = "Invalid capabilities URL." }
+                return
+            }
+            URLSession.shared.dataTask(with: capabilitiesURL) { [weak self] data, response, error in
+                guard let self else { return }
+                let body = (try? JSONSerialization.jsonObject(with: data ?? Data())) as? [String: Any]
+                let capabilities = body?["capabilities"] as? [String: Any]
+                let ready = error == nil && (response as? HTTPURLResponse)?.statusCode == 200
+                    && capabilities?["roomSessions"] as? Bool == true
+                    && capabilities?["cdgPlayback"] as? Bool == true
+                Task { @MainActor in
+                    if ready { self.openSocket() }
+                    else { self.errorMessage = "Required host capabilities unavailable." }
+                }
+            }.resume()
+        }.resume()
+    }
+
+    private func openSocket() {
         guard let serverURL = URL(string: serverURLText.trimmingCharacters(in: .whitespacesAndNewlines)),
               var components = URLComponents(url: serverURL, resolvingAgainstBaseURL: false) else {
             errorMessage = "Enter a valid server URL."

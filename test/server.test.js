@@ -603,6 +603,10 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(appleRoomClient, /\/api\/health/);
   assert.match(appleRoomClient, /\/api\/capabilities/);
   assert.match(appleRoomClient, /Required host capabilities unavailable/);
+  const tvRoomClient = fs.readFileSync(path.join(__dirname, '..', 'tvos', 'SundayRoomSingTV', 'RoomClient.swift'), 'utf8');
+  assert.match(tvRoomClient, /\/api\/health/);
+  assert.match(tvRoomClient, /\/api\/capabilities/);
+  assert.match(tvRoomClient, /func checkReadiness/);
   const nativeArtifactCheck = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'check-native-artifacts.mjs'), 'utf8');
   assert.match(nativeArtifactCheck, /Android phone\/tablet/);
   assert.match(nativeArtifactCheck, /Android TV/);
