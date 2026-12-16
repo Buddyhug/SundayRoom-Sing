@@ -901,6 +901,13 @@ test('End-to-end stem separation API splits stereo WAV into playable vocals & in
       headers: { 'X-SundayRoom-Session': hostSession.token }
     });
     assert.equal(missingStemCancel.status, 404);
+    const deniedDownloadCancel = await fetch(`${baseUrl}/api/downloader/not-a-job`, { method: 'DELETE' });
+    assert.equal(deniedDownloadCancel.status, 401);
+    const missingDownloadCancel = await fetch(`${baseUrl}/api/downloader/not-a-job`, {
+      method: 'DELETE',
+      headers: { 'X-SundayRoom-Session': hostSession.token }
+    });
+    assert.equal(missingDownloadCancel.status, 404);
 
     const wavBuf = buildTestStereoWav(0.25, 16000);
     const upRes = await fetch(`${baseUrl}/api/stems/separate`, {

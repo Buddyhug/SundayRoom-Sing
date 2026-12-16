@@ -1594,7 +1594,9 @@ function createServerInstance(options = {}) {
       title: sanitizeText(job.title || '', 120),
       roomCode: job.roomCode,
       track: job.track ? toPublicTrack(job.track) : null,
-      error: job.status === 'error' ? 'The download could not be completed.' : null,
+      error: job.status === 'cancelled'
+        ? 'The download was cancelled.'
+        : job.status === 'error' ? 'The download could not be completed.' : null,
       createdAt: job.createdAt
     };
   }
@@ -1797,6 +1799,20 @@ function createServerInstance(options = {}) {
       return res.status(out.statusCode || 400).json({ error: out.error });
     }
     res.status(202).json(publicDownloadJob(out.job));
+  });
+
+  app.delete('/api/downloader/:jobId', (req, res) => {
+    if (!enableExperimentalFeatures) {
+      return res.status(404).json({ error: 'Downloader is disabled until host-approved media import is configured.' });
+    }
+    const session = sessions.verify(req.get('x-sundayroom-session'));
+    if (!session || session.role !== 'host' || !state.rooms.has(session.roomCode)) {
+      return res.status(401).json({ error: 'A valid host session is required for download cancellation.' });
+    }
+    const job = downloader.getJob(req.params.jobId);
+    if (!job) return res.status(404).json({ error: 'Download job not found' });
+    if (job.roomCode !== session.roomCode) return res.status(403).json({ error: 'Download job belongs to another room.' });
+    res.json(publicDownloadJob(downloader.cancelDownload(req.params.jobId)));
   });
 
   app.get('/api/downloader/:jobId', (req, res) => {
@@ -3477,6 +3493,7 @@ function createServerInstance(options = {}) {
             if (job.child && !job.child.killed) job.child.kill();
           }
         }
+        downloader.close();
         const finish = () => {
           if (httpsServer && httpsServer.listening) {
             httpsServer.close(() => resolve());
