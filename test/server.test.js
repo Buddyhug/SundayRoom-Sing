@@ -633,6 +633,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(androidPhoneClient, /private boolean connected/);
   assert.match(androidPhoneClient, /socket == null \|\| !connected/);
   assert.match(androidPhoneClient, /Song could not reach the room/);
+  assert.match(androidPhoneClient, /connected = false;\s*roomReady = false/);
   assert.match(androidPhoneClient, /private boolean roomReady/);
   assert.match(androidPhoneClient, /Room is still connecting/);
   assert.match(androidPhoneClient, /roomReady = false/);

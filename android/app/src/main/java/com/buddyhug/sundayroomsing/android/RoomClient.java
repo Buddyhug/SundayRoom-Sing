@@ -61,8 +61,13 @@ final class RoomClient {
             message.put("title", title);
             message.put("artist", artist);
             message.put("singerName", singerName);
-            if (socket.send(message.toString())) listener.onStatus("Song sent to the queue");
-            else listener.onStatus("Song could not reach the room; reconnecting now");
+            if (socket.send(message.toString())) {
+                listener.onStatus("Song sent to the queue");
+            } else {
+                connected = false;
+                roomReady = false;
+                listener.onStatus("Song could not reach the room; reconnecting now");
+            }
         } catch (Exception error) {
             listener.onStatus("Could not queue song: " + error.getMessage());
         }
