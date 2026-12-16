@@ -1025,6 +1025,12 @@
      */
     recordHighlightClip(canvasEl, durationMs = 15000, onComplete) {
       this.ensureContext();
+      if (this.highlightRecorder && this.highlightRecorder.state !== 'inactive') {
+        throw new Error('A highlight recording is already in progress.');
+      }
+      if (!Number.isFinite(durationMs) || durationMs < 1000 || durationMs > 60000) {
+        throw new Error('Highlight duration must be between 1 and 60 seconds.');
+      }
       if (typeof MediaRecorder === 'undefined') {
         throw new Error('MediaRecorder is not supported in this browser');
       }
