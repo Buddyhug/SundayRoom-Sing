@@ -71,6 +71,8 @@ final class RoomStageClient {
         preferences.edit().remove("session").apply();
         server = normalized;
         room = roomCode.trim();
+        snapshot = new Snapshot();
+        playbackRevision = -1;
         reconnectEnabled = true;
         reconnectScheduled = false;
         reconnectAttempt = 0;
