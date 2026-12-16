@@ -35,6 +35,14 @@ Install it on a connected phone with `./scripts/install-sundayroom-android.ps1` 
 
 Launch the installed app with `./scripts/launch-sundayroom-android.ps1` or provide the same `-Serial` target.
 
+For repeatable emulator acceptance, prefill and optionally start a session without manual text entry:
+
+```powershell
+./scripts/launch-sundayroom-android.ps1 -Serial emulator-5554 -HostUrl http://10.0.2.2:3100 -RoomCode DSTA -SingerName Tester -Action join
+```
+
+Use `-Action host` to create/resume the host room, or omit it to leave the setup screen idle. The helper only targets the serial passed to it; do not pass a Shield serial during phone acceptance.
+
 When more than one Android target is connected, pass `-Serial` to both commands. The helpers list the connected serials in their error message instead of choosing a target silently.
 
 The Shield is a TV-stage target, not a second phone for LAN acceptance. Keep the IPTV/TV app in the foreground while validating the independent phone app on a separate Android phone or tablet.

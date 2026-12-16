@@ -47,7 +47,9 @@ public final class MainActivity extends Activity {
         hostUrl.setSingleLine(true);
         hostUrl.setSelectAllOnFocus(true);
         hostUrl.setContentDescription("SundayRoom host URL");
-        hostUrl.setText(getPreferences(MODE_PRIVATE).getString("hostUrl", ""));
+        hostUrl.setText(getIntent().getStringExtra("hostUrl") != null
+                ? getIntent().getStringExtra("hostUrl")
+                : getPreferences(MODE_PRIVATE).getString("hostUrl", ""));
         root.addView(hostUrl, fieldParams());
 
         EditText roomCode = new EditText(this);
@@ -55,7 +57,9 @@ public final class MainActivity extends Activity {
         roomCode.setSingleLine(true);
         roomCode.setSelectAllOnFocus(true);
         roomCode.setContentDescription("SundayRoom room code");
-        roomCode.setText(getPreferences(MODE_PRIVATE).getString("roomCode", "KVCV"));
+        roomCode.setText(getIntent().getStringExtra("roomCode") != null
+                ? getIntent().getStringExtra("roomCode")
+                : getPreferences(MODE_PRIVATE).getString("roomCode", "KVCV"));
         root.addView(roomCode, fieldParams());
 
         EditText singerName = new EditText(this);
@@ -63,7 +67,9 @@ public final class MainActivity extends Activity {
         singerName.setSingleLine(true);
         singerName.setSelectAllOnFocus(true);
         singerName.setContentDescription("Singer name");
-        singerName.setText(getPreferences(MODE_PRIVATE).getString("singerName", "Singer"));
+        singerName.setText(getIntent().getStringExtra("singerName") != null
+                ? getIntent().getStringExtra("singerName")
+                : getPreferences(MODE_PRIVATE).getString("singerName", "Singer"));
         root.addView(singerName, fieldParams());
 
         Button check = new Button(this);
@@ -154,6 +160,10 @@ public final class MainActivity extends Activity {
             else status.setText("Already disconnected");
         });
         root.addView(disconnect, fieldParams());
+
+        String launchAction = getIntent().getStringExtra("action");
+        if ("join".equalsIgnoreCase(launchAction)) join.performClick();
+        if ("host".equalsIgnoreCase(launchAction)) create.performClick();
 
         ScrollView scrollView = new ScrollView(this);
         scrollView.addView(root);

@@ -1,5 +1,10 @@
 param(
-  [string]$Serial = ''
+  [string]$Serial = '',
+  [string]$HostUrl = '',
+  [string]$RoomCode = '',
+  [string]$SingerName = '',
+  [ValidateSet('none', 'join', 'host')]
+  [string]$Action = 'none'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -22,6 +27,10 @@ if (-not $Serial) {
 $arguments = @()
 $arguments += @('-s', $Serial)
 $arguments += @('shell', 'am', 'start', '-n', 'com.buddyhug.sundayroomsing.android/.MainActivity')
+if ($HostUrl) { $arguments += @('--es', 'hostUrl', $HostUrl) }
+if ($RoomCode) { $arguments += @('--es', 'roomCode', $RoomCode) }
+if ($SingerName) { $arguments += @('--es', 'singerName', $SingerName) }
+if ($Action -ne 'none') { $arguments += @('--es', 'action', $Action) }
 & $adb @arguments
 if ($LASTEXITCODE -ne 0) {
   throw "Could not launch SundayRoom Sing Android on the target."
