@@ -691,6 +691,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(singJs, /data-action="toggle-crowd"/);
   assert.match(singJs, /TOGGLE_CROWD_EVENTS/);
   assert.match(guestJs, /Crowd effects are disabled by the host/);
+  assert.match(guestJs, /\.rhythm-pad, #btn-choir-swell, #btn-guest-roleswap/);
   assert.match(singJs, /localStorage\.removeItem\(`\$\{storageKey\}\$\{state\.mode\}\.token`\)/);
   assert.match(singJs, /audio\.addEventListener\('ended',[\s\S]*send\(\{ type: 'ADVANCE_SONG' \}\)/);
   assert.match(singJs, /state\.playback\.autoStart = true/);

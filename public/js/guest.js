@@ -166,7 +166,7 @@
     els.turnChairBtn.classList.toggle('hidden', !roomState.settings?.blindAudition);
 
     const crowdEnabled = roomState.settings?.crowdEventsEnabled !== false;
-    document.querySelectorAll('.fx-card[data-event], #reaction-cannon .reaction-btn').forEach((button) => {
+    document.querySelectorAll('.fx-card[data-event], #reaction-cannon .reaction-btn, .rhythm-pad, #btn-choir-swell, #btn-guest-roleswap').forEach((button) => {
       button.disabled = !crowdEnabled;
       button.title = crowdEnabled ? '' : 'Crowd effects are disabled by the host.';
       button.setAttribute('aria-disabled', crowdEnabled ? 'false' : 'true');
