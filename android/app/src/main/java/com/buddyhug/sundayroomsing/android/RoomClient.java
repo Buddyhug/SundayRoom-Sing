@@ -28,6 +28,7 @@ final class RoomClient {
     private long generation;
     private int reconnectAttempt;
     private boolean reconnectEnabled;
+    private boolean connected;
     private long playbackRevision = -1;
 
     RoomClient(Context context, Listener listener) {
@@ -44,7 +45,7 @@ final class RoomClient {
     }
 
     void queueSong(String songId, String title, String artist, String singerName) {
-        if (socket == null) {
+        if (socket == null || !connected) {
             listener.onStatus("Join a room before queuing a song");
             return;
         }
@@ -55,8 +56,8 @@ final class RoomClient {
             message.put("title", title);
             message.put("artist", artist);
             message.put("singerName", singerName);
-            socket.send(message.toString());
-            listener.onStatus("Song sent to the queue");
+            if (socket.send(message.toString())) listener.onStatus("Song sent to the queue");
+            else listener.onStatus("Song could not reach the room; reconnecting now");
         } catch (Exception error) {
             listener.onStatus("Could not queue song: " + error.getMessage());
         }
@@ -74,6 +75,7 @@ final class RoomClient {
         }
         preferences.edit().putString("roomCode", room).apply();
         reconnectEnabled = true;
+        connected = false;
         reconnectAttempt = 0;
         generation++;
         handler.removeCallbacksAndMessages(null);
@@ -84,6 +86,7 @@ final class RoomClient {
 
     void disconnect() {
         reconnectEnabled = false;
+        connected = false;
         generation++;
         handler.removeCallbacksAndMessages(null);
         if (socket != null) socket.cancel();
@@ -120,6 +123,7 @@ final class RoomClient {
         ListenerImpl(long expectedGeneration) { this.expectedGeneration = expectedGeneration; }
 
         @Override public void onOpen(WebSocket webSocket, Response response) {
+            connected = true;
             try {
                 JSONObject join = new JSONObject();
                 join.put("type", action);
@@ -177,12 +181,14 @@ final class RoomClient {
 
         @Override public void onFailure(WebSocket webSocket, Throwable error, Response response) {
             if (expectedGeneration != generation) return;
+            connected = false;
             listener.onStatus("Disconnected: " + (error.getMessage() == null ? "network error" : error.getMessage()));
             scheduleReconnect(expectedGeneration);
         }
 
         @Override public void onClosed(WebSocket webSocket, int code, String reason) {
             if (expectedGeneration != generation) return;
+            connected = false;
             scheduleReconnect(expectedGeneration);
         }
     }

@@ -619,6 +619,9 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(androidPhoneActivity, /hostUrl\.setSelectAllOnFocus\(true\)/);
   assert.match(androidPhoneActivity, /roomCode\.setSelectAllOnFocus\(true\)/);
   assert.match(androidPhoneActivity, /singerName\.setSelectAllOnFocus\(true\)/);
+  assert.match(androidPhoneClient, /private boolean connected/);
+  assert.match(androidPhoneClient, /socket == null \|\| !connected/);
+  assert.match(androidPhoneClient, /Song could not reach the room/);
   assert.match(audioEngineJs, /did not provide a video track/);
   assert.match(audioEngineJs, /highlightStopTimer/);
   assert.match(audioEngineJs, /videoTracks\.forEach/);
