@@ -199,7 +199,13 @@ final class RoomClient {
                     roomReady = false;
                     listener.onStatus(errorMessage);
                     String normalizedError = errorMessage.toLowerCase(java.util.Locale.US);
-                    if (normalizedError.contains("session") || normalizedError.contains("token")) {
+                    if (normalizedError.contains("room")
+                            && (normalizedError.contains("not found") || normalizedError.contains("invalid"))) {
+                        reconnectEnabled = false;
+                        pendingQueueTitle = "";
+                        handler.removeCallbacksAndMessages(null);
+                        webSocket.close(1000, "room requires setup");
+                    } else if (normalizedError.contains("session") || normalizedError.contains("token")) {
                         preferences.edit().remove("sessionToken").apply();
                         webSocket.close(1000, "refresh room session");
                     }
