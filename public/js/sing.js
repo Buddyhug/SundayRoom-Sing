@@ -259,7 +259,23 @@
       }
       if (message.type === 'PHONE_MIC_SIGNAL') handlePhoneMicSignal(message);
       if (message.type === 'SONG_WRAPUP') showToast(message.wrapup?.scoringStatus === 'unscored' ? 'Song wrapped — crowd hype only.' : 'Song wrapped.');
-      if (message.type === 'ERROR') showToast(message.message || 'The room rejected that action.');
+      if (message.type === 'ERROR') {
+        const errorText = message.message || 'The room rejected that action.';
+        const normalizedError = errorText.toLowerCase();
+        const requiresSetup = normalizedError.includes('does not exist')
+          || normalizedError.includes('room not found')
+          || (normalizedError.includes('session') && normalizedError.includes('not valid'));
+        if (requiresSetup) {
+          state.reconnect = false;
+          state.connected = false;
+          state.token = '';
+          localStorage.removeItem(`${storageKey}${state.mode}.token`);
+          setStatus('Setup required', 'offline');
+          showToast(`${errorText} Re-enter the room details to reconnect.`);
+        } else {
+          showToast(errorText);
+        }
+      }
     });
     socket.addEventListener('close', () => {
       if (state.ws !== socket || attempt !== connectionAttempt) return;

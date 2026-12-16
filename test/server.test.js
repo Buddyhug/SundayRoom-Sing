@@ -658,6 +658,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.doesNotMatch(hostJs, /Math\.floor\(78 \+ Math\.random/);
   assert.doesNotMatch(hostJs, /Math\.floor\(68 \+ Math\.random/);
   assert.match(singJs, /state\.room\?\.playback\?\.isPlaying/);
+  assert.match(singJs, /Re-enter the room details to reconnect/);
+  assert.match(singJs, /localStorage\.removeItem\(`\$\{storageKey\}\$\{state\.mode\}\.token`\)/);
   assert.match(singJs, /audio\.addEventListener\('ended',[\s\S]*send\(\{ type: 'ADVANCE_SONG' \}\)/);
   assert.match(singJs, /state\.playback\.autoStart = true/);
   assert.match(singJs, /data-action="toggle-stage"/);
