@@ -762,6 +762,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(singJs, /state\.playback\.autoStart = true/);
   assert.match(singJs, /data-action="toggle-stage"/);
   assert.match(singJs, /data-stage-seek/);
+  assert.match(singJs, /function resetStageMedia/);
+  assert.match(singJs, /audio\.removeAttribute\('src'\)/);
   assert.match(singJs, /audio\.currentTime = position/);
   assert.match(singJs, /Microphone permission was denied/);
   assert.match(singJs, /selected microphone is unavailable/);

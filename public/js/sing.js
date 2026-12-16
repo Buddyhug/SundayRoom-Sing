@@ -234,6 +234,7 @@
           && previousQueueId !== nextQueueId
           && Boolean(nextQueueId);
         if (previousQueueId !== nextQueueId) {
+          resetStageMedia();
           state.playback = { startedAt: 0, mediaId: '', queueId: '', demo: false, autoStart: false, lastSyncAt: 0, mediaError: '' };
         }
         if (state.room?.code) {
@@ -1051,6 +1052,20 @@
       audio.currentTime = Number(state.room?.playback?.positionSec || 0);
       if (state.room?.playback?.isPlaying) audio.play().catch(() => {});
     }
+  }
+
+  function resetStageMedia() {
+    const audio = document.getElementById('stageAudio');
+    if (audio) {
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+    }
+    stageCdgPlayer = null;
+    stageCdgCanvas = null;
+    stageCdgKey = '';
+    stageCdgBuffer = null;
+    stageCdgBufferKey = '';
   }
 
   function handleJoin(event) {
