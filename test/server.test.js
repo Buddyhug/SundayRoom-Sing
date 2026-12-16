@@ -508,6 +508,9 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(singJs, /data-soundcheck-mic1/);
   assert.match(singJs, /data-soundcheck-mic2/);
   assert.match(singJs, /sampleMic2\(\)/);
+  assert.match(hostHtml, /id="btn-ytdlp-cancel"/);
+  assert.match(hostJs, /method: 'DELETE'/);
+  assert.match(hostJs, /job\.status === 'cancelled'/);
   assert.match(singJs, /devicechange/);
   assert.match(singJs, /let deviceIssue = false/);
   assert.match(singJs, /const deviceIssueMessages = \[\]/);

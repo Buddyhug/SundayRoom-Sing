@@ -1634,10 +1634,24 @@
     const inputEl = document.getElementById('ytdlp-input');
     const progEl = document.getElementById('ytdlp-progress-label');
     const btn = document.getElementById('btn-ytdlp-fetch');
+    const cancelBtn = document.getElementById('btn-ytdlp-cancel');
     const queryOrUrl = (inputEl?.value || '').trim();
     if (!queryOrUrl) return toast('Enter a karaoke search or video URL');
 
     btn.disabled = true;
+    let activeJobId = '';
+    if (cancelBtn) cancelBtn.classList.remove('hidden');
+    const cancelDownload = async () => {
+      if (!activeJobId) return;
+      cancelBtn.disabled = true;
+      try {
+        await fetch(`/api/downloader/${encodeURIComponent(activeJobId)}`, {
+          method: 'DELETE',
+          headers: { 'X-SundayRoom-Session': sessionToken }
+        });
+      } catch {}
+    };
+    cancelBtn?.addEventListener('click', cancelDownload, { once: true });
     if (progEl) progEl.textContent = 'Starting yt-dlp download...';
     try {
       const res = await fetch('/api/downloader/fetch', {
@@ -1654,6 +1668,7 @@
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Download failed');
       const jobId = data.jobId;
+      activeJobId = jobId;
       for (let i = 0; i < 120; i++) {
         await new Promise((r) => setTimeout(r, 1200));
         const stRes = await fetch(`/api/downloader/${encodeURIComponent(jobId)}`, { headers: { 'X-SundayRoom-Session': sessionToken } });
@@ -1664,8 +1679,13 @@
           if (inputEl) inputEl.value = '';
           toast(`Downloaded & queued: ${job.title}`);
           btn.disabled = false;
+          if (cancelBtn) {
+            cancelBtn.classList.add('hidden');
+            cancelBtn.disabled = false;
+          }
           return;
         }
+        if (job.status === 'cancelled') throw new Error(job.error || 'Download cancelled');
         if (job.status === 'error') throw new Error(job.error || 'yt-dlp failed');
       }
       throw new Error('Download timed out');
@@ -1673,6 +1693,10 @@
       if (progEl) progEl.textContent = err.message;
       toast(err.message);
       btn.disabled = false;
+      if (cancelBtn) {
+        cancelBtn.classList.add('hidden');
+        cancelBtn.disabled = false;
+      }
     }
   });
 
