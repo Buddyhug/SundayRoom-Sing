@@ -175,6 +175,7 @@ final class RoomClient {
                     listener.onStatus(state + " · " + String.format(java.util.Locale.US, "%.1fs", position));
                 } else if ("ERROR".equals(type)) {
                     String errorMessage = message.optString("message", "Room rejected the connection");
+                    roomReady = false;
                     listener.onStatus(errorMessage);
                     String normalizedError = errorMessage.toLowerCase(java.util.Locale.US);
                     if (normalizedError.contains("session") || normalizedError.contains("token")) {
