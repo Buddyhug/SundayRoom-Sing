@@ -29,6 +29,7 @@ final class RoomClient {
     private int reconnectAttempt;
     private boolean reconnectEnabled;
     private boolean connected;
+    private boolean roomReady;
     private long playbackRevision = -1;
 
     RoomClient(Context context, Listener listener) {
@@ -47,6 +48,10 @@ final class RoomClient {
     void queueSong(String songId, String title, String artist, String singerName) {
         if (socket == null || !connected) {
             listener.onStatus("Join a room before queuing a song");
+            return;
+        }
+        if (!roomReady) {
+            listener.onStatus("Room is still connecting; try again in a moment");
             return;
         }
         try {
@@ -76,6 +81,7 @@ final class RoomClient {
         preferences.edit().putString("roomCode", room).apply();
         reconnectEnabled = true;
         connected = false;
+        roomReady = false;
         reconnectAttempt = 0;
         generation++;
         handler.removeCallbacksAndMessages(null);
@@ -87,6 +93,7 @@ final class RoomClient {
     void disconnect() {
         reconnectEnabled = false;
         connected = false;
+        roomReady = false;
         generation++;
         handler.removeCallbacksAndMessages(null);
         if (socket != null) socket.cancel();
@@ -147,6 +154,7 @@ final class RoomClient {
                     if (!token.isEmpty()) preferences.edit().putString("sessionToken", token).apply();
                     listener.onStatus("Connected as " + message.optString("role", "room member"));
                 } else if ("ROOM_STATE".equals(type)) {
+                    roomReady = true;
                     JSONObject roomState = message.optJSONObject("room");
                     String code = roomState == null ? room : roomState.optString("code", room);
                     JSONObject nowPlaying = roomState == null ? null : roomState.optJSONObject("nowPlaying");
