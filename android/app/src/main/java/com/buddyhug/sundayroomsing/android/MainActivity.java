@@ -39,6 +39,7 @@ public final class MainActivity extends Activity {
         status = new TextView(this);
         status.setTextColor(Color.LTGRAY);
         status.setText("Ready");
+        status.setContentDescription("SundayRoom connection status");
         root.addView(status, fieldParams());
 
         EditText hostUrl = new EditText(this);
