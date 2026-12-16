@@ -5,6 +5,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$Serial = @($Serial | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 $adb = Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe'
 if (-not (Test-Path -LiteralPath $adb)) {
   throw "ADB was not found at $adb. Install Android platform-tools first."
