@@ -162,8 +162,36 @@ public final class MainActivity extends Activity implements RoomStageClient.List
                     }
                 }
                 response.close();
-                final String resultMessage = message;
-                runOnUiThread(() -> status.setText(resultMessage));
+                final String healthMessage = message;
+                Request capabilitiesRequest;
+                try {
+                    capabilitiesRequest = new Request.Builder().url(server + "/api/capabilities").get().build();
+                } catch (IllegalArgumentException error) {
+                    runOnUiThread(() -> status.setText(healthMessage + " · invalid capabilities URL"));
+                    return;
+                }
+                healthClient.newCall(capabilitiesRequest).enqueue(new Callback() {
+                    @Override public void onFailure(Call capabilitiesCall, java.io.IOException capabilitiesError) {
+                        runOnUiThread(() -> status.setText(healthMessage + " · capabilities unavailable"));
+                    }
+                    @Override public void onResponse(Call capabilitiesCall, Response capabilitiesResponse) {
+                        boolean ready = false;
+                        try {
+                            String capabilitiesBody = capabilitiesResponse.body() == null ? "" : capabilitiesResponse.body().string();
+                            org.json.JSONObject body = new org.json.JSONObject(capabilitiesBody);
+                            org.json.JSONObject capabilities = body.optJSONObject("capabilities");
+                            ready = capabilities != null && capabilities.optBoolean("roomSessions", false)
+                                    && capabilities.optBoolean("cdgPlayback", false);
+                        } catch (Exception ignored) {
+                            ready = false;
+                        }
+                        capabilitiesResponse.close();
+                        final boolean finalReady = ready;
+                        runOnUiThread(() -> status.setText(finalReady
+                                ? healthMessage + " · room sessions and CD+G enabled"
+                                : healthMessage + " · required capabilities unavailable"));
+                    }
+                });
             }
         });
     }
