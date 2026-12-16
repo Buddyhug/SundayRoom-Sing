@@ -148,7 +148,17 @@ final class RoomClient: NSObject {
         guard let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let type = json["type"] as? String else { return }
         if type == "SESSION", let token = json["token"] as? String { defaults.set(token, forKey: "sessionToken"); onStatus?("Connected as \(json["role"] as? String ?? "guest")") }
         if type == "ROOM_STATE", let room = json["room"] as? [String: Any] { emitSummary(room) }
-        if type == "ERROR" { onStatus?(json["message"] as? String ?? "Room rejected the connection") }
+        if type == "ERROR" {
+            let message = json["message"] as? String ?? "Room rejected the connection"
+            let normalized = message.lowercased()
+            if normalized.contains("room") && (normalized.contains("not found") || normalized.contains("invalid")) {
+                reconnectEnabled = false
+                defaults.removeObject(forKey: "sessionToken")
+                onStatus?("Room is no longer available. Re-enter the room details.")
+            } else {
+                onStatus?(message)
+            }
+        }
     }
 
     private func emitSummary(_ room: [String: Any]) {
