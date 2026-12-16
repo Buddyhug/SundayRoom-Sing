@@ -13,6 +13,12 @@ if (-not (Test-Path -LiteralPath $adb)) {
 
 if ($Serial.Count -eq 0) {
   $Serial = @(& $adb devices | Select-Object -Skip 1 | Where-Object { $_ -match '^\S+\s+device\s*$' } | ForEach-Object { ($_ -split '\s+')[0] })
+} else {
+  $connected = @(& $adb devices | Select-Object -Skip 1 | Where-Object { $_ -match '^\S+\s+device\s*$' } | ForEach-Object { ($_ -split '\s+')[0] })
+  $missing = @($Serial | Where-Object { $connected -notcontains $_ })
+  if ($missing.Count -gt 0) {
+    throw "Requested Android target(s) are not connected: $($missing -join ', ')."
+  }
 }
 if ($Serial.Count -lt 2) {
   throw "Android acceptance needs at least two connected devices. Found $($Serial.Count)."
