@@ -571,6 +571,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(recapHtml, /pitch not measured/);
   assert.match(recapHtml, /btn-export-recap/);
   assert.match(recapHtml, /sundayroom-recap-\$\{recapData\.code/);
+  assert.match(recapHtml, /formatVocalScore/);
+  assert.match(serverSource, /measuredVocalScore: measuredPitch \? pitchAccuracy : null/);
   assert.match(dockerfile, /HEALTHCHECK/);
   assert.match(dockerfile, /ENABLE_MDNS=false/);
   assert.match(composeYaml, /\.\/data:\/app\/data/);
@@ -1497,6 +1499,7 @@ test('Milestone-one sessions isolate rooms and reject guest privilege escalation
     const measuredEntry = defaultRecap.history.find((entry) => entry.scoringStatus === 'measured');
     assert.ok(measuredEntry);
     assert.equal(measuredEntry.pitchAccuracy, 91);
+    assert.equal(measuredEntry.measuredVocalScore, 91);
     assert.equal(measuredEntry.pitchSamplesTotal, 24);
     const defaultBattle = await (await fetch(`${baseUrl}/api/battle`)).json();
     assert.equal(defaultBattle.topPerformances.length, 0);

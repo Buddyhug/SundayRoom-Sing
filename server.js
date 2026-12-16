@@ -1360,6 +1360,9 @@ function publicHistoryEntry(entry) {
     pitchAccuracy: entry.pitchAccuracy === null || entry.pitchAccuracy === undefined
       ? null
       : publicNumber(entry.pitchAccuracy, 0, 100, null),
+    measuredVocalScore: entry.measuredVocalScore === null || entry.measuredVocalScore === undefined
+      ? null
+      : publicNumber(entry.measuredVocalScore, 0, 100, null),
     pitchSamplesTotal: publicNumber(entry.pitchSamplesTotal, 0, 100000, 0),
     pitchSamplesHit: publicNumber(entry.pitchSamplesHit, 0, 100000, 0),
     heatmap: Array.isArray(entry.heatmap)
@@ -3001,6 +3004,7 @@ function createServerInstance(options = {}) {
             score,
             hype,
             pitchAccuracy,
+            measuredVocalScore: measuredPitch ? pitchAccuracy : null,
             pitchSamplesTotal,
             pitchSamplesHit,
             heatmap,

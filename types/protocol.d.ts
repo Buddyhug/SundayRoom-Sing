@@ -220,6 +220,7 @@ export interface PerformanceWrapup {
   score: number | null;
   hype: number;
   pitchAccuracy: number | null;
+  measuredVocalScore: number | null;
   pitchSamplesTotal: number;
   pitchSamplesHit: number;
   heatmap: Array<number | null>;

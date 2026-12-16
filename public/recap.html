@@ -192,6 +192,7 @@
 
       const formatPitch = (value) => typeof value === 'number' && Number.isFinite(value) ? `${value}% pitch` : 'pitch not measured';
       const formatScore = (value) => typeof value === 'number' && Number.isFinite(value) ? `${value} pts` : 'Unscored';
+      const formatVocalScore = (value) => typeof value === 'number' && Number.isFinite(value) ? `Measured vocal ${value}` : 'Vocal score unavailable';
 
       async function loadRecap(code) {
         const clean = (code || '').trim().toUpperCase();
@@ -254,6 +255,7 @@
                 </div>
                 <div class="flex gap-xs items-center flex-wrap">
                   <span class="badge badge-gold mono">${formatScore(h.score)}</span>
+                  <span class="badge badge-teal mono">${formatVocalScore(h.measuredVocalScore)}</span>
                   <span class="badge badge-teal mono">${formatPitch(h.pitchAccuracy)}</span>
                   <span class="badge badge-coral mono">${h.hype}% hype</span>
                 </div>
