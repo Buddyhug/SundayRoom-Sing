@@ -165,6 +165,13 @@
     // Blind Audition chair button visibility
     els.turnChairBtn.classList.toggle('hidden', !roomState.settings?.blindAudition);
 
+    const crowdEnabled = roomState.settings?.crowdEventsEnabled !== false;
+    document.querySelectorAll('.fx-card[data-event], #reaction-cannon .reaction-btn').forEach((button) => {
+      button.disabled = !crowdEnabled;
+      button.title = crowdEnabled ? '' : 'Crowd effects are disabled by the host.';
+      button.setAttribute('aria-disabled', crowdEnabled ? 'false' : 'true');
+    });
+
     // Queue list
     const q = roomState.queue || [];
     const pending = roomState.pendingQueue || [];

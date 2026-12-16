@@ -467,6 +467,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   const audioEngineJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'audio-engine.js'), 'utf8');
   const hostHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'host.html'), 'utf8');
   const hostJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'host.js'), 'utf8');
+  const guestJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'guest.js'), 'utf8');
   const protocolDts = fs.readFileSync(path.join(__dirname, '..', 'types', 'protocol.d.ts'), 'utf8');
   const indexHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
   const recapHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'recap.html'), 'utf8');
@@ -686,6 +687,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(singJs, /Re-enter the room details to reconnect/);
   assert.match(singJs, /data-action="toggle-crowd"/);
   assert.match(singJs, /TOGGLE_CROWD_EVENTS/);
+  assert.match(guestJs, /Crowd effects are disabled by the host/);
   assert.match(singJs, /localStorage\.removeItem\(`\$\{storageKey\}\$\{state\.mode\}\.token`\)/);
   assert.match(singJs, /audio\.addEventListener\('ended',[\s\S]*send\(\{ type: 'ADVANCE_SONG' \}\)/);
   assert.match(singJs, /state\.playback\.autoStart = true/);
