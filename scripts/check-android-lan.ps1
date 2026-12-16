@@ -1,6 +1,7 @@
 param(
   [string]$BaseUrl = 'http://localhost:3100',
-  [string]$RoomCode = 'KVCV'
+  [string]$RoomCode = 'KVCV',
+  [string[]]$Serial = @()
 )
 
 $ErrorActionPreference = 'Stop'
@@ -9,9 +10,20 @@ if (-not (Test-Path -LiteralPath $adb)) {
   throw "ADB was not found at $adb. Install Android platform-tools first."
 }
 
-$devices = @(& $adb devices -l | Select-Object -Skip 1 | Where-Object { $_ -match '^\S+\s+device\s+' })
+$Serial = @($Serial | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
+$allDevices = @(& $adb devices -l | Select-Object -Skip 1 | Where-Object { $_ -match '^\S+\s+device\s+' })
+$devices = if ($Serial.Count -gt 0) {
+  @($allDevices | Where-Object { $serialValue = ($_ -split '\s+')[0]; $Serial -contains $serialValue })
+} else {
+  $allDevices
+}
+if ($Serial.Count -gt 0 -and $devices.Count -ne $Serial.Count) {
+  $found = @($devices | ForEach-Object { ($_ -split '\s+')[0] })
+  $missing = @($Serial | Where-Object { $found -notcontains $_ })
+  throw "Requested Android target(s) are not connected: $($missing -join ', ')."
+}
 if ($devices.Count -lt 2) {
-  throw "LAN acceptance needs at least two connected Android devices. Found $($devices.Count)."
+  throw "LAN acceptance needs at least two selected Android devices. Found $($devices.Count)."
 }
 
 $models = @($devices | ForEach-Object {
@@ -19,7 +31,7 @@ $models = @($devices | ForEach-Object {
 })
 $nonShieldCount = @($models | Where-Object { $_ -notmatch 'SHIELD|mdarcy' }).Count
 if ($nonShieldCount -lt 1) {
-  throw "LAN acceptance needs a separate phone or tablet; connected targets are Shield devices only."
+  throw "LAN acceptance needs a separate phone or tablet; selected targets are Shield devices only."
 }
 
 & node (Join-Path $PSScriptRoot 'check-sundayroom-health.mjs') $BaseUrl $RoomCode
