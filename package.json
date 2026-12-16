@@ -15,6 +15,7 @@
     "android:acceptance": "powershell -ExecutionPolicy Bypass -File scripts/check-android-acceptance.ps1",
     "androidtv:acceptance": "powershell -ExecutionPolicy Bypass -File scripts/check-androidtv-acceptance.ps1",
     "android:build": "androidtv\\gradlew.bat -p android assembleDebug --offline --no-daemon",
+    "native:build": "npm run android:build && npm run androidtv:build && node scripts/check-native-artifacts.mjs",
     "preandroidtv:build": "npm run roadmap:checkpoint",
     "androidtv:build": "androidtv\\gradlew.bat -p androidtv assembleDebug --offline --no-daemon",
     "verify": "npm test && docker compose config --quiet"

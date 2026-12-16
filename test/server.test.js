@@ -595,6 +595,9 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(androidLanScript, /Requested Android target/);
   assert.match(androidAcceptance, /Requested Android target\(s\) are not connected/);
   assert.match(androidTvAcceptance, /Requested Android TV target\(s\) are not connected/);
+  const nativeArtifactCheck = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'check-native-artifacts.mjs'), 'utf8');
+  assert.match(nativeArtifactCheck, /Android phone\/tablet/);
+  assert.match(nativeArtifactCheck, /Android TV/);
   assert.match(androidLanScript, /physical phone or tablet/);
   assert.match(androidLanScript, /emulator-/);
   assert.match(androidTvAcceptance, /uiautomator dump/);

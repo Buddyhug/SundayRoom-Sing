@@ -79,6 +79,8 @@ Build the Android TV debug APK from the repository root with `npm run androidtv:
 
 Run the focused roadmap checks with `npm run test:milestone1` and `npm run test:milestone2`; both commands print the active hierarchical checkpoint before testing. Labels may use as many numeric dot-separated levels as the implementation needs. Milestone 2's focused suite covers the Sing stage, local media, Enhanced LRC, and CD+G paths.
 
+Build both native debug artifacts and verify their expected output paths with `npm run native:build`. This confirms compilation and packaging only; device, LAN, signing, and hardware acceptance remain separate gates.
+
 After joining two Android clients to the same room, verify their live state with `npm run android:acceptance -- -RoomCode DSTA -SongTitle "Bohemian Rhapsody"`. Pass `-Serial emulator-5554,emulator-5556` when other Android devices, such as a Shield, are connected.
 
 For an Android TV stage target, verify the visible room and playback state with `npm run androidtv:acceptance -- -RoomCode DSTA -SongTitle "Bohemian Rhapsody" -Serial emulator-5556`. The TV verifier is read-only and does not send queue or playback commands.
