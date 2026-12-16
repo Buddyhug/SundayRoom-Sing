@@ -82,6 +82,9 @@ final class RoomClient: ObservableObject {
             return
         }
         serverURLText = server
+        nowPlaying = nil
+        playback = .empty
+        isConnected = false
         errorMessage = "Checking host…"
         checkReadiness(server)
     }
@@ -155,6 +158,8 @@ final class RoomClient: ObservableObject {
         socket?.cancel(with: .goingAway, reason: nil)
         socket = nil
         isConnected = false
+        nowPlaying = nil
+        playback = .empty
     }
 
     private func receiveNextMessage() {
@@ -205,6 +210,9 @@ final class RoomClient: ObservableObject {
         case "PLAYBACK_STATE":
             if let playback = incoming.playback { self.playback = playback }
         case "ERROR":
+            isConnected = false
+            nowPlaying = nil
+            playback = .empty
             errorMessage = incoming.message ?? "The room rejected the request."
         default:
             break

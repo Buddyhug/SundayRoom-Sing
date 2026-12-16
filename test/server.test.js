@@ -629,6 +629,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(tvRoomClient, /func checkReadiness/);
   assert.match(tvRoomClient, /components\.host != nil/);
   assert.match(tvRoomClient, /sundayroom\.tv\.server.*\?\? ""/);
+  assert.match(tvRoomClient, /nowPlaying = nil/);
+  assert.match(tvRoomClient, /playback = \.empty/);
   const nativeContractCheck = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'check-native-contract.mjs'), 'utf8');
   assert.match(nativeContractCheck, /Android phone client/);
   assert.match(nativeContractCheck, /Apple TV client/);
