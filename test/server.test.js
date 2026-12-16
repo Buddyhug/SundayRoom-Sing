@@ -616,6 +616,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(androidActivity, /Use a complete URL, such as http:\/\/192\.168\.1\.234:3100/);
   assert.match(androidActivity, /active room\(s\)/);
   assert.match(androidActivity, /room not found/);
+  assert.match(androidActivity, /Enter a room code before starting the stage/);
+  assert.match(androidActivity, /toUpperCase\(java\.util\.Locale\.US\)/);
   assert.match(androidActivity, /callTimeout\(8, TimeUnit.SECONDS\)/);
   assert.match(androidClient, /http:\/\/10\.0\.2\.2:3100/);
   assert.match(androidClient, /mediaId/);

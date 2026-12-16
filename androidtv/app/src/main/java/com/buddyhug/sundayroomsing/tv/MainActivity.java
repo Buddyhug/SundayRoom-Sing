@@ -169,6 +169,13 @@ public final class MainActivity extends Activity implements RoomStageClient.List
     }
 
     private void showStage() {
+        String roomCode = roomInput.getText().toString().trim().toUpperCase(java.util.Locale.US);
+        if (roomCode.isEmpty()) {
+            status.setText("Enter a room code before starting the stage");
+            roomInput.requestFocus();
+            return;
+        }
+        roomInput.setText(roomCode);
         stageActive = true;
         LinearLayout root = baseLayout();
         stageTitle = text("Stage ready", 48, Color.WHITE);
@@ -181,7 +188,7 @@ public final class MainActivity extends Activity implements RoomStageClient.List
         root.addView(stageLyric);
         root.addView(stageClock);
         setContentView(root);
-        client.connect(serverInput.getText().toString(), roomInput.getText().toString());
+        client.connect(serverInput.getText().toString(), roomCode);
         handler.post(clockTick);
     }
 
