@@ -625,6 +625,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(androidClient, /revision < playbackRevision/);
   assert.match(androidClient, /Connected · joining room/);
   assert.match(androidClient, /Connected · read-only stage · room/);
+  assert.match(androidClient, /room requires setup/);
+  assert.match(androidClient, /reconnectEnabled = false/);
   const androidPhoneActivity = fs.readFileSync(path.join(__dirname, '..', 'android', 'app', 'src', 'main', 'java', 'com', 'buddyhug', 'sundayroomsing', 'android', 'MainActivity.java'), 'utf8');
   assert.match(androidPhoneActivity, /hostUrl\.setSelectAllOnFocus\(true\)/);
   assert.match(androidPhoneActivity, /getString\("hostUrl", ""\)/);

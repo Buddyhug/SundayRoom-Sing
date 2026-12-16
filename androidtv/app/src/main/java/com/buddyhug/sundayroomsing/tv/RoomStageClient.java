@@ -181,8 +181,14 @@ final class RoomStageClient {
                 if ("ERROR".equals(type)) {
                     String errorMessage = message.optString("message", "The stage was rejected.");
                     listener.onStatus(errorMessage);
-                    if (errorMessage.toLowerCase(java.util.Locale.US).contains("session")
-                            && errorMessage.toLowerCase(java.util.Locale.US).contains("valid")) {
+                    String normalizedError = errorMessage.toLowerCase(java.util.Locale.US);
+                    if (normalizedError.contains("room") && (normalizedError.contains("not found") || normalizedError.contains("invalid"))) {
+                        reconnectEnabled = false;
+                        reconnectScheduled = false;
+                        handler.removeCallbacksAndMessages(null);
+                        webSocket.close(1000, "room requires setup");
+                    } else if (normalizedError.contains("session")
+                            && normalizedError.contains("valid")) {
                         preferences.edit().remove("session").apply();
                         webSocket.close(1000, "refresh stage session");
                     }
