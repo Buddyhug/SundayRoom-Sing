@@ -483,6 +483,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(singJs, /data-soundcheck-mic2/);
   assert.match(singJs, /sampleMic2\(\)/);
   assert.match(singJs, /devicechange/);
+  assert.match(singJs, /A selected microphone was disconnected/);
+  assert.match(singJs, /The selected output was disconnected/);
   assert.match(singJs, /data-action="measure-latency"/);
   assert.match(singJs, /data-soundcheck-range/);
   assert.match(singJs, /reset-soundcheck-range/);

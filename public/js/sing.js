@@ -742,6 +742,28 @@
     try {
       state.soundcheck.devices = await engine.listAudioDevices();
       soundcheckDevicesLoaded = true;
+      const inputIds = new Set(state.soundcheck.devices.inputs.map((device) => device.deviceId));
+      const outputIds = new Set(state.soundcheck.devices.outputs.map((device) => device.deviceId));
+      const mic1Removed = state.soundcheck.micId && !inputIds.has(state.soundcheck.micId);
+      const mic2Removed = state.soundcheck.mic2Id && !inputIds.has(state.soundcheck.mic2Id);
+      const outputRemoved = state.soundcheck.outputId && !outputIds.has(state.soundcheck.outputId);
+      if (mic1Removed || mic2Removed) {
+        if (state.soundcheck.active) stopHostSoundcheck(true);
+        if (mic1Removed) {
+          state.soundcheck.micId = '';
+          localStorage.removeItem('karaoke_soundcheck_mic');
+        }
+        if (mic2Removed) {
+          state.soundcheck.mic2Id = '';
+          localStorage.removeItem('karaoke_soundcheck_mic2');
+        }
+        setHostSoundcheckStatus('A selected microphone was disconnected. Choose an available input and restart the muted check.');
+      }
+      if (outputRemoved) {
+        state.soundcheck.outputId = '';
+        localStorage.removeItem('karaoke_soundcheck_output');
+        setHostSoundcheckStatus('The selected output was disconnected. Browser default output is selected.');
+      }
       renderHostSoundcheckOptions();
       if (!state.soundcheck.active) setHostSoundcheckStatus(state.soundcheck.devices.inputs.length ? 'Choose a mic, then start a muted level check.' : 'No microphone is visible yet. Grant mic access, then refresh devices.');
     } catch (error) {
