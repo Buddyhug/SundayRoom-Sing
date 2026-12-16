@@ -26,6 +26,12 @@ if (-not $Serial) {
 
 $arguments = @()
 $arguments += @('-s', $Serial)
+$arguments += @('shell', 'am', 'force-stop', 'com.buddyhug.sundayroomsing.android')
+& $adb @arguments
+if ($LASTEXITCODE -ne 0) {
+  throw "Could not reset SundayRoom Sing Android on the target."
+}
+$arguments = @('-s', $Serial)
 $arguments += @('shell', 'am', 'start', '-n', 'com.buddyhug.sundayroomsing.android/.MainActivity')
 if ($HostUrl) { $arguments += @('--es', 'hostUrl', $HostUrl) }
 if ($RoomCode) { $arguments += @('--es', 'roomCode', $RoomCode) }
