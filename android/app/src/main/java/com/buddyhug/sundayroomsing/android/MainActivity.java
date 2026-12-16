@@ -56,6 +56,7 @@ public final class MainActivity extends Activity {
         check.setText("TEST CONNECTION");
         check.setContentDescription("Test SundayRoom connection");
         check.setOnClickListener(view -> {
+            if (!validateConnectionFields(hostUrl, roomCode)) return;
             saveFields(hostUrl, roomCode, singerName);
             checkHealth(hostUrl.getText().toString().trim());
         });
@@ -65,6 +66,7 @@ public final class MainActivity extends Activity {
         join.setText("JOIN ROOM");
         join.setContentDescription("Join SundayRoom as a guest");
         join.setOnClickListener(view -> {
+            if (!validateConnectionFields(hostUrl, roomCode)) return;
             saveFields(hostUrl, roomCode, singerName);
             if (roomClient == null) roomClient = new RoomClient(this, new RoomClient.Listener() {
                 @Override public void onStatus(String statusText) { runOnUiThread(() -> status.setText(statusText)); }
@@ -78,6 +80,7 @@ public final class MainActivity extends Activity {
         create.setText("CREATE HOST ROOM");
         create.setContentDescription("Create a SundayRoom host room");
         create.setOnClickListener(view -> {
+            if (!validateConnectionFields(hostUrl, roomCode)) return;
             saveFields(hostUrl, roomCode, singerName);
             if (roomClient == null) roomClient = new RoomClient(this, new RoomClient.Listener() {
                 @Override public void onStatus(String statusText) { runOnUiThread(() -> status.setText(statusText)); }
@@ -163,6 +166,27 @@ public final class MainActivity extends Activity {
                 });
             }
         });
+    }
+
+    private boolean validateConnectionFields(EditText hostUrl, EditText roomCode) {
+        String baseUrl = hostUrl.getText().toString().trim();
+        String code = roomCode.getText().toString().trim();
+        if (baseUrl.isEmpty()) {
+            status.setText("Enter the SundayRoom host URL first");
+            hostUrl.requestFocus();
+            return false;
+        }
+        if (!baseUrl.startsWith("http://") && !baseUrl.startsWith("https://")) {
+            status.setText("Host URL must start with http:// or https://");
+            hostUrl.requestFocus();
+            return false;
+        }
+        if (code.isEmpty()) {
+            status.setText("Enter a room code first");
+            roomCode.requestFocus();
+            return false;
+        }
+        return true;
     }
 
     private void saveFields(EditText hostUrl, EditText roomCode, EditText singerName) {
