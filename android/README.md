@@ -35,4 +35,6 @@ Install it on a connected phone with `./scripts/install-sundayroom-android.ps1` 
 
 Launch the installed app with `./scripts/launch-sundayroom-android.ps1` or provide the same `-Serial` target.
 
+When more than one Android target is connected, pass `-Serial` to both commands. The helpers list the connected serials in their error message instead of choosing a target silently.
+
 The development manifest permits cleartext HTTP for private-LAN URLs such as `http://192.168.1.234:3100`. Use HTTPS for any deployment outside the trusted home network.
