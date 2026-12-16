@@ -26,12 +26,13 @@ if ($devices.Count -lt 2) {
   throw "LAN acceptance needs at least two selected Android devices. Found $($devices.Count)."
 }
 
-$models = @($devices | ForEach-Object {
-  if ($_ -match 'model:(\S+)') { $Matches[1] }
+$physicalTargets = @($devices | Where-Object {
+  $serialValue = ($_ -split '\s+')[0]
+  $modelValue = if ($_ -match 'model:(\S+)') { $Matches[1] } else { '' }
+  $serialValue -notmatch '^emulator-' -and $modelValue -notmatch 'SHIELD|mdarcy'
 })
-$nonShieldCount = @($models | Where-Object { $_ -notmatch 'SHIELD|mdarcy' }).Count
-if ($nonShieldCount -lt 1) {
-  throw "LAN acceptance needs a separate phone or tablet; selected targets are Shield devices only."
+if ($physicalTargets.Count -lt 1) {
+  throw "LAN acceptance needs a separate physical phone or tablet; emulator-only and Shield-only selections are not sufficient."
 }
 
 & node (Join-Path $PSScriptRoot 'check-sundayroom-health.mjs') $BaseUrl $RoomCode

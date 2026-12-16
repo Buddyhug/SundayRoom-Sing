@@ -585,7 +585,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(androidAcceptance, /after 3 UI dump attempts/);
   const androidLanScript = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'check-android-lan.ps1'), 'utf8');
   assert.match(androidLanScript, /Requested Android target/);
-  assert.match(androidLanScript, /selected targets are Shield devices only/);
+  assert.match(androidLanScript, /physical phone or tablet/);
+  assert.match(androidLanScript, /emulator-/);
   assert.match(androidTvAcceptance, /uiautomator dump/);
   assert.match(androidTvAcceptance, /read-only stage\|Playback live\|Stage connected/);
   assert.match(androidAcceptance, /-join "`n"/);
