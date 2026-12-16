@@ -37,4 +37,6 @@ Launch the installed app with `./scripts/launch-sundayroom-android.ps1` or provi
 
 When more than one Android target is connected, pass `-Serial` to both commands. The helpers list the connected serials in their error message instead of choosing a target silently.
 
+The Shield is a TV-stage target, not a second phone for LAN acceptance. Keep the IPTV/TV app in the foreground while validating the independent phone app on a separate Android phone or tablet.
+
 The development manifest permits cleartext HTTP for private-LAN URLs such as `http://192.168.1.234:3100`. Use HTTPS for any deployment outside the trusted home network.
