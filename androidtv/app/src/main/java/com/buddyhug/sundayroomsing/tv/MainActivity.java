@@ -197,6 +197,12 @@ public final class MainActivity extends Activity implements RoomStageClient.List
     }
 
     private void showStage() {
+        String server = serverInput.getText().toString().trim();
+        if (!isValidHostUrl(server)) {
+            status.setText("Enter the host URL, including http:// or https://");
+            serverInput.requestFocus();
+            return;
+        }
         String roomCode = roomInput.getText().toString().trim().toUpperCase(java.util.Locale.US);
         if (roomCode.isEmpty()) {
             status.setText("Enter a room code before starting the stage");
@@ -216,8 +222,16 @@ public final class MainActivity extends Activity implements RoomStageClient.List
         root.addView(stageLyric);
         root.addView(stageClock);
         setContentView(root);
-        client.connect(serverInput.getText().toString(), roomCode);
+        client.connect(server, roomCode);
         handler.post(clockTick);
+    }
+
+    private boolean isValidHostUrl(String value) {
+        if (value.isEmpty()) return false;
+        Uri parsed = Uri.parse(value);
+        String scheme = parsed.getScheme();
+        return ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))
+                && parsed.getHost() != null;
     }
 
     @Override
