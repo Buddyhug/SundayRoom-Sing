@@ -13,6 +13,7 @@
     "health:check": "node scripts/check-sundayroom-health.mjs",
     "android:lan-check": "powershell -ExecutionPolicy Bypass -File scripts/check-android-lan.ps1",
     "android:acceptance": "powershell -ExecutionPolicy Bypass -File scripts/check-android-acceptance.ps1",
+    "androidtv:acceptance": "powershell -ExecutionPolicy Bypass -File scripts/check-androidtv-acceptance.ps1",
     "android:build": "androidtv\\gradlew.bat -p android assembleDebug --offline --no-daemon",
     "preandroidtv:build": "npm run roadmap:checkpoint",
     "androidtv:build": "androidtv\\gradlew.bat -p androidtv assembleDebug --offline --no-daemon",

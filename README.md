@@ -77,6 +77,8 @@ Run the focused roadmap checks with `npm run test:milestone1` and `npm run test:
 
 After joining two Android clients to the same room, verify their live state with `npm run android:acceptance -- -RoomCode DSTA -SongTitle "Bohemian Rhapsody"`. Pass `-Serial emulator-5554,emulator-5556` when other Android devices, such as a Shield, are connected.
 
+For an Android TV stage target, verify the visible room and playback state with `npm run androidtv:acceptance -- -RoomCode DSTA -SongTitle "Bohemian Rhapsody" -Serial emulator-5556`. The TV verifier is read-only and does not send queue or playback commands.
+
 To turn a Windows PC into an always-ready home LAN karaoke server:
 
 1. Double-click **`setup-windows-server.bat`** (or run `powershell -ExecutionPolicy Bypass -File setup-windows-server.ps1`).
