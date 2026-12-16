@@ -30,7 +30,7 @@ final class RoomClient: NSObject {
         reconnectEnabled = true
         reconnectAttempt = 0
         generation = UUID()
-        open(generation)
+        checkReadiness(generation)
     }
 
     func disconnect() {
@@ -61,6 +61,42 @@ final class RoomClient: NSObject {
         onStatus?("Connecting…")
         sendJoin()
         receive(expectedGeneration)
+    }
+
+    private func checkReadiness(_ expectedGeneration: UUID) {
+        guard expectedGeneration == generation else { return }
+        guard let healthURL = URL(string: serverURL + "/api/health") else {
+            onStatus?("Invalid host URL")
+            return
+        }
+        onStatus?("Checking host…")
+        URLSession.shared.dataTask(with: healthURL) { [weak self] data, response, error in
+            guard let self, expectedGeneration == self.generation else { return }
+            guard error == nil, let http = response as? HTTPURLResponse, http.statusCode == 200,
+                  let data,
+                  let health = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  (health["status"] as? String) == "ok" else {
+                self.onStatus?("Host health check failed")
+                return
+            }
+            guard let capabilitiesURL = URL(string: self.serverURL + "/api/capabilities") else {
+                self.onStatus?("Invalid capabilities URL")
+                return
+            }
+            URLSession.shared.dataTask(with: capabilitiesURL) { [weak self] data, response, error in
+                guard let self, expectedGeneration == self.generation else { return }
+                guard error == nil, let http = response as? HTTPURLResponse, http.statusCode == 200,
+                      let data,
+                      let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      let capabilities = body["capabilities"] as? [String: Any],
+                      capabilities["roomSessions"] as? Bool == true,
+                      capabilities["cdgPlayback"] as? Bool == true else {
+                    self.onStatus?("Required host capabilities unavailable")
+                    return
+                }
+                self.open(expectedGeneration)
+            }.resume()
+        }.resume()
     }
 
     private func sendJoin() {
@@ -110,6 +146,6 @@ final class RoomClient: NSObject {
         let delay = min(30.0, pow(2.0, Double(min(reconnectAttempt, 5))))
         reconnectAttempt += 1
         onStatus?("Reconnecting in \(Int(delay))s")
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.open(expectedGeneration) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.checkReadiness(expectedGeneration) }
     }
 }
