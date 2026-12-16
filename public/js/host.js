@@ -313,7 +313,15 @@
       playing = false;
       audio.stopBeat();
       audio.pauseBacking();
-      if (autoDjEnabled) audio.startIntermission();
+      if (autoDjEnabled) {
+        try {
+          audio.startIntermission();
+        } catch (error) {
+          autoDjEnabled = false;
+          setToggleBtn('btn-autodj-toggle', false, 'Auto-DJ Lounge');
+          toast(`Auto-DJ unavailable: ${error.message}`);
+        }
+      }
       if (stageVideoEl) {
         stageVideoEl.pause();
         stageVideoEl.classList.add('hidden');
@@ -1316,8 +1324,15 @@
     e.currentTarget.classList.toggle('active-toggle', autoDjEnabled);
     e.currentTarget.textContent = autoDjEnabled ? 'Auto-DJ: ON' : 'Auto-DJ Lounge';
     if (autoDjEnabled && (!roomState || !roomState.nowPlaying)) {
-      audio.startIntermission();
-      toast('Auto-DJ Lounge music playing between songs!');
+      try {
+        audio.startIntermission();
+        toast('Auto-DJ Lounge music playing between songs!');
+      } catch (error) {
+        autoDjEnabled = false;
+        e.currentTarget.classList.remove('active-toggle');
+        e.currentTarget.textContent = 'Auto-DJ Lounge';
+        toast(`Auto-DJ unavailable: ${error.message}`);
+      }
     } else if (!autoDjEnabled) {
       audio.stopIntermission();
       toast('Auto-DJ Lounge off');

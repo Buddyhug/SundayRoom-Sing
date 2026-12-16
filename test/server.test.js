@@ -515,6 +515,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(hostHtml, /id="recording-consent"/);
   assert.match(hostHtml, /Nothing is uploaded automatically/);
   assert.match(hostJs, /audio\.setKey\(e\.target\.value\)/);
+  assert.match(hostJs, /Auto-DJ unavailable/);
   assert.match(hostJs, /const payload = \{\s*type: 'SONG_WRAPUP',\s*hype/);
   assert.match(hostJs, /pitchSamplesTotal > 10/);
   assert.match(hostJs, /No validated match/);
