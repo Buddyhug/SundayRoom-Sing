@@ -1,6 +1,9 @@
 package com.buddyhug.sundayroomsing.android;
 
 import android.app.Activity;
+import android.content.ClipboardManager;
+import android.content.ClipData;
+import android.content.Context;
 import android.os.Bundle;
 import android.graphics.Color;
 import android.net.Uri;
@@ -90,6 +93,22 @@ public final class MainActivity extends Activity {
             roomClient.createHost(hostUrl.getText().toString(), roomCode.getText().toString());
         });
         root.addView(create, fieldParams());
+
+        Button copyRoomCode = new Button(this);
+        copyRoomCode.setText("COPY ROOM CODE");
+        copyRoomCode.setContentDescription("Copy the room code");
+        copyRoomCode.setOnClickListener(view -> {
+            String code = roomCode.getText().toString().trim().toUpperCase();
+            if (code.isEmpty()) {
+                status.setText("Enter a room code first");
+                roomCode.requestFocus();
+                return;
+            }
+            ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            clipboard.setPrimaryClip(ClipData.newPlainText("SundayRoom code", code));
+            status.setText("Copied room code " + code);
+        });
+        root.addView(copyRoomCode, fieldParams());
 
         Button queueDemo = new Button(this);
         queueDemo.setText("QUEUE DEMO SONG");
