@@ -151,7 +151,7 @@ final class RoomStageClient {
                 if (!token.isEmpty()) join.put("sessionToken", token);
                 webSocket.send(join.toString());
                 reconnectAttempt = 0;
-                listener.onStatus("Connected · read-only stage");
+                listener.onStatus("Connected · joining room");
             } catch (Exception error) {
                 listener.onStatus("Could not join stage: " + error.getMessage());
             }
@@ -169,6 +169,7 @@ final class RoomStageClient {
                 }
                 if ("ROOM_STATE".equals(type)) {
                     applyRoom(message.optJSONObject("room"));
+                    listener.onStatus("Connected · read-only stage · room " + snapshot.roomCode);
                     listener.onSnapshot(snapshot);
                     return;
                 }
