@@ -536,6 +536,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(hostHtml, /Built-In Test Beat &amp; Tempo \/ Synth Key/);
   assert.match(hostHtml, /Applies to the built-in synthesized test beat only; imported tracks and stem playback remain unchanged\./);
   assert.match(hostHtml, /Unscored by design: this build records crowd hype without inventing pitch or vocal-match results\./);
+  assert.match(hostHtml, /id="wrapup-vocal-score"/);
+  assert.match(hostJs, /wrapup\.measuredVocalScore/);
   assert.match(hostHtml, /15s Highlight · Stage \+ Audio/);
   assert.match(hostHtml, /id="recording-consent"/);
   assert.match(hostHtml, /id="btn-toggle-crowd"/);

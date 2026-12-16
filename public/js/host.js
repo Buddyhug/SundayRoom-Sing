@@ -866,8 +866,10 @@
       `Performed by ${wrapup.singerName}${wrapup.partnerName ? ` & ${wrapup.partnerName}` : ''}`;
     const hasScore = Number.isFinite(wrapup.score);
     const hasPitch = Number.isFinite(wrapup.pitchAccuracy);
+    const hasMeasuredVocalScore = Number.isFinite(wrapup.measuredVocalScore);
     document.getElementById('wrapup-score').textContent = hasScore ? wrapup.score : 'Unscored';
     document.getElementById('wrapup-pitch').textContent = hasPitch ? `${wrapup.pitchAccuracy}%` : '—';
+    document.getElementById('wrapup-vocal-score').textContent = hasMeasuredVocalScore ? `${wrapup.measuredVocalScore}` : '—';
     document.getElementById('wrapup-hype').textContent = `${wrapup.hype}%`;
     document.getElementById('wrapup-twin-name').textContent = wrapup.vocalTwin?.name || 'Not measured';
     document.getElementById('wrapup-twin-pct').textContent = wrapup.vocalTwin?.matchPct
@@ -877,7 +879,9 @@
     if (scoringNote) {
       scoringNote.textContent = wrapup.scoringStatus === 'legacy-unverified'
         ? 'Legacy test scoring is enabled; these metrics are not suitable for competition.'
-        : 'Unscored by design: this build records crowd hype without inventing pitch or vocal-match results.';
+        : wrapup.scoringStatus === 'measured'
+          ? 'Measured vocal score is derived from sufficient local pitch samples; stage score remains unscored.'
+          : 'Unscored by design: this build records crowd hype without inventing pitch or vocal-match results.';
     }
     document.getElementById('wrapup-mc-line').textContent = wrapup.mcLine || '';
 
