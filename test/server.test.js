@@ -263,6 +263,17 @@ test('End-to-end REST API, WebSocket room lifecycle, cooldowns, and JSON persist
     const cd = await cooldownP;
     assert.ok(cd.remainingMs > 0);
 
+    // 5b. Host can disable crowd effects without disabling room playback.
+    const crowdOffP = waitForMessage(guestWs, (m) => m.type === 'ROOM_STATE' && m.room.settings.crowdEventsEnabled === false);
+    hostWs.send(JSON.stringify({ type: 'TOGGLE_CROWD_EVENTS', enabled: false }));
+    await crowdOffP;
+    const crowdDisabledP = waitForMessage(guestWs, (m) => m.type === 'ERROR' && /Crowd events are disabled/.test(m.message));
+    guestWs.send(JSON.stringify({ type: 'CROWD_EVENT', event: 'FIRE' }));
+    await crowdDisabledP;
+    const crowdOnP = waitForMessage(guestWs, (m) => m.type === 'ROOM_STATE' && m.room.settings.crowdEventsEnabled === true);
+    hostWs.send(JSON.stringify({ type: 'TOGGLE_CROWD_EVENTS', enabled: true }));
+    await crowdOnP;
+
     // 6. Mad Libs + Hot Potato + Blind Audition + Wrap-Up
     const madlibP = waitForMessage(hostWs, (m) => m.type === 'ROOM_STATE' && m.room.madLibs.length === 1);
     guestWs.send(JSON.stringify({ type: 'ADD_MADLIB', target: 'noche', replacement: 'fiesta' }));
@@ -604,6 +615,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(androidClient, /if \(socket != null\) socket\.cancel\(\)/);
   assert.match(androidClient, /check the host URL, Windows firewall, and private LAN/);
   assert.match(serverSource, /const HOST_ONLY_COMMANDS = new Set/);
+  assert.match(serverSource, /'TOGGLE_CROWD_EVENTS'/);
   assert.match(serverSource, /Crowd events are disabled by the host/);
   assert.match(serverSource, /'ADVANCE_SONG'/);
   assert.match(serverSource, /'PLAYBACK_UPDATE'/);

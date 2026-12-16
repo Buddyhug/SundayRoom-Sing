@@ -84,7 +84,7 @@ const WS_MESSAGE_TYPES = new Set([
   'ADVANCE_SONG', 'SONG_WRAPUP', 'REACTION_BURST', 'SET_VIBE', 'TOGGLE_APPROVAL',
   'APPROVE_SONG', 'REJECT_SONG', 'VOTE_SKIP', 'TOGGLE_MC_STYLE',
   'TOGGLE_BLIND_AUDITION', 'TURN_CHAIR', 'TOGGLE_HOT_POTATO', 'SPIN_HOT_POTATO',
-  'TOGGLE_ACAPPELLA', 'TOGGLE_SIP', 'TOGGLE_BILINGUAL', 'CROWD_EVENT', 'ROLE_SWAP',
+  'TOGGLE_ACAPPELLA', 'TOGGLE_SIP', 'TOGGLE_BILINGUAL', 'TOGGLE_CROWD_EVENTS', 'CROWD_EVENT', 'ROLE_SWAP',
   'BATTLE_VOTE', 'RHYTHM_HIT', 'CHOIR_SWELL', 'SEND_DEDICATION', 'ADD_MADLIB',
   'CLEAR_MADLIBS', 'CALLOUT_PROMPT'
 ]);
@@ -1397,7 +1397,8 @@ function publicRoomState(room) {
       hotPotato: settings.hotPotato === true,
       acappella: settings.acappella === true,
       sipCue: settings.sipCue === true,
-      bilingual: settings.bilingual !== false
+      bilingual: settings.bilingual !== false,
+      crowdEventsEnabled: settings.crowdEventsEnabled !== false
     },
     guests,
     queue: (Array.isArray(room?.queue) ? room.queue : []).slice(0, 500).map(publicQueueItem).filter(Boolean),
