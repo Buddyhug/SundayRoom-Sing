@@ -19,6 +19,11 @@
   let lastTickTs = 0;
   let lagOffsetMs = 0;
   let audioOutputProfile = localStorage.getItem('karaoke_audio_output_profile') || 'direct';
+  const savedAudioDevices = {
+    mic1: localStorage.getItem('karaoke_mic1_device') || '',
+    mic2: localStorage.getItem('karaoke_mic2_device') || '',
+    output: localStorage.getItem('karaoke_output_device') || ''
+  };
   let micMonitorEnabled = localStorage.getItem('karaoke_mic_monitor_enabled') !== 'false';
   let practiceLoopActive = false;
   let practiceLoopStart = 0;
@@ -1255,9 +1260,9 @@
     const outSel = document.getElementById('output-device-select');
     if (!mic1Sel || !mic2Sel || !outSel) return;
     const { inputs, outputs } = await audio.listAudioDevices();
-    const cur1 = mic1Sel.value;
-    const cur2 = mic2Sel.value;
-    const curOut = outSel.value;
+    const cur1 = mic1Sel.value || savedAudioDevices.mic1;
+    const cur2 = mic2Sel.value || savedAudioDevices.mic2;
+    const curOut = outSel.value || savedAudioDevices.output;
     mic1Sel.innerHTML = '<option value="">Default Microphone</option>' + inputs.map((d, i) =>
       `<option value="${escapeHtml(d.deviceId)}">${escapeHtml(d.label || `Microphone ${i + 1}`)}</option>`
     ).join('');
@@ -1267,9 +1272,9 @@
     outSel.innerHTML = '<option value="">System Default Output</option>' + outputs.map((d, i) =>
       `<option value="${escapeHtml(d.deviceId)}">${escapeHtml(d.label || `Speaker Output ${i + 1}`)}</option>`
     ).join('');
-    if (cur1) mic1Sel.value = cur1;
-    if (cur2) mic2Sel.value = cur2;
-    if (curOut) outSel.value = curOut;
+    if (cur1 && [...mic1Sel.options].some((option) => option.value === cur1)) mic1Sel.value = cur1;
+    if (cur2 && [...mic2Sel.options].some((option) => option.value === cur2)) mic2Sel.value = cur2;
+    if (curOut && [...outSel.options].some((option) => option.value === curOut)) outSel.value = curOut;
   }
 
   document.getElementById('btn-refresh-devices')?.addEventListener('click', async () => {
@@ -1278,6 +1283,8 @@
   });
 
   document.getElementById('mic1-device-select')?.addEventListener('change', async (e) => {
+    savedAudioDevices.mic1 = e.target.value;
+    localStorage.setItem('karaoke_mic1_device', e.target.value);
     if (!audio.micActive) return;
     try {
       await audio.enableMicrophone(e.target.value);
@@ -1292,6 +1299,8 @@
     if (!audio.mic2Active) {
       try {
         const mic2Id = document.getElementById('mic2-device-select')?.value || '';
+        savedAudioDevices.mic2 = mic2Id;
+        localStorage.setItem('karaoke_mic2_device', mic2Id);
         await audio.enableMic2(mic2Id);
         btn.textContent = 'Mic 2 ON';
         btn.classList.add('active-toggle');
@@ -1314,6 +1323,8 @@
   });
 
   document.getElementById('output-device-select')?.addEventListener('change', async (e) => {
+    savedAudioDevices.output = e.target.value;
+    localStorage.setItem('karaoke_output_device', e.target.value);
     try {
       const ok = await audio.setOutputDevice(e.target.value);
       toast(ok ? 'Switched speaker / TV audio output!' : 'Output routing requires Chrome/Edge desktop');
