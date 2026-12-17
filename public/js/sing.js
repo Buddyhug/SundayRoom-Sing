@@ -468,7 +468,7 @@
 
   async function downloadModernYouTube(url) {
     try {
-      const response = await fetch('/api/downloader/fetch', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-SundayRoom-Session': state.token }, body: JSON.stringify({ queryOrUrl: url, mode: 'video', roomCode: state.room?.code || state.code, singerName: 'Guest request', autoQueue: true }) });
+      const response = await fetch('/api/downloader/fetch', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-SundayRoom-Session': state.token }, body: JSON.stringify({ queryOrUrl: url, mode: 'video', roomCode: state.room?.code || state.code, singerName: state.mode === 'host' ? 'Host Stage' : 'Guest request', autoQueue: true }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Download failed');
       showToast('Download started; the host will queue it when ready.');
@@ -640,12 +640,14 @@
       button.setAttribute('aria-selected', button.dataset.mode === state.mode ? 'true' : 'false');
     });
     screen.innerHTML = state.mode === 'host' ? hostView() : guestView();
-    if (state.mode === 'guest' && state.room) {
-      const guestColumn = screen.querySelector('.layout > section');
-      if (guestColumn) {
+    if (state.room) {
+      const targetColumn = state.mode === 'guest'
+        ? screen.querySelector('.layout > section')
+        : screen.querySelector('.layout aside');
+      if (targetColumn) {
         const youtubePanel = document.createElement('div');
         youtubePanel.innerHTML = youtubeSearchMarkup();
-        guestColumn.prepend(youtubePanel.firstElementChild);
+        targetColumn.prepend(youtubePanel.firstElementChild);
       }
     }
     if (state.mode === 'host') {
