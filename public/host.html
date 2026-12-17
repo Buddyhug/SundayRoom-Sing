@@ -24,6 +24,13 @@
     .host-shell.concert-mode .side-deck {
       display: none;
     }
+    html[data-vibe="christmas"] {
+      --gold: #e7b85c;
+      --gold-bright: #ffe5a1;
+      --gold-dim: rgba(231, 184, 92, 0.14);
+      --teal: #6fcf97;
+      --coral: #d96b67;
+    }
     @media (max-width: 1080px) {
       .host-shell { grid-template-columns: 1fr; }
     }
@@ -534,6 +541,7 @@
           </div>
           <span class="badge badge-gold" id="stage-guest-count">0 Guests</span>
           <span class="badge" id="stage-ws-status">Connecting...</span>
+          <span class="badge badge-teal hidden" id="cozy-mode-badge">Christmas Cozy</span>
         </div>
 
         <div class="flex items-center gap-sm flex-wrap">
@@ -545,6 +553,7 @@
             <option value="retro">Vibe: 80s Retro</option>
             <option value="neon-sunset">Vibe: Sunset Glow</option>
             <option value="emerald-vip">Vibe: Emerald VIP</option>
+            <option value="christmas">Vibe: Christmas Night</option>
           </select>
           <a id="btn-open-recap" href="/recap.html" target="_blank" class="btn btn-sm">Party Recap</a>
           <button id="btn-toggle-crowd" class="btn btn-sm" type="button">Crowd: On</button>
@@ -887,6 +896,7 @@
           <button id="btn-toggle-acappella" class="btn btn-sm">A Cappella Drop</button>
           <button id="btn-toggle-bilingual" class="btn btn-sm active-toggle">Bilingual Lyrics</button>
           <button id="btn-toggle-sip" class="btn btn-sm">Party Sip Cues</button>
+          <button id="btn-toggle-cozy" class="btn btn-sm btn-gold">Christmas Cozy: Off</button>
           <button id="btn-role-swap" class="btn btn-sm">Role-Swap Now</button>
         </div>
 

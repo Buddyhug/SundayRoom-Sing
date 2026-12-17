@@ -415,6 +415,13 @@
     setToggleBtn('btn-toggle-sip', roomState.settings.sipCue, 'Party Sip Cues');
     if (els.crowdToggle) els.crowdToggle.textContent = `Crowd: ${roomState.settings.crowdEventsEnabled === false ? 'Off' : 'On'}`;
     document.getElementById('btn-toggle-mc').textContent = `MC: ${roomState.settings.mcStyle.toUpperCase()}`;
+    const cozyButton = document.getElementById('btn-toggle-cozy');
+    const cozyBadge = document.getElementById('cozy-mode-badge');
+    if (cozyButton) {
+      cozyButton.classList.toggle('active-toggle', roomState.settings.cozyMode === true);
+      cozyButton.textContent = roomState.settings.cozyMode ? 'Christmas Cozy: ON' : 'Christmas Cozy: Off';
+    }
+    cozyBadge?.classList.toggle('hidden', roomState.settings.cozyMode !== true);
     const autoDjButton = document.getElementById('btn-autodj-toggle');
     if (autoDjButton) {
       autoDjButton.classList.toggle('active-toggle', autoDjEnabled);
@@ -1888,6 +1895,7 @@
   document.getElementById('btn-toggle-acappella').addEventListener('click', () => sendWs({ type: 'TOGGLE_ACAPPELLA' }));
   document.getElementById('btn-toggle-bilingual').addEventListener('click', () => sendWs({ type: 'TOGGLE_BILINGUAL' }));
   document.getElementById('btn-toggle-sip').addEventListener('click', () => sendWs({ type: 'TOGGLE_SIP' }));
+  document.getElementById('btn-toggle-cozy').addEventListener('click', () => sendWs({ type: 'TOGGLE_COZY_MODE' }));
   document.getElementById('btn-toggle-crowd')?.addEventListener('click', () => sendWs({ type: 'TOGGLE_CROWD_EVENTS' }));
   document.getElementById('btn-role-swap').addEventListener('click', () => sendWs({ type: 'ROLE_SWAP' }));
   document.getElementById('btn-spin-hotpotato').addEventListener('click', () => sendWs({ type: 'SPIN_HOT_POTATO' }));

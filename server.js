@@ -67,14 +67,14 @@ const CROWD_EVENTS = new Set([
   'JOIN_STAGE', 'RADIO_EDIT', 'MADLIB', 'ROLE_SWAP', 'CHAIR_TURN', 'AIR_GUITAR'
 ]);
 
-const VALID_VIBES = new Set(['gold', 'club', 'lounge', 'arena', 'retro', 'neon-sunset', 'emerald-vip']);
+const VALID_VIBES = new Set(['gold', 'club', 'lounge', 'arena', 'retro', 'neon-sunset', 'emerald-vip', 'christmas']);
 const VALID_MC_STYLES = new Set(['toast', 'roast', 'hype']);
 const HOST_ONLY_COMMANDS = new Set([
   'START_MEDLEY', 'IMPORT_PLAYLIST', 'ADVANCE_SONG', 'SONG_WRAPUP', 'SET_VIBE',
   'TOGGLE_APPROVAL', 'APPROVE_SONG', 'REJECT_SONG', 'TOGGLE_MC_STYLE',
   'TOGGLE_BLIND_AUDITION', 'SPIN_HOT_POTATO', 'TOGGLE_HOT_POTATO',
   'TOGGLE_ACAPPELLA', 'TOGGLE_SIP', 'TOGGLE_BILINGUAL', 'CLEAR_MADLIBS',
-  'TOGGLE_CROWD_EVENTS', 'CALLOUT_PROMPT', 'PLAYBACK_UPDATE'
+  'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'CALLOUT_PROMPT', 'PLAYBACK_UPDATE'
 ]);
 
 const WS_MESSAGE_TYPES = new Set([
@@ -84,7 +84,7 @@ const WS_MESSAGE_TYPES = new Set([
   'ADVANCE_SONG', 'SONG_WRAPUP', 'REACTION_BURST', 'SET_VIBE', 'TOGGLE_APPROVAL',
   'APPROVE_SONG', 'REJECT_SONG', 'VOTE_SKIP', 'TOGGLE_MC_STYLE',
   'TOGGLE_BLIND_AUDITION', 'TURN_CHAIR', 'TOGGLE_HOT_POTATO', 'SPIN_HOT_POTATO',
-  'TOGGLE_ACAPPELLA', 'TOGGLE_SIP', 'TOGGLE_BILINGUAL', 'TOGGLE_CROWD_EVENTS', 'CROWD_EVENT', 'ROLE_SWAP',
+  'TOGGLE_ACAPPELLA', 'TOGGLE_SIP', 'TOGGLE_BILINGUAL', 'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'CROWD_EVENT', 'ROLE_SWAP',
   'BATTLE_VOTE', 'RHYTHM_HIT', 'CHOIR_SWELL', 'SEND_DEDICATION', 'ADD_MADLIB',
   'CLEAR_MADLIBS', 'CALLOUT_PROMPT'
 ]);
@@ -120,6 +120,7 @@ const WS_ACTION_FIELDS = Object.freeze({
   TOGGLE_SIP: ['enabled'],
   TOGGLE_BILINGUAL: ['enabled'],
   TOGGLE_CROWD_EVENTS: ['enabled'],
+  TOGGLE_COZY_MODE: ['enabled'],
   CROWD_EVENT: ['event', 'from', 'payload'],
   ROLE_SWAP: [],
   BATTLE_VOTE: ['team'],
@@ -1267,7 +1268,8 @@ function createRoomState(code) {
       acappella: false,
       sipCue: false,
       bilingual: true,
-      crowdEventsEnabled: true
+      crowdEventsEnabled: true,
+      cozyMode: false
     },
     guests: {},
     queue: [],
@@ -1407,7 +1409,8 @@ function publicRoomState(room) {
       acappella: settings.acappella === true,
       sipCue: settings.sipCue === true,
       bilingual: settings.bilingual !== false,
-      crowdEventsEnabled: settings.crowdEventsEnabled !== false
+      crowdEventsEnabled: settings.crowdEventsEnabled !== false,
+      cozyMode: settings.cozyMode === true
     },
     guests,
     queue: (Array.isArray(room?.queue) ? room.queue : []).slice(0, 500).map(publicQueueItem).filter(Boolean),
@@ -3002,7 +3005,7 @@ function createServerInstance(options = {}) {
 
         case 'SONG_WRAPUP': {
           if (!room.nowPlaying) break;
-          const score = allowUnverifiedScoring
+          const score = !room.settings.cozyMode && allowUnverifiedScoring
             ? Math.max(0, Math.min(100, Math.round(Number(msg.score ?? 84))))
             : null;
           const hype = allowUnverifiedScoring
@@ -3011,11 +3014,11 @@ function createServerInstance(options = {}) {
           const pitchSamplesTotal = Number.isInteger(msg.pitchSamplesTotal) ? msg.pitchSamplesTotal : 0;
           const pitchSamplesHit = Number.isInteger(msg.pitchSamplesHit) ? msg.pitchSamplesHit : 0;
           const measuredPitch = pitchSamplesTotal > 10 && Number.isFinite(msg.pitchAccuracy);
-          const pitchAccuracy = allowUnverifiedScoring || measuredPitch
+          const pitchAccuracy = !room.settings.cozyMode && (allowUnverifiedScoring || measuredPitch)
             ? Math.max(0, Math.min(100, Math.round(Number(msg.pitchAccuracy ?? 82))))
             : null;
-          const heatmap = (allowUnverifiedScoring || measuredPitch) && Array.isArray(msg.heatmap) ? msg.heatmap.slice(0, 16) : [];
-          const vocalTwin = allowUnverifiedScoring && msg.vocalTwin && typeof msg.vocalTwin === 'object'
+          const heatmap = !room.settings.cozyMode && (allowUnverifiedScoring || measuredPitch) && Array.isArray(msg.heatmap) ? msg.heatmap.slice(0, 16) : [];
+          const vocalTwin = !room.settings.cozyMode && allowUnverifiedScoring && msg.vocalTwin && typeof msg.vocalTwin === 'object'
             ? {
                 name: sanitizeText(msg.vocalTwin.name || 'Arena Powerhouse', 48),
                 matchPct: Math.max(50, Math.min(99, Math.round(Number(msg.vocalTwin.matchPct || 88))))
@@ -3039,7 +3042,7 @@ function createServerInstance(options = {}) {
             pitchSamplesHit,
             heatmap,
             vocalTwin,
-            scoringStatus: allowUnverifiedScoring ? 'legacy-unverified' : (measuredPitch ? 'measured' : 'unscored'),
+            scoringStatus: room.settings.cozyMode ? 'unscored-cozy' : (allowUnverifiedScoring ? 'legacy-unverified' : (measuredPitch ? 'measured' : 'unscored')),
             autoEncore: hype >= 90,
             completedAt: new Date().toISOString()
           };
@@ -3168,6 +3171,12 @@ function createServerInstance(options = {}) {
         }
 
         case 'TOGGLE_MC_STYLE': {
+          if (room.settings.cozyMode) {
+            room.settings.mcStyle = 'toast';
+            persistRooms();
+            broadcastRoomState(code);
+            break;
+          }
           const styles = ['toast', 'roast', 'hype'];
           if (msg.style && VALID_MC_STYLES.has(msg.style)) {
             room.settings.mcStyle = msg.style;
@@ -3209,6 +3218,13 @@ function createServerInstance(options = {}) {
         }
 
         case 'TOGGLE_HOT_POTATO': {
+          if (room.settings.cozyMode) {
+            room.settings.hotPotato = false;
+            room.hotPotatoHolder = null;
+            persistRooms();
+            broadcastRoomState(code);
+            break;
+          }
           room.settings.hotPotato = typeof msg.enabled === 'boolean'
             ? msg.enabled
             : !room.settings.hotPotato;
@@ -3219,6 +3235,7 @@ function createServerInstance(options = {}) {
         }
 
         case 'SPIN_HOT_POTATO': {
+          if (room.settings.cozyMode) return sendJson(ws, { type: 'ERROR', message: 'Pass-the-mic is disabled in Cozy mode.' });
           const guestList = Object.values(room.guests);
           const pool = guestList.length > 0
             ? guestList
@@ -3275,11 +3292,31 @@ function createServerInstance(options = {}) {
           break;
         }
 
+        case 'TOGGLE_COZY_MODE': {
+          room.settings.cozyMode = typeof msg.enabled === 'boolean'
+            ? msg.enabled
+            : !room.settings.cozyMode;
+          if (room.settings.cozyMode) {
+            room.vibe = 'christmas';
+            room.settings.mcStyle = 'toast';
+            room.settings.blindAudition = false;
+            room.settings.hotPotato = false;
+            room.hotPotatoHolder = null;
+            room.battleVotes = { teamA: 0, teamB: 0 };
+          }
+          persistRooms();
+          broadcastRoomState(code);
+          break;
+        }
+
         case 'CROWD_EVENT': {
           if (room.settings.crowdEventsEnabled === false) {
             return sendJson(ws, { type: 'ERROR', message: 'Crowd events are disabled by the host.' });
           }
           const eventName = sanitizeText(msg.event, 30).toUpperCase();
+          if (room.settings.cozyMode && ['AIRHORN', 'BLACKOUT', 'MIRROR', 'SPEED_UP', 'CHIPMUNK', 'RADIO_EDIT', 'ROLE_SWAP', 'CHAIR_TURN'].includes(eventName)) {
+            return sendJson(ws, { type: 'ERROR', message: 'Competitive and disruptive effects are disabled in Cozy mode.' });
+          }
           if (!CROWD_EVENTS.has(eventName)) {
             return sendJson(ws, { type: 'ERROR', message: `Unsupported crowd event: ${eventName}` });
           }
@@ -3354,6 +3391,7 @@ function createServerInstance(options = {}) {
         }
 
         case 'BATTLE_VOTE': {
+          if (room.settings.cozyMode) return sendJson(ws, { type: 'ERROR', message: 'Battle voting is disabled in Cozy mode.' });
           const team = sanitizeText(msg.team, 10).toUpperCase();
           if (team === 'A') room.battleVotes.teamA += 1;
           if (team === 'B') room.battleVotes.teamB += 1;

@@ -284,6 +284,19 @@ test('End-to-end REST API, WebSocket room lifecycle, cooldowns, and JSON persist
     hostWs.send(JSON.stringify({ type: 'TOGGLE_CROWD_EVENTS', enabled: true }));
     await crowdOnP;
 
+    // 5c. Cozy mode disables disruptive and competitive actions while preserving room flow.
+    const cozyP = waitForMessage(guestWs, (m) => m.type === 'ROOM_STATE' && m.room.settings.cozyMode === true);
+    hostWs.send(JSON.stringify({ type: 'TOGGLE_COZY_MODE', enabled: true }));
+    const cozyState = await cozyP;
+    assert.equal(cozyState.room.vibe, 'christmas');
+    assert.equal(cozyState.room.settings.mcStyle, 'toast');
+    const cozyErrorP = waitForMessage(guestWs, (m) => m.type === 'ERROR' && /Cozy mode/.test(m.message));
+    guestWs.send(JSON.stringify({ type: 'CROWD_EVENT', event: 'AIRHORN' }));
+    await cozyErrorP;
+    const cozyOffP = waitForMessage(hostWs, (m) => m.type === 'ROOM_STATE' && m.room.settings.cozyMode === false);
+    hostWs.send(JSON.stringify({ type: 'TOGGLE_COZY_MODE', enabled: false }));
+    await cozyOffP;
+
     // 6. Mad Libs + Hot Potato + Blind Audition + Wrap-Up
     const madlibP = waitForMessage(hostWs, (m) => m.type === 'ROOM_STATE' && m.room.madLibs.length === 1);
     guestWs.send(JSON.stringify({ type: 'ADD_MADLIB', target: 'noche', replacement: 'fiesta' }));
@@ -509,11 +522,15 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(singJs, /data-soundcheck-mic2/);
   assert.match(singJs, /sampleMic2\(\)/);
   assert.match(hostHtml, /id="btn-ytdlp-cancel"/);
+  assert.match(hostHtml, /id="btn-toggle-cozy"/);
+  assert.match(hostHtml, /data-vibe="christmas"/);
   assert.match(hostJs, /method: 'DELETE'/);
   assert.match(hostJs, /job\.status === 'cancelled'/);
   assert.match(hostHtml, /id="btn-youtube-search"/);
   assert.match(hostJs, /api\/downloader\/search\?q=/);
   assert.match(guestJs, /btn-guest-youtube-search/);
+  assert.match(serverSource, /TOGGLE_COZY_MODE/);
+  assert.match(serverSource, /unscored-cozy/);
   assert.match(singJs, /devicechange/);
   assert.match(singJs, /let deviceIssue = false/);
   assert.match(singJs, /const deviceIssueMessages = \[\]/);
@@ -571,7 +588,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(singJs, /data-soundcheck-status role="status" aria-live="polite"/);
   assert.match(hostJs, /const payload = \{\s*type: 'SONG_WRAPUP',\s*hype/);
   assert.match(hostJs, /payload\.pitchSamplesTotal = pitchSamplesTotal/);
-  assert.match(serverSource, /scoringStatus: allowUnverifiedScoring \? 'legacy-unverified' : \(measuredPitch \? 'measured' : 'unscored'\)/);
+  assert.match(serverSource, /scoringStatus: room\.settings\.cozyMode \? 'unscored-cozy'/);
+  assert.match(serverSource, /allowUnverifiedScoring \? 'legacy-unverified' : \(measuredPitch \? 'measured' : 'unscored'\)/);
   assert.match(hostJs, /pitchSamplesTotal > 10/);
   assert.match(hostJs, /No validated match/);
   assert.match(hostJs, /function drawHighlightFrame/);
