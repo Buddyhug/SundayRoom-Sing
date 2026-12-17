@@ -279,6 +279,7 @@ test('End-to-end REST API, WebSocket room lifecycle, cooldowns, and JSON persist
     assert.equal(capabilities.capabilities.cdgPlayback, true);
     assert.equal(capabilities.capabilities.experimentalMediaJobs, false);
     assert.equal(capabilities.capabilities.downloader, false);
+    assert.equal(capabilities.capabilities.downloaderAvailable, false);
     assert.equal(capabilities.capabilities.stemSeparation, false);
     assert.equal(capabilities.capabilities.importedTrackPitchShift, false);
     assert.equal(capabilities.capabilities.validatedVocalTwin, false);
