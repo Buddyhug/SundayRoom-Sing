@@ -252,6 +252,7 @@
             <span class="badge badge-gold mono" id="health-version">v10.0</span>
           </div>
           <div class="text-xs text-muted mt-sm" style="margin-top:3px;" id="health-meta">Connecting to /api/health</div>
+          <button id="btn-health-retry" class="btn btn-sm hidden" type="button" style="margin-top:10px;">Retry server check</button>
         </div>
       </div>
     </header>
@@ -413,6 +414,7 @@
       const leaderboardEl = document.getElementById('battle-leaderboard');
       const hofEl = document.getElementById('hof-leaderboard');
       const hofCountBadge = document.getElementById('hof-count-badge');
+      const healthRetry = document.getElementById('btn-health-retry');
 
       const guestInput = document.getElementById('hub-guest-code');
       const recapInput = document.getElementById('hub-recap-code');
@@ -433,6 +435,7 @@
           const res = await fetch('/api/health');
           const data = await res.json();
           healthDot.classList.remove('offline');
+          healthRetry.classList.add('hidden');
           healthStatus.textContent = data.status === 'ok' ? 'Server Online' : 'Degraded';
           healthVersion.textContent = `v${data.version}`;
           healthMeta.textContent = `${data.activeRooms} active room${data.activeRooms === 1 ? '' : 's'} · uptime ${data.uptimeSec}s`;
@@ -470,9 +473,12 @@
         } catch {
           healthDot.classList.add('offline');
           healthStatus.textContent = 'Server Unreachable';
-          healthMeta.textContent = 'Check that node server.js is running';
+          healthMeta.textContent = 'Start node server.js on the host computer, then retry.';
+          healthRetry.classList.remove('hidden');
         }
       }
+
+      healthRetry.addEventListener('click', pollHealth);
 
       async function pollBattle() {
         try {

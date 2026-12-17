@@ -593,6 +593,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(singHtml, /id="btn-retry-connection"/);
   assert.match(singHtml, /Karaoke Server is offline/);
   assert.match(singJs, /recoveryPanel/);
+  assert.match(indexHtml, /id="btn-health-retry"/);
+  assert.match(indexHtml, /Start node server\.js on the host computer/);
   assert.match(singJs, /devicechange/);
   assert.match(singJs, /let deviceIssue = false/);
   assert.match(singJs, /const deviceIssueMessages = \[\]/);
