@@ -229,6 +229,8 @@ test('Christmas Gift setlist stays private until the host reveals it', async () 
     const giftStateP = waitForMessage(hostWs, (msg) => msg.type === 'GIFT_STATE' && msg.gift.secretQueue?.length === 1);
     hostWs.send(JSON.stringify({ type: 'ADD_GIFT_SONG', songId: 'despacito' }));
     await giftStateP;
+    assert.equal(inst.state.rooms.get('GIFT').gift.secretQueue[0].id, 'despacito');
+    assert.equal(fs.existsSync(path.join(tmpDir, 'rooms.json')), true);
     const revealP = waitForMessage(guestWs, (msg) => msg.type === 'ROOM_STATE' && msg.room.gift.revealed === true);
     hostWs.send(JSON.stringify({ type: 'REVEAL_GIFT_QUEUE' }));
     const revealed = await revealP;
