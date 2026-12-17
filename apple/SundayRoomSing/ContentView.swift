@@ -8,6 +8,8 @@ struct ContentView: View {
     @State private var summary = "Waiting for a room"
     @State private var search = ""
     @State private var songs: [RoomClient.Song] = []
+    @State private var youtubeQuery = ""
+    @State private var youtubeResults: [RoomClient.YouTubeResult] = []
     private let client = RoomClient()
 
     var body: some View {
@@ -45,6 +47,20 @@ struct ContentView: View {
                     }
                     if songs.isEmpty { Text("Join a room to load its local song library.").foregroundStyle(.secondary) }
                 }
+                Section("Authorized YouTube Import") {
+                    TextField("Search song or artist", text: $youtubeQuery)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Button("Search YouTube") { client.searchYouTube(youtubeQuery) }
+                    ForEach(youtubeResults.prefix(5)) { result in
+                        Button("Import & Queue  \(result.title) · \(result.uploader)") {
+                            client.importYouTube(result)
+                        }
+                    }
+                    Text("Downloads are handled by the host for local playback; no embedded feed or ad-blocker is provided.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 Section("Room") {
                     Text(summary)
                     Text(status)
@@ -58,6 +74,10 @@ struct ContentView: View {
                     summary = "Room \(room.code) · \(room.title) · \(room.queuedCount) queued · \(room.guestCount) guests"
                 }
                 client.onCatalog = { songs = $0 }
+                client.onYouTubeResults = { results, error in
+                    youtubeResults = results
+                    if let error { status = error }
+                }
             }
         }
     }

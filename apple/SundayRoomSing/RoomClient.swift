@@ -7,6 +7,13 @@ final class RoomClient: NSObject {
         let artist: String
     }
 
+    struct YouTubeResult: Identifiable {
+        let id: String
+        let title: String
+        let uploader: String
+        let url: String
+    }
+
     struct RoomSummary {
         let code: String
         let title: String
@@ -18,6 +25,7 @@ final class RoomClient: NSObject {
     var onStatus: ((String) -> Void)?
     var onRoomSummary: ((RoomSummary) -> Void)?
     var onCatalog: (([Song]) -> Void)?
+    var onYouTubeResults: (([YouTubeResult], String?) -> Void)?
 
     private var task: URLSessionWebSocketTask?
     private var serverURL = ""
@@ -93,6 +101,51 @@ final class RoomClient: NSObject {
             return
         }
         sendPayload(["type": "QUEUE_SONG", "songId": song.id, "title": song.title, "artist": song.artist, "singerName": singerName], failurePrefix: "Queue error")
+    }
+
+    func searchYouTube(_ query: String) {
+        guard let url = URL(string: serverURL + "/api/downloader/search?q=" + (query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")) else {
+            report("Invalid YouTube search request")
+            return
+        }
+        var request = URLRequest(url: url)
+        request.setValue(defaults.string(forKey: "sessionToken") ?? "", forHTTPHeaderField: "X-SundayRoom-Session")
+        report("Searching YouTube on the host PC…")
+        URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
+            guard let self else { return }
+            guard error == nil, let data,
+                  let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                DispatchQueue.main.async { self.onYouTubeResults?([], "YouTube search is unavailable") }
+                return
+            }
+            let http = response as? HTTPURLResponse
+            if http?.statusCode != 200 {
+                DispatchQueue.main.async { self.onYouTubeResults?([], body["error"] as? String ?? "YouTube search failed") }
+                return
+            }
+            let results = (body["results"] as? [[String: Any]] ?? []).compactMap { item -> YouTubeResult? in
+                guard let id = item["id"] as? String, let url = item["url"] as? String else { return nil }
+                return YouTubeResult(id: id, title: item["title"] as? String ?? "Untitled", uploader: item["uploader"] as? String ?? "YouTube", url: url)
+            }
+            DispatchQueue.main.async { self.onYouTubeResults?(results, nil) }
+        }.resume()
+    }
+
+    func importYouTube(_ result: YouTubeResult) {
+        guard let url = URL(string: serverURL + "/api/downloader/fetch") else { report("Invalid import request"); return }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(defaults.string(forKey: "sessionToken") ?? "", forHTTPHeaderField: "X-SundayRoom-Session")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["queryOrUrl": result.url, "mode": "video", "roomCode": roomCode, "singerName": singerName, "autoQueue": true])
+        report("Starting local import…")
+        URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
+            guard let self else { return }
+            let body = (try? JSONSerialization.jsonObject(with: data ?? Data())) as? [String: Any]
+            let success = (response as? HTTPURLResponse)?.statusCode == 202
+            let message = error == nil && success ? "Download started; it will queue when ready." : (body?["error"] as? String ?? "Import failed")
+            self.report(message)
+        }.resume()
     }
 
     func disconnect() {
