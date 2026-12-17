@@ -32,7 +32,12 @@ $physicalTargets = @($devices | Where-Object {
   $serialValue -notmatch '^emulator-' -and $modelValue -notmatch 'SHIELD|mdarcy'
 })
 if ($physicalTargets.Count -lt 1) {
-  throw "LAN acceptance needs a separate physical phone or tablet; emulator-only and Shield-only selections are not sufficient."
+  $labels = @($devices | ForEach-Object {
+    $parts = $_ -split '\s+'
+    $modelValue = if ($_ -match 'model:(\S+)') { $Matches[1] } else { 'unknown-model' }
+    "$($parts[0]) ($modelValue)"
+  })
+  throw "LAN acceptance needs a separate physical phone or tablet; emulator-only and Shield-only selections are not sufficient. Selected: $($labels -join ', '). Connect a phone/tablet with USB debugging enabled, accept its RSA prompt, then rerun with -Serial <phone-serial>,<shield-serial>."
 }
 
 Write-Output "Selected Android targets:"
