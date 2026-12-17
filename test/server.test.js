@@ -205,6 +205,7 @@ test('Christmas Gift setlist stays private until the host reveals it', async () 
   const inst = createServerInstance({ dataDir: tmpDir });
   await new Promise((resolve) => inst.server.listen(0, '127.0.0.1', resolve));
   const { port } = inst.server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
   const wsUrl = `ws://127.0.0.1:${port}`;
   const hostWs = new WebSocket(wsUrl);
   const guestWs = new WebSocket(wsUrl);
@@ -231,11 +232,15 @@ test('Christmas Gift setlist stays private until the host reveals it', async () 
     await giftStateP;
     assert.equal(inst.state.rooms.get('GIFT').gift.secretQueue[0].id, 'despacito');
     assert.equal(fs.existsSync(path.join(tmpDir, 'rooms.json')), true);
+    const privateRecap = await (await fetch(`${baseUrl}/api/recap/GIFT`)).json();
+    assert.equal(privateRecap.gift.welcome, '');
     const revealP = waitForMessage(guestWs, (msg) => msg.type === 'ROOM_STATE' && msg.room.gift.revealed === true);
     hostWs.send(JSON.stringify({ type: 'REVEAL_GIFT_QUEUE' }));
     const revealed = await revealP;
     assert.equal(revealed.room.gift.welcome, 'Tonight is your stage.');
     assert.equal(revealed.room.nowPlaying?.id, 'despacito');
+    const revealedRecap = await (await fetch(`${baseUrl}/api/recap/GIFT`)).json();
+    assert.equal(revealedRecap.gift.welcome, 'Tonight is your stage.');
   } finally {
     await Promise.all([
       new Promise((resolve) => { hostWs.once('close', resolve); hostWs.close(); }),
