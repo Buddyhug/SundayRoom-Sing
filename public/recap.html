@@ -119,6 +119,7 @@
         <button class="btn btn-gold" id="btn-load-recap">Load</button>
         <button class="btn" id="btn-copy-link">Copy Link</button>
         <button class="btn" id="btn-export-recap" disabled>Export JSON</button>
+        <button class="btn btn-gold" id="btn-export-keepsake" disabled>Export Keepsake</button>
         <button class="btn btn-ghost" id="btn-print-poster">Print Poster</button>
       </div>
     </header>
@@ -186,6 +187,7 @@
       const errorMsg = document.getElementById('recap-error-msg');
       const contentBox = document.getElementById('recap-content');
       const exportButton = document.getElementById('btn-export-recap');
+      const keepsakeButton = document.getElementById('btn-export-keepsake');
       const giftKeepsake = document.getElementById('gift-keepsake');
       let recapData = null;
 
@@ -233,8 +235,10 @@
             document.getElementById('gift-keepsake-welcome').textContent = data.gift.welcome || 'Tonight was your stage.';
             document.getElementById('gift-keepsake-dedication').textContent = data.gift.dedication || 'A night made especially for you.';
             giftKeepsake.classList.remove('hidden');
+            keepsakeButton.disabled = false;
           } else {
             giftKeepsake.classList.add('hidden');
+            keepsakeButton.disabled = true;
           }
 
           document.getElementById('stat-songs').textContent = data.totalSongs;
@@ -326,6 +330,20 @@
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 0);
         toast('Recap JSON exported.');
+      });
+      keepsakeButton.addEventListener('click', () => {
+        if (!recapData?.gift?.revealed) return;
+        const gift = recapData.gift;
+        const songs = (recapData.history || []).map((song, index) => `${index + 1}. ${song.title} — ${song.artist} (${song.singerName})`).join('\n');
+        const text = `SundayRoom Christmas Gift Night\nFor ${gift.honoreeName || 'Guest of Honor'}\n\n${gift.welcome || 'Tonight was your stage.'}\n\n${gift.dedication || 'A night made especially for you.'}\n\nSetlist\n${songs || 'No finished songs recorded.'}\n\nLocal keepsake. Scores are shown only when measured evidence exists.\n`;
+        const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `sundayroom-gift-keepsake-${recapData.code || 'room'}.txt`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 0);
+        toast('Gift keepsake exported locally.');
       });
 
       const initialCode = params.get('room');
