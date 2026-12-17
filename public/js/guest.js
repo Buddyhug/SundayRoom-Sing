@@ -198,7 +198,14 @@
         </div>
       `)
     ];
-    els.queueList.innerHTML = rows.length ? rows.join('') : '<div class="text-xs text-dim">Queue is empty.</div>';
+    const ownPosition = q.findIndex((item) => item.guestId === guestId);
+    const ownPending = pending.some((item) => item.guestId === guestId);
+    const fairness = ownPosition >= 0
+      ? `<div class="panel-sm" style="border-color:rgba(78,205,196,0.35);margin-bottom:8px;"><strong>Fair rotation:</strong> your next song is #${ownPosition + 1} of ${q.length}.</div>`
+      : ownPending
+        ? '<div class="panel-sm" style="border-color:rgba(242,95,92,0.35);margin-bottom:8px;"><strong>Fair rotation:</strong> your request is waiting for host approval.</div>'
+        : '<div class="text-xs text-dim" style="margin-bottom:8px;">Fair rotation keeps singers interleaved.</div>';
+    els.queueList.innerHTML = fairness + (rows.length ? rows.join('') : '<div class="text-xs text-dim">Queue is empty.</div>');
     renderCatalog();
   }
 

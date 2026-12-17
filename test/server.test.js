@@ -581,6 +581,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(hostHtml, /id="btn-youtube-search"/);
   assert.match(hostJs, /api\/downloader\/search\?q=/);
   assert.match(guestJs, /btn-guest-youtube-search/);
+  assert.match(guestJs, /Fair rotation/);
   assert.match(serverSource, /TOGGLE_COZY_MODE/);
   assert.match(serverSource, /unscored-cozy/);
   assert.match(serverSource, /privateGiftState/);
