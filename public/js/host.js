@@ -7,6 +7,7 @@
   const audio = new window.KaraokeAudioEngine();
   let ws = null;
   let roomState = null;
+  let giftState = { enabled: false, revealed: false, honoreeName: '', welcome: '', dedication: '' };
   let catalog = [];
   let localLibrary = [];
   let lanIp = window.location.hostname;
@@ -1077,6 +1078,19 @@
         }
         sessionStorage.setItem('karaoke_host_room', roomState.code);
         renderRoomState();
+      } else if (msg.type === 'GIFT_STATE') {
+        giftState = msg.gift || giftState;
+        const fields = {
+          'gift-honoree-name': giftState.honoreeName || '',
+          'gift-welcome': giftState.welcome || '',
+          'gift-dedication': giftState.dedication || ''
+        };
+        Object.entries(fields).forEach(([id, value]) => {
+          const field = document.getElementById(id);
+          if (field && document.activeElement !== field) field.value = value;
+        });
+        const status = document.getElementById('gift-mode-status');
+        if (status) status.textContent = giftState.revealed ? 'Revealed' : giftState.enabled ? 'Private setup' : 'Off';
       } else if (msg.type === 'CROWD_EVENT') {
         handleCrowdEvent(msg);
       } else if (msg.type === 'REACTION_BURST') {
@@ -1896,6 +1910,19 @@
   document.getElementById('btn-toggle-bilingual').addEventListener('click', () => sendWs({ type: 'TOGGLE_BILINGUAL' }));
   document.getElementById('btn-toggle-sip').addEventListener('click', () => sendWs({ type: 'TOGGLE_SIP' }));
   document.getElementById('btn-toggle-cozy').addEventListener('click', () => sendWs({ type: 'TOGGLE_COZY_MODE' }));
+  document.getElementById('btn-save-gift').addEventListener('click', () => {
+    sendWs({
+      type: 'SET_GIFT_MODE',
+      enabled: true,
+      honoreeName: document.getElementById('gift-honoree-name').value.trim(),
+      welcome: document.getElementById('gift-welcome').value.trim(),
+      dedication: document.getElementById('gift-dedication').value.trim()
+    });
+    toast('Gift setup saved privately.');
+  });
+  document.getElementById('btn-reveal-gift').addEventListener('click', () => {
+    if (confirm('Reveal the Christmas welcome and dedication to every guest?')) sendWs({ type: 'REVEAL_GIFT' });
+  });
   document.getElementById('btn-toggle-crowd')?.addEventListener('click', () => sendWs({ type: 'TOGGLE_CROWD_EVENTS' }));
   document.getElementById('btn-role-swap').addEventListener('click', () => sendWs({ type: 'ROLE_SWAP' }));
   document.getElementById('btn-spin-hotpotato').addEventListener('click', () => sendWs({ type: 'SPIN_HOT_POTATO' }));

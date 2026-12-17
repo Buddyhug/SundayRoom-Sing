@@ -531,6 +531,10 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(guestJs, /btn-guest-youtube-search/);
   assert.match(serverSource, /TOGGLE_COZY_MODE/);
   assert.match(serverSource, /unscored-cozy/);
+  assert.match(serverSource, /privateGiftState/);
+  assert.match(serverSource, /REVEAL_GIFT/);
+  assert.match(serverSource, /honoreeName: room\?\.gift\?\.revealed/);
+  assert.match(singJs, /Christmas Gift Night/);
   assert.match(singJs, /devicechange/);
   assert.match(singJs, /let deviceIssue = false/);
   assert.match(singJs, /const deviceIssueMessages = \[\]/);

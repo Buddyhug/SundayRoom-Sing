@@ -755,6 +755,21 @@
         </div>
 
         <div class="panel-sm mt-sm">
+          <div class="flex items-center justify-between">
+            <label for="gift-honoree-name" style="margin:0;">Christmas Gift Night</label>
+            <span class="badge badge-teal" id="gift-mode-status">Off</span>
+          </div>
+          <input class="mt-sm" id="gift-honoree-name" maxlength="64" placeholder="Guest of honor name" />
+          <textarea class="mt-sm" id="gift-welcome" maxlength="240" rows="2" placeholder="Welcome message (kept private until reveal)"></textarea>
+          <textarea class="mt-sm" id="gift-dedication" maxlength="240" rows="2" placeholder="Opening dedication (kept private until reveal)"></textarea>
+          <div class="flex gap-xs mt-sm">
+            <button id="btn-save-gift" class="btn btn-sm btn-gold" type="button">Save Gift Setup</button>
+            <button id="btn-reveal-gift" class="btn btn-sm btn-teal" type="button">Reveal to Guests</button>
+          </div>
+          <div class="text-xs text-dim mt-sm">Gift text is host-only until reveal. Cozy safety mode turns on automatically.</div>
+        </div>
+
+        <div class="panel-sm mt-sm">
           <label for="lrc-file-input">Import Timed Lyrics (.lrc)</label>
           <input type="file" id="lrc-file-input" accept=".lrc,.txt" style="width:100%;font-size:0.75rem;" />
           <label for="audio-file-input" class="mt-sm">Load Backing Track (MP3 / WAV)</label>

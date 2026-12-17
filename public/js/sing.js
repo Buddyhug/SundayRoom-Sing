@@ -562,11 +562,23 @@
     return `<div class="page"><section class="hero"><div><div class="eyebrow">Guest remote · Room ${escapeHtml(room.code)}</div><h1>What do you<br><span style="color:var(--pink)">want to sing?</span></h1><p>${escapeHtml(state.name || 'Singer')}, request a track from the host library or choose a demo lyric fixture while the room is being tested.</p></div><div class="hero-aside">${room.settings?.approvalRequired ? 'Host approves requests' : 'Requests enter the queue'}<br><button class="ghost-button section-gap" data-action="leave">Leave room</button>${serverCapabilityMarkup()}</div></section><div class="layout"><section class="panel"><div class="panel-header"><div><div class="eyebrow">Song browser</div><h2>${state.favoriteOnly ? 'Your favorites' : 'Available to request'}</h2></div><button class="ghost-button" data-action="favorite-filter">${state.favoriteOnly ? 'Show all songs' : 'Favorites only'}</button></div>${songBrowserControls()}<label class="field-label section-gap">Dedication (optional)<input data-queue-dedication maxlength="120" value="${escapeHtml(state.dedication)}" placeholder="Give the room a shout-out" /></label><div class="small-note section-gap">Your dedication travels with the request and appears on the Host Stage queue.</div><div class="section-gap"><div class="eyebrow">Authorized media</div>${library.length ? songGrid(library, 'Request local track') : '<div class="muted-box">The host has not added local tracks yet. Choose a demo lyric fixture to test the room flow.</div>'}</div><div class="section-gap"><div class="eyebrow">Demo content · clearly labeled fixtures</div>${songGrid(browseCatalog(catalog), 'Request demo lyric')}</div></section><aside><section class="panel"><div class="panel-header"><div><div class="eyebrow">Queue</div><h2>Your room</h2></div><span class="pill">${room.queue?.length || 0} up next</span></div>${room.nowPlaying ? `<div class="muted-box"><strong>Now singing:</strong><br>${escapeHtml(room.nowPlaying.title)}<br><span class="small-note">${escapeHtml(room.nowPlaying.singerName || 'Singer')}</span></div>` : '<div class="queue-empty">The stage is ready.</div>'}<div class="section-gap">${room.queue?.length ? `<ul class="queue-list">${room.queue.map((item) => queueItem(item)).join('')}</ul>` : ''}</div></section>${phoneMicMarkup()}${vocalRangeMarkup()}<section class="panel section-gap"><div class="panel-header"><div><div class="eyebrow">Singer profile</div><h2>Make it yours</h2></div><span class="pill">${state.profile?.favorites?.length || 0} favorites</span></div>${profileMarkup()}</section><section class="panel section-gap"><div class="panel-header"><div><div class="eyebrow">Guests</div><h2>Room energy</h2></div></div>${peopleMarkup()}</section></aside></div></div>`;
   }
 
+  function giftWelcomeMarkup(room) {
+    const gift = room?.gift;
+    if (!gift?.revealed) return '';
+    const title = gift.honoreeName ? `Tonight is your stage, ${escapeHtml(gift.honoreeName)}.` : 'Tonight is your stage.';
+    return `<section class="panel section-gap" style="border-color:rgba(231,184,92,.55);background:linear-gradient(135deg,rgba(107,28,37,.28),rgba(13,63,45,.28));"><div class="eyebrow">Christmas Gift Night</div><h2 style="margin-top:8px;">${title}</h2>${gift.welcome ? `<p class="section-gap">${escapeHtml(gift.welcome)}</p>` : ''}${gift.dedication ? `<div class="muted-box">${escapeHtml(gift.dedication)}</div>` : ''}<div class="small-note section-gap">Cozy mode is on · supportive room · no scores or sabotage.</div></section>`;
+  }
+
   function render() {
     document.querySelectorAll('[data-mode]').forEach((button) => {
       button.setAttribute('aria-selected', button.dataset.mode === state.mode ? 'true' : 'false');
     });
     screen.innerHTML = state.mode === 'host' ? hostView() : guestView();
+    if (state.mode === 'guest' && state.room?.gift?.revealed) {
+      const giftContainer = document.createElement('div');
+      giftContainer.innerHTML = giftWelcomeMarkup(state.room);
+      screen.querySelector('.page')?.prepend(giftContainer.firstElementChild);
+    }
     mountGuestDuetPartnerField();
     mountHostSoundcheckPanel();
     bindHostSoundcheckControls();

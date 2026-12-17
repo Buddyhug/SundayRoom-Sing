@@ -74,7 +74,7 @@ const HOST_ONLY_COMMANDS = new Set([
   'TOGGLE_APPROVAL', 'APPROVE_SONG', 'REJECT_SONG', 'TOGGLE_MC_STYLE',
   'TOGGLE_BLIND_AUDITION', 'SPIN_HOT_POTATO', 'TOGGLE_HOT_POTATO',
   'TOGGLE_ACAPPELLA', 'TOGGLE_SIP', 'TOGGLE_BILINGUAL', 'CLEAR_MADLIBS',
-  'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'CALLOUT_PROMPT', 'PLAYBACK_UPDATE'
+  'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'SET_GIFT_MODE', 'REVEAL_GIFT', 'CALLOUT_PROMPT', 'PLAYBACK_UPDATE'
 ]);
 
 const WS_MESSAGE_TYPES = new Set([
@@ -84,7 +84,7 @@ const WS_MESSAGE_TYPES = new Set([
   'ADVANCE_SONG', 'SONG_WRAPUP', 'REACTION_BURST', 'SET_VIBE', 'TOGGLE_APPROVAL',
   'APPROVE_SONG', 'REJECT_SONG', 'VOTE_SKIP', 'TOGGLE_MC_STYLE',
   'TOGGLE_BLIND_AUDITION', 'TURN_CHAIR', 'TOGGLE_HOT_POTATO', 'SPIN_HOT_POTATO',
-  'TOGGLE_ACAPPELLA', 'TOGGLE_SIP', 'TOGGLE_BILINGUAL', 'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'CROWD_EVENT', 'ROLE_SWAP',
+  'TOGGLE_ACAPPELLA', 'TOGGLE_SIP', 'TOGGLE_BILINGUAL', 'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'SET_GIFT_MODE', 'REVEAL_GIFT', 'CROWD_EVENT', 'ROLE_SWAP',
   'BATTLE_VOTE', 'RHYTHM_HIT', 'CHOIR_SWELL', 'SEND_DEDICATION', 'ADD_MADLIB',
   'CLEAR_MADLIBS', 'CALLOUT_PROMPT'
 ]);
@@ -121,6 +121,8 @@ const WS_ACTION_FIELDS = Object.freeze({
   TOGGLE_BILINGUAL: ['enabled'],
   TOGGLE_CROWD_EVENTS: ['enabled'],
   TOGGLE_COZY_MODE: ['enabled'],
+  SET_GIFT_MODE: ['enabled', 'honoreeName', 'welcome', 'dedication'],
+  REVEAL_GIFT: [],
   CROWD_EVENT: ['event', 'from', 'payload'],
   ROLE_SWAP: [],
   BATTLE_VOTE: ['team'],
@@ -168,7 +170,9 @@ const WS_STRING_LIMITS = {
   text: 240,
   target: 64,
   replacement: 64,
-  prompt: 240
+  prompt: 240,
+  honoreeName: 64,
+  welcome: 240
 };
 
 function hasOwn(object, key) {
@@ -1271,6 +1275,13 @@ function createRoomState(code) {
       crowdEventsEnabled: true,
       cozyMode: false
     },
+    gift: {
+      enabled: false,
+      revealed: false,
+      honoreeName: '',
+      welcome: '',
+      dedication: ''
+    },
     guests: {},
     queue: [],
     pendingQueue: [],
@@ -1401,6 +1412,13 @@ function publicRoomState(room) {
     code: publicText(room?.code, 10),
     createdAt: publicText(room?.createdAt, 64),
     vibe: publicText(room?.vibe, 32, 'gold'),
+    gift: {
+      enabled: room?.gift?.enabled === true,
+      revealed: room?.gift?.revealed === true,
+      honoreeName: room?.gift?.revealed ? publicText(room?.gift?.honoreeName, 64) : '',
+      welcome: room?.gift?.revealed ? publicText(room?.gift?.welcome, 240) : '',
+      dedication: room?.gift?.revealed ? publicText(room?.gift?.dedication, 240) : ''
+    },
     settings: {
       approvalRequired: settings.approvalRequired === true,
       mcStyle: ['toast', 'hype', 'roast'].includes(settings.mcStyle) ? settings.mcStyle : 'toast',
@@ -1466,6 +1484,19 @@ function publicRoomState(room) {
       ? { prompt: publicText(room.lastCallout.prompt, 240), at: publicNumber(room.lastCallout.at, 0, Number.MAX_SAFE_INTEGER) }
       : null,
     lastWrapup: publicHistoryEntry(room?.lastWrapup)
+  };
+}
+
+function privateGiftState(room) {
+  return {
+    type: 'GIFT_STATE',
+    gift: {
+      enabled: room?.gift?.enabled === true,
+      revealed: room?.gift?.revealed === true,
+      honoreeName: publicText(room?.gift?.honoreeName, 64),
+      welcome: publicText(room?.gift?.welcome, 240),
+      dedication: publicText(room?.gift?.dedication, 240)
+    }
   };
 }
 
@@ -2605,6 +2636,7 @@ function createServerInstance(options = {}) {
         addSocketToRoom(code, ws);
         sendJson(ws, { type: 'SESSION', token: ws._sessionToken, role: 'host', roomCode: code });
         broadcastRoomState(code);
+        sendJson(ws, privateGiftState(state.rooms.get(code)));
         return;
       }
 
@@ -3306,6 +3338,33 @@ function createServerInstance(options = {}) {
           }
           persistRooms();
           broadcastRoomState(code);
+          break;
+        }
+
+        case 'SET_GIFT_MODE': {
+          room.gift = room.gift || { enabled: false, revealed: false, honoreeName: '', welcome: '', dedication: '' };
+          room.gift.enabled = msg.enabled !== false;
+          room.gift.revealed = false;
+          room.gift.honoreeName = sanitizeText(msg.honoreeName || '', 64);
+          room.gift.welcome = sanitizeText(msg.welcome || '', 240);
+          room.gift.dedication = sanitizeText(msg.dedication || '', 240);
+          if (room.gift.enabled) {
+            room.settings.cozyMode = true;
+            room.vibe = 'christmas';
+          }
+          persistRooms();
+          sendJson(ws, privateGiftState(room));
+          broadcastRoomState(code);
+          break;
+        }
+
+        case 'REVEAL_GIFT': {
+          room.gift = room.gift || { enabled: false, revealed: false, honoreeName: '', welcome: '', dedication: '' };
+          if (!room.gift.enabled) return sendJson(ws, { type: 'ERROR', message: 'Set up Gift Mode before revealing it.' });
+          room.gift.revealed = true;
+          persistRooms();
+          broadcastRoomState(code);
+          sendJson(ws, privateGiftState(room));
           break;
         }
 
