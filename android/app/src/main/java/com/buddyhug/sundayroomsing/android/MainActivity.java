@@ -3,6 +3,9 @@ package com.buddyhug.sundayroomsing.android;
 import android.app.Activity;
 import android.Manifest;
 import android.content.pm.PackageManager;
+import android.media.AudioFormat;
+import android.media.AudioRecord;
+import android.media.MediaRecorder;
 import android.content.ClipboardManager;
 import android.content.ClipData;
 import android.content.Context;
@@ -33,6 +36,9 @@ public final class MainActivity extends Activity {
     private EditText youtubeSearch;
     private LinearLayout youtubeResults;
     private List<RoomClient.Song> catalog = new ArrayList<>();
+    private AudioRecord audioRecord;
+    private Thread micThread;
+    private volatile boolean micRunning;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -241,6 +247,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        stopMicMeter();
         if (roomClient != null) roomClient.disconnect();
         httpClient.dispatcher().executorService().shutdown();
         super.onDestroy();
@@ -248,7 +255,7 @@ public final class MainActivity extends Activity {
 
     private void requestMicPermission() {
         if (android.os.Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            status.setText("Local mic permission is enabled; raw audio is not stored or sent.");
+            startMicMeter();
             return;
         }
         requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, 4101);
@@ -259,9 +266,56 @@ public final class MainActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode != 4101) return;
         boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
-        status.setText(granted
-                ? "Local mic permission is enabled; raw audio is not stored or sent."
-                : "Microphone permission denied; local mic feedback remains off.");
+        if (granted) startMicMeter();
+        else status.setText("Microphone permission denied; local mic feedback remains off.");
+    }
+
+    private void startMicMeter() {
+        if (micRunning) return;
+        int sampleRate = 16000;
+        int minBuffer = AudioRecord.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
+        if (minBuffer <= 0) {
+            status.setText("This device does not provide a local microphone meter.");
+            return;
+        }
+        try {
+            audioRecord = new AudioRecord(MediaRecorder.AudioSource.MIC, sampleRate,
+                    AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, minBuffer * 2);
+            audioRecord.startRecording();
+            micRunning = true;
+            status.setText("Local mic feedback active · raw audio stays on this device.");
+            micThread = new Thread(() -> {
+                short[] samples = new short[Math.max(256, minBuffer / 2)];
+                while (micRunning && audioRecord != null) {
+                    int count = audioRecord.read(samples, 0, samples.length);
+                    if (count <= 0) continue;
+                    double sum = 0;
+                    for (int index = 0; index < count; index++) {
+                        double normalized = samples[index] / 32768.0;
+                        sum += normalized * normalized;
+                    }
+                    final int level = (int) Math.min(100, Math.round(Math.sqrt(sum / count) * 140));
+                    runOnUiThread(() -> status.setText("Local mic level " + level + "% · raw audio stays on this device."));
+                }
+            }, "sundayroom-local-mic");
+            micThread.start();
+        } catch (RuntimeException error) {
+            stopMicMeter();
+            status.setText("Microphone could not start: " + error.getMessage());
+        }
+    }
+
+    private void stopMicMeter() {
+        micRunning = false;
+        if (audioRecord != null) {
+            try { audioRecord.stop(); } catch (IllegalStateException ignored) { }
+            audioRecord.release();
+            audioRecord = null;
+        }
+        if (micThread != null) {
+            try { micThread.join(500); } catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+            micThread = null;
+        }
     }
 
     private void checkHealth(String baseUrl) {
