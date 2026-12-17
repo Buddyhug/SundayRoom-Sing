@@ -34,6 +34,7 @@ public final class MainActivity extends Activity implements RoomStageClient.List
     private TextView status;
     private TextView stageTitle;
     private TextView stageArtist;
+    private TextView stageMedia;
     private TextView stageLyric;
     private TextView stageClock;
     private RoomStageClient.Snapshot snapshot;
@@ -220,11 +221,13 @@ public final class MainActivity extends Activity implements RoomStageClient.List
         LinearLayout root = baseLayout();
         stageTitle = text("Stage ready", 48, Color.WHITE);
         stageArtist = text("Choose a song from the Host Stage.", 24, Color.LTGRAY);
+        stageMedia = text("Waiting for authorized local media", 15, Color.rgb(160, 170, 190));
         stageLyric = text("Waiting for the room to start.", 36, Color.WHITE);
         stageClock = text("Connecting…", 16, Color.LTGRAY);
         root.addView(text("SUNDAYROOM SING", 18, Color.rgb(102, 217, 255)));
         root.addView(stageTitle);
         root.addView(stageArtist);
+        root.addView(stageMedia);
         root.addView(stageLyric);
         root.addView(stageClock);
         setContentView(root);
@@ -352,6 +355,9 @@ public final class MainActivity extends Activity implements RoomStageClient.List
         }
         stageTitle.setText(snapshot.title);
         stageArtist.setText(snapshot.artist);
+        stageMedia.setText(snapshot.isLocalMedia
+                ? "LOCAL MEDIA · TV playback enabled"
+                : "METADATA ONLY · Host Stage playback remains authoritative");
         double position = snapshot.positionSec;
         if (snapshot.isPlaying && snapshot.updatedAt > 0) position += Math.max(0, System.currentTimeMillis() - snapshot.updatedAt) / 1000.0;
         String lyric = "Take the stage.";
