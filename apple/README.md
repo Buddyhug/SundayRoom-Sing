@@ -8,6 +8,7 @@ This is the independent Apple phone/tablet track (`11.0.0`). The tvOS stage rema
 - LAN health and capability checks before joining.
 - QR/room-code join, signed session persistence, room-scoped reconnect, and stale-revision protection.
 - Queue, lyrics, room state, playback clock, and explicit offline/reconnecting states.
+- Room catalog search/queue requests plus authenticated YouTube search, host-side local import, and progress reporting.
 - Microphone permission only when local level or pitch feedback is enabled; no raw-audio persistence.
 - VoiceOver labels, Dynamic Type layout, privacy strings, signing, and TestFlight acceptance.
 
@@ -17,6 +18,8 @@ This is the independent Apple phone/tablet track (`11.0.0`). The tvOS stage rema
 - Treat `ROOM_STATE` and revisioned `PLAYBACK_STATE` as authoritative.
 - Keep host-only writes behind the signed host role.
 - Use HTTPS outside the trusted private LAN.
+
+The YouTube controls are an approved local-media import helper, not an embedded feed or ad blocker. They require a valid signed room session and the host PC's configured `yt-dlp` importer.
 
 ## Build gate
 

@@ -17,6 +17,7 @@ This is the independent Android phone/tablet track (`9.0.0`). It is intentionall
 - Standalone Gradle project and debug APK build.
 - Host and guest room entry, signed session persistence, room-scoped token reset, reconnect backoff, and explicit disconnect.
 - Live room/playback summaries, demo-song queue action, health/capabilities readiness check, accessibility labels, and LAN HTTP development support.
+- Room catalog search by title or artist, real catalog queue requests, authenticated YouTube search, host-side local import/queue, and signed download progress polling.
 - PowerShell install and launch helpers for USB or Wi-Fi ADB targets.
 
 ## Build sequence
@@ -47,6 +48,8 @@ Use `-Action host` to create/resume the host room, or omit it to leave the setup
 When more than one Android target is connected, pass `-Serial` to both commands. The helpers list the connected serials in their error message instead of choosing a target silently.
 
 The Shield is a TV-stage target, not a second phone for LAN acceptance. Keep the IPTV/TV app in the foreground while validating the independent phone app on a separate Android phone or tablet.
+
+YouTube search is an approved-media import helper, not an embedded YouTube feed or ad blocker. The host PC must have the configured `yt-dlp` tool and experimental media import enabled; downloads are stored locally and queued through the room session.
 
 The development manifest permits cleartext HTTP for private-LAN URLs such as `http://192.168.1.234:3100`. Enter the current Windows LAN address in the phone setup field; fresh installs intentionally do not assume a stale address. Use HTTPS for any deployment outside the trusted home network.
 
