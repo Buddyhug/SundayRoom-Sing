@@ -69,6 +69,7 @@ public final class MainActivity extends Activity implements RoomStageClient.List
     @Override
     protected void onStop() {
         super.onStop();
+        handler.removeCallbacks(clockTick);
         if (stageActive) {
             client.disconnect();
             releasePlayer();
@@ -78,7 +79,10 @@ public final class MainActivity extends Activity implements RoomStageClient.List
     @Override
     protected void onStart() {
         super.onStart();
-        if (stageActive) client.connect(client.savedServer(), client.savedRoom());
+        if (stageActive) {
+            client.connect(client.savedServer(), client.savedRoom());
+            handler.post(clockTick);
+        }
     }
 
     private void showSetup() {
