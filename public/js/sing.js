@@ -449,7 +449,12 @@
   }
 
   function youtubeSearchMarkup() {
-    return '<section class="panel-sm section-gap"><div class="panel-header"><div><div class="eyebrow">Local media import</div><strong>Search YouTube to queue</strong></div><span class="pill">No embedded feed</span></div><div class="flex gap-xs section-gap"><input data-youtube-query placeholder="Song or artist" aria-label="Search YouTube" /><button class="ghost-button" data-action="youtube-search" type="button">Search</button></div><div class="small-note">Results download to the host library for local playback; no YouTube feed or ad-blocking claim.</div><div data-youtube-status class="small-note section-gap" role="status" aria-live="polite"></div><div data-youtube-results class="section-gap" aria-live="polite"></div></section>';
+    const available = state.serverCapabilities?.capabilities?.downloaderAvailable;
+    const unavailable = available === false;
+    const controls = unavailable
+      ? '<div class="muted-box section-gap">YouTube import is unavailable because the host downloader is not installed or enabled. Install the approved host tool, restart SundayRoom, then retry.</div>'
+      : '<div class="flex gap-xs section-gap"><input data-youtube-query placeholder="Song or artist" aria-label="Search YouTube" /><button class="ghost-button" data-action="youtube-search" type="button">Search</button></div>';
+    return `<section class="panel-sm section-gap"><div class="panel-header"><div><div class="eyebrow">Local media import</div><strong>Search YouTube to queue</strong></div><span class="pill">No embedded feed</span></div>${controls}<div class="small-note">Results download to the host library for local playback; no YouTube feed or ad-blocking claim.</div><div data-youtube-status class="small-note section-gap" role="status" aria-live="polite"></div><div data-youtube-results class="section-gap" aria-live="polite"></div></section>`;
   }
 
   async function searchModernYouTube() {

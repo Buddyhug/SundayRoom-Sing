@@ -998,6 +998,7 @@ test('End-to-end stem separation API splits stereo WAV into playable vocals & in
   const capabilities = await capabilitiesRes.json();
   assert.equal(capabilities.capabilities.experimentalMediaJobs, true);
   assert.equal(capabilities.capabilities.downloader, true);
+  assert.equal(typeof capabilities.capabilities.downloaderAvailable, 'boolean');
   assert.equal(capabilities.capabilities.stemSeparation, true);
   const authWs = new WebSocket(wsUrl);
   let otherWs;

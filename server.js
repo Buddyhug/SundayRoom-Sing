@@ -1791,6 +1791,7 @@ function createServerInstance(options = {}) {
         appleTVStage: true,
         experimentalMediaJobs: enableExperimentalFeatures,
         downloader: enableExperimentalFeatures,
+        downloaderAvailable: enableExperimentalFeatures && downloader.getStatus().available,
         stemSeparation: enableExperimentalFeatures,
         importedTrackPitchShift: false,
         validatedVocalTwin: false,
