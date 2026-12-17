@@ -10,6 +10,7 @@
 .EXAMPLE
   .\setup-windows-server.ps1
   .\setup-windows-server.ps1 -Port 3000 -AutoStart
+  .\setup-windows-server.ps1 -Port 3000 -AutoStart -EnableExperimentalFeatures
   .\setup-windows-server.ps1 -Uninstall
 #>
 
@@ -17,6 +18,7 @@ param(
     [int]$Port = 3000,
     [int]$HttpsPort = 3443,
     [switch]$AutoStart,
+    [switch]$EnableExperimentalFeatures,
     [switch]$Uninstall
 )
 
@@ -36,6 +38,7 @@ if (-not (Test-IsAdmin)) {
     Write-Host "[INFO] Requesting Administrator permission for Firewall & Scheduled Task setup..." -ForegroundColor Yellow
     $argList = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$($MyInvocation.MyCommand.Path)`"", "-Port", "$Port", "-HttpsPort", "$HttpsPort")
     if ($AutoStart) { $argList += "-AutoStart" }
+    if ($EnableExperimentalFeatures) { $argList += "-EnableExperimentalFeatures" }
     if ($Uninstall) { $argList += "-Uninstall" }
     Start-Process powershell.exe -Verb RunAs -ArgumentList $argList
     exit 0
@@ -120,9 +123,10 @@ if ($AutoStart) {
         Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
     }
 
+    $experimentalEnv = if ($EnableExperimentalFeatures) { "set ENABLE_EXPERIMENTAL_FEATURES=true && " } else { "" }
     $action = New-ScheduledTaskAction `
         -Execute "cmd.exe" `
-        -Argument "/c set PORT=$Port && set HTTPS_PORT=$HttpsPort && `"$nodeExe`" `"$ProjectDir\server.js`"" `
+        -Argument "/c set PORT=$Port && set HTTPS_PORT=$HttpsPort && $experimentalEnv`"$nodeExe`" `"$ProjectDir\server.js`"" `
         -WorkingDirectory $ProjectDir
 
     $trigger = New-ScheduledTaskTrigger -AtLogOn
