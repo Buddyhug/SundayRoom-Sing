@@ -37,6 +37,9 @@ for /f "tokens=2 delims=:" %%a in ('ipconfig ^| findstr /R /C:"IPv4 Address"') d
 
 if "%PORT%"=="" set "PORT=3000"
 if "%HTTPS_PORT%"=="" set "HTTPS_PORT=3443"
+if /I "%~1"=="-EnableExperimentalFeatures" set "ENABLE_EXPERIMENTAL_FEATURES=true"
+
+if /I "%ENABLE_EXPERIMENTAL_FEATURES%"=="true" echo   Experimental media imports : enabled (host-approved local downloads)
 
 echo   TV Host (This PC, Mic) : http://localhost:%PORT%/host.html
 echo   TV Host HTTPS (LAN)    : https://%LAN_IP%:%HTTPS_PORT%/host.html
