@@ -449,7 +449,7 @@
   }
 
   function youtubeSearchMarkup() {
-    return '<section class="panel-sm section-gap"><div class="panel-header"><div><div class="eyebrow">Local media import</div><strong>Search YouTube to queue</strong></div><span class="pill">No embedded feed</span></div><div class="flex gap-xs section-gap"><input data-youtube-query placeholder="Song or artist" aria-label="Search YouTube" /><button class="ghost-button" data-action="youtube-search" type="button">Search</button></div><div class="small-note">Results download to the host library for local playback; no YouTube feed or ad-blocking claim.</div><div data-youtube-results class="section-gap" aria-live="polite"></div></section>';
+    return '<section class="panel-sm section-gap"><div class="panel-header"><div><div class="eyebrow">Local media import</div><strong>Search YouTube to queue</strong></div><span class="pill">No embedded feed</span></div><div class="flex gap-xs section-gap"><input data-youtube-query placeholder="Song or artist" aria-label="Search YouTube" /><button class="ghost-button" data-action="youtube-search" type="button">Search</button></div><div class="small-note">Results download to the host library for local playback; no YouTube feed or ad-blocking claim.</div><div data-youtube-status class="small-note section-gap" role="status" aria-live="polite"></div><div data-youtube-results class="section-gap" aria-live="polite"></div></section>';
   }
 
   async function searchModernYouTube() {
@@ -467,21 +467,27 @@
   }
 
   async function downloadModernYouTube(url) {
+    const status = screen.querySelector('[data-youtube-status]');
     try {
       const response = await fetch('/api/downloader/fetch', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-SundayRoom-Session': state.token }, body: JSON.stringify({ queryOrUrl: url, mode: 'video', roomCode: state.room?.code || state.code, singerName: state.mode === 'host' ? 'Host Stage' : 'Guest request', autoQueue: true }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Download failed');
+      if (status) status.textContent = 'Download started; checking local queue status…';
       showToast('Download started; checking local queue status.');
       for (let attempt = 0; attempt < 120; attempt += 1) {
         await new Promise((resolve) => window.setTimeout(resolve, 1200));
         const statusResponse = await fetch(`/api/downloader/${encodeURIComponent(data.jobId)}`, { headers: { 'X-SundayRoom-Session': state.token } });
         const job = await statusResponse.json();
         if (!statusResponse.ok) throw new Error(job.error || 'Download status unavailable');
-        if (job.status === 'ready') return showToast(`Downloaded and queued locally: ${job.title || 'song'}`);
+        if (status) status.textContent = `Downloading locally: ${job.progress || 0}%`;
+        if (job.status === 'ready') {
+          if (status) status.textContent = `Ready and queued locally: ${job.title || 'song'}`;
+          return showToast(`Downloaded and queued locally: ${job.title || 'song'}`);
+        }
         if (job.status === 'cancelled' || job.status === 'error') throw new Error(job.error || 'The local download failed.');
       }
       throw new Error('The local download timed out.');
-    } catch (error) { showToast(error.message); }
+    } catch (error) { if (status) status.textContent = `Download failed: ${error.message}`; showToast(error.message); }
   }
 
   function roomCodeCard() {

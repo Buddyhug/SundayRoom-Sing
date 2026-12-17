@@ -626,6 +626,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(singJs, /downloadModernYouTube/);
   assert.match(singJs, /Downloaded and queued locally/);
   assert.match(singJs, /downloader\/\$\{encodeURIComponent\(data.jobId\)\}/);
+  assert.match(singJs, /Downloading locally/);
   assert.match(singJs, /queueFairnessMarkup/);
   assert.match(singJs, /Fair rotation/);
   assert.match(indexHtml, /id="btn-health-retry"/);
