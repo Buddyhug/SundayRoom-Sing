@@ -239,7 +239,7 @@ test('Christmas Gift setlist stays private until the host reveals it', async () 
       new Promise((resolve) => { hostWs.once('close', resolve); hostWs.close(); }),
       new Promise((resolve) => { guestWs.once('close', resolve); guestWs.close(); })
     ]);
-    await new Promise((resolve) => inst.server.close(resolve));
+    await inst.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
