@@ -471,7 +471,16 @@
       const response = await fetch('/api/downloader/fetch', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-SundayRoom-Session': state.token }, body: JSON.stringify({ queryOrUrl: url, mode: 'video', roomCode: state.room?.code || state.code, singerName: state.mode === 'host' ? 'Host Stage' : 'Guest request', autoQueue: true }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Download failed');
-      showToast('Download started; the host will queue it when ready.');
+      showToast('Download started; checking local queue status.');
+      for (let attempt = 0; attempt < 120; attempt += 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 1200));
+        const statusResponse = await fetch(`/api/downloader/${encodeURIComponent(data.jobId)}`, { headers: { 'X-SundayRoom-Session': state.token } });
+        const job = await statusResponse.json();
+        if (!statusResponse.ok) throw new Error(job.error || 'Download status unavailable');
+        if (job.status === 'ready') return showToast(`Downloaded and queued locally: ${job.title || 'song'}`);
+        if (job.status === 'cancelled' || job.status === 'error') throw new Error(job.error || 'The local download failed.');
+      }
+      throw new Error('The local download timed out.');
     } catch (error) { showToast(error.message); }
   }
 
