@@ -11,6 +11,12 @@ if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
     exit 1
 }
 
+$machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
+$userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+if ($machinePath -or $userPath) {
+    $env:Path = @($machinePath, $userPath) -join [IO.Path]::PathSeparator
+}
+
 if (-not (Test-Path "node_modules")) {
     Write-Host "[SETUP] Installing npm dependencies..." -ForegroundColor Cyan
     npm install
