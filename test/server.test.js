@@ -589,6 +589,10 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(serverSource, /secretQueue/);
   assert.match(serverSource, /honoreeName: room\?\.gift\?\.revealed/);
   assert.match(singJs, /Christmas Gift Night/);
+  assert.match(singHtml, /id="connection-recovery"/);
+  assert.match(singHtml, /id="btn-retry-connection"/);
+  assert.match(singHtml, /Karaoke Server is offline/);
+  assert.match(singJs, /recoveryPanel/);
   assert.match(singJs, /devicechange/);
   assert.match(singJs, /let deviceIssue = false/);
   assert.match(singJs, /const deviceIssueMessages = \[\]/);

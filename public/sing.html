@@ -22,6 +22,18 @@
     </header>
     <main id="screen" tabindex="-1"></main>
   </div>
+  <section id="connection-recovery" class="connection-recovery hidden" aria-live="assertive" aria-labelledby="connection-recovery-title">
+    <div class="connection-recovery-card">
+      <div class="eyebrow">SundayRoom Sing</div>
+      <h1 id="connection-recovery-title">Karaoke Server is offline</h1>
+      <p id="connection-recovery-message">Start the host server on the computer running SundayRoom, then retry.</p>
+      <div class="connection-recovery-actions">
+        <button id="btn-retry-connection" class="primary-button" type="button">Retry connection</button>
+        <a class="ghost-button" href="/">Return to launch screen</a>
+      </div>
+      <p class="small-note">Room code and reconnect details stay on this device. No cloud account is required.</p>
+    </div>
+  </section>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="/js/qr.js"></script>
   <script src="/js/lyrics-utils.js"></script>

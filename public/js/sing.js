@@ -49,6 +49,8 @@
   const screen = document.getElementById('screen');
   const connectionBadge = document.getElementById('connectionBadge');
   const toast = document.getElementById('toast');
+  const recoveryPanel = document.getElementById('connection-recovery');
+  const recoveryMessage = document.getElementById('connection-recovery-message');
   let toastTimer = null;
   let syncTestContext = null;
   let connectionAttempt = 0;
@@ -130,6 +132,13 @@
   function setStatus(label, status = '') {
     connectionBadge.className = `connection ${status}`;
     connectionBadge.innerHTML = `<span class="status-dot"></span><span>${escapeHtml(label)}</span>`;
+    const offline = status === 'offline';
+    recoveryPanel?.classList.toggle('hidden', !offline);
+    if (offline && recoveryMessage) {
+      recoveryMessage.textContent = state.mode === 'host'
+        ? 'Start node server.js on this computer, then retry. Your host room will be recreated or restored from local storage.'
+        : 'Ask the host to start SundayRoom on the same network, then retry. Your room code and reconnect details are preserved.';
+    }
   }
 
   function showToast(message) {
@@ -289,6 +298,11 @@
       if (state.ws === socket) setStatus('Connection error', 'offline');
     });
   }
+
+  document.getElementById('btn-retry-connection')?.addEventListener('click', () => {
+    state.reconnect = true;
+    connect();
+  });
 
   function songCard(song, actionLabel = 'Request song') {
     const isLibrary = Boolean(song.isLocalMedia || String(song.id || '').startsWith('lib_'));

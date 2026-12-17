@@ -26,6 +26,30 @@ body {
     var(--bg);
   color: var(--ink);
 }
+
+.connection-recovery {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(4, 6, 15, 0.92);
+}
+
+.connection-recovery.hidden { display: none; }
+
+.connection-recovery-card {
+  width: min(560px, 100%);
+  padding: 32px;
+  border: 1px solid var(--border, #26304a);
+  border-radius: 20px;
+  background: var(--panel, #10172a);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.42);
+}
+
+.connection-recovery-card h1 { margin: 8px 0 12px; }
+.connection-recovery-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 button, input, select { font: inherit; }
 button { cursor: pointer; }
 button:focus-visible, input:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
