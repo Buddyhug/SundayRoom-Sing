@@ -525,6 +525,10 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(hostHtml, /id="btn-toggle-cozy"/);
   assert.match(hostHtml, /id="preflight-list"/);
   assert.match(hostHtml, /id="btn-start-christmas"/);
+  assert.match(hostHtml, /id="gift-secret-queue"/);
+  assert.match(hostHtml, /id="btn-reveal-gift-queue"/);
+  assert.match(hostJs, /ADD_GIFT_SONG/);
+  assert.match(hostJs, /REVEAL_GIFT_QUEUE/);
   assert.match(hostJs, /Christmas Night started/);
   assert.match(hostJs, /updatePreflightChecklist/);
   assert.match(hostHtml, /data-vibe="christmas"/);
@@ -537,6 +541,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(serverSource, /unscored-cozy/);
   assert.match(serverSource, /privateGiftState/);
   assert.match(serverSource, /REVEAL_GIFT/);
+  assert.match(serverSource, /ADD_GIFT_SONG/);
+  assert.match(serverSource, /secretQueue/);
   assert.match(serverSource, /honoreeName: room\?\.gift\?\.revealed/);
   assert.match(singJs, /Christmas Gift Night/);
   assert.match(singJs, /devicechange/);

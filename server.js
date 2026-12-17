@@ -74,7 +74,7 @@ const HOST_ONLY_COMMANDS = new Set([
   'TOGGLE_APPROVAL', 'APPROVE_SONG', 'REJECT_SONG', 'TOGGLE_MC_STYLE',
   'TOGGLE_BLIND_AUDITION', 'SPIN_HOT_POTATO', 'TOGGLE_HOT_POTATO',
   'TOGGLE_ACAPPELLA', 'TOGGLE_SIP', 'TOGGLE_BILINGUAL', 'CLEAR_MADLIBS',
-  'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'SET_GIFT_MODE', 'REVEAL_GIFT', 'CALLOUT_PROMPT', 'PLAYBACK_UPDATE'
+  'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'SET_GIFT_MODE', 'REVEAL_GIFT', 'ADD_GIFT_SONG', 'CLEAR_GIFT_QUEUE', 'REVEAL_GIFT_QUEUE', 'CALLOUT_PROMPT', 'PLAYBACK_UPDATE'
 ]);
 
 const WS_MESSAGE_TYPES = new Set([
@@ -84,7 +84,7 @@ const WS_MESSAGE_TYPES = new Set([
   'ADVANCE_SONG', 'SONG_WRAPUP', 'REACTION_BURST', 'SET_VIBE', 'TOGGLE_APPROVAL',
   'APPROVE_SONG', 'REJECT_SONG', 'VOTE_SKIP', 'TOGGLE_MC_STYLE',
   'TOGGLE_BLIND_AUDITION', 'TURN_CHAIR', 'TOGGLE_HOT_POTATO', 'SPIN_HOT_POTATO',
-  'TOGGLE_ACAPPELLA', 'TOGGLE_SIP', 'TOGGLE_BILINGUAL', 'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'SET_GIFT_MODE', 'REVEAL_GIFT', 'CROWD_EVENT', 'ROLE_SWAP',
+  'TOGGLE_ACAPPELLA', 'TOGGLE_SIP', 'TOGGLE_BILINGUAL', 'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'SET_GIFT_MODE', 'REVEAL_GIFT', 'ADD_GIFT_SONG', 'CLEAR_GIFT_QUEUE', 'REVEAL_GIFT_QUEUE', 'CROWD_EVENT', 'ROLE_SWAP',
   'BATTLE_VOTE', 'RHYTHM_HIT', 'CHOIR_SWELL', 'SEND_DEDICATION', 'ADD_MADLIB',
   'CLEAR_MADLIBS', 'CALLOUT_PROMPT'
 ]);
@@ -123,6 +123,9 @@ const WS_ACTION_FIELDS = Object.freeze({
   TOGGLE_COZY_MODE: ['enabled'],
   SET_GIFT_MODE: ['enabled', 'honoreeName', 'welcome', 'dedication'],
   REVEAL_GIFT: [],
+  ADD_GIFT_SONG: ['songId', 'libraryId'],
+  CLEAR_GIFT_QUEUE: [],
+  REVEAL_GIFT_QUEUE: [],
   CROWD_EVENT: ['event', 'from', 'payload'],
   ROLE_SWAP: [],
   BATTLE_VOTE: ['team'],
@@ -1280,7 +1283,8 @@ function createRoomState(code) {
       revealed: false,
       honoreeName: '',
       welcome: '',
-      dedication: ''
+      dedication: '',
+      secretQueue: []
     },
     guests: {},
     queue: [],
@@ -1495,7 +1499,13 @@ function privateGiftState(room) {
       revealed: room?.gift?.revealed === true,
       honoreeName: publicText(room?.gift?.honoreeName, 64),
       welcome: publicText(room?.gift?.welcome, 240),
-      dedication: publicText(room?.gift?.dedication, 240)
+      dedication: publicText(room?.gift?.dedication, 240),
+      secretQueue: (Array.isArray(room?.gift?.secretQueue) ? room.gift.secretQueue : []).slice(0, 20).map((song) => ({
+        id: publicText(song.id, 80),
+        title: publicText(song.title, 160),
+        artist: publicText(song.artist, 120),
+        isLocalMedia: song.isLocalMedia === true
+      }))
     }
   };
 }
@@ -2842,6 +2852,11 @@ function createServerInstance(options = {}) {
         }
 
         case 'QUEUE_SONG': {
+          const libraryId = msg.libraryId || (typeof msg.songId === 'string' && msg.songId.startsWith('lib_') ? msg.songId : null);
+          const catalogSong = typeof msg.songId === 'string' ? CATALOG.find((item) => item.id === msg.songId) : null;
+          if (!catalogSong && !(libraryId && localLibrary.byId.has(libraryId))) {
+            return sendJson(ws, { type: 'ERROR', message: 'Choose a valid catalog or local-library song.' });
+          }
           const song = resolveSongInput(msg);
           const singerName = sanitizeText(msg.singerName || (guest ? guest.name : 'Host'), 32) || 'Singer';
           const partnerName = sanitizeText(msg.partnerName || '', 32);
@@ -3361,6 +3376,51 @@ function createServerInstance(options = {}) {
         case 'REVEAL_GIFT': {
           room.gift = room.gift || { enabled: false, revealed: false, honoreeName: '', welcome: '', dedication: '' };
           if (!room.gift.enabled) return sendJson(ws, { type: 'ERROR', message: 'Set up Gift Mode before revealing it.' });
+          room.gift.revealed = true;
+          persistRooms();
+          broadcastRoomState(code);
+          sendJson(ws, privateGiftState(room));
+          break;
+        }
+
+        case 'ADD_GIFT_SONG': {
+          room.gift = room.gift || { enabled: false, revealed: false, honoreeName: '', welcome: '', dedication: '', secretQueue: [] };
+          room.gift.secretQueue = Array.isArray(room.gift.secretQueue) ? room.gift.secretQueue : [];
+          if (room.gift.secretQueue.length >= 20) return sendJson(ws, { type: 'ERROR', message: 'Gift setlist is limited to 20 songs.' });
+          const song = resolveSongInput(msg);
+          if (!song || !song.id) return sendJson(ws, { type: 'ERROR', message: 'Choose a valid catalog or local-library song.' });
+          if (room.gift.secretQueue.some((item) => item.id === song.id)) return sendJson(ws, { type: 'ERROR', message: 'That song is already in the private Gift setlist.' });
+          room.gift.secretQueue.push(song);
+          persistRooms();
+          sendJson(ws, privateGiftState(room));
+          break;
+        }
+
+        case 'CLEAR_GIFT_QUEUE': {
+          room.gift = room.gift || { enabled: false, revealed: false, honoreeName: '', welcome: '', dedication: '', secretQueue: [] };
+          room.gift.secretQueue = [];
+          persistRooms();
+          sendJson(ws, privateGiftState(room));
+          break;
+        }
+
+        case 'REVEAL_GIFT_QUEUE': {
+          room.gift = room.gift || { enabled: false, revealed: false, honoreeName: '', welcome: '', dedication: '', secretQueue: [] };
+          const secretSongs = Array.isArray(room.gift.secretQueue) ? room.gift.secretQueue.splice(0, 20) : [];
+          const singerName = sanitizeText(room.gift.honoreeName || 'Guest of Honor', 32);
+          secretSongs.forEach((song) => enqueueSong(room, {
+            queueId: 'q_' + crypto.randomBytes(5).toString('hex'),
+            ...song,
+            guestId: 'gift-honoree',
+            singerName,
+            singerAvatar: '🎁',
+            partnerName: '',
+            mode: 'single',
+            dedication: room.gift.dedication || 'A song chosen especially for you.',
+            mystery: false,
+            autoApproved: true,
+            queuedAt: new Date().toISOString()
+          }));
           room.gift.revealed = true;
           persistRooms();
           broadcastRoomState(code);

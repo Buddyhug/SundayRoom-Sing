@@ -7,7 +7,7 @@
   const audio = new window.KaraokeAudioEngine();
   let ws = null;
   let roomState = null;
-  let giftState = { enabled: false, revealed: false, honoreeName: '', welcome: '', dedication: '' };
+  let giftState = { enabled: false, revealed: false, honoreeName: '', welcome: '', dedication: '', secretQueue: [] };
   let catalog = [];
   let localLibrary = [];
   let lanIp = window.location.hostname;
@@ -96,6 +96,9 @@
     playPauseBtn: document.getElementById('btn-play-pause'),
     micBtn: document.getElementById('btn-mic-toggle'),
     catalogSelect: document.getElementById('host-catalog-select'),
+    giftSongSelect: document.getElementById('gift-song-select'),
+    giftQueueCount: document.getElementById('gift-queue-count'),
+    giftSecretQueue: document.getElementById('gift-secret-queue'),
     queueList: document.getElementById('queue-list'),
     queueCount: document.getElementById('queue-count-label'),
     pendingSection: document.getElementById('pending-section'),
@@ -126,6 +129,25 @@
     toast('Confirm room recording consent before starting a local recording.');
     consent?.focus();
     return false;
+  }
+
+  function renderGiftQueue() {
+    if (!els.giftSongSelect) return;
+    if (els.giftSongSelect.options.length === 0 && catalog.length > 0) {
+      catalog.forEach((song) => {
+        const option = document.createElement('option');
+        option.value = song.id;
+        option.textContent = `${song.title} — ${song.artist}`;
+        els.giftSongSelect.appendChild(option);
+      });
+    }
+    const planned = Array.isArray(giftState.secretQueue) ? giftState.secretQueue : [];
+    if (els.giftQueueCount) els.giftQueueCount.textContent = `${planned.length} planned`;
+    if (els.giftSecretQueue) {
+      els.giftSecretQueue.innerHTML = planned.length
+        ? planned.map((song, index) => `<div>${index + 1}. <strong>${escapeHtml(song.title)}</strong> <span class="text-muted">— ${escapeHtml(song.artist || 'Unknown artist')}</span></div>`).join('')
+        : 'No songs planned yet.';
+    }
   }
 
   let bannerTimer = null;
@@ -439,6 +461,7 @@
         els.catalogSelect.appendChild(opt);
       });
     }
+    renderGiftQueue();
 
     // Pending approvals
     if (roomState.pendingQueue && roomState.pendingQueue.length > 0) {
@@ -1116,6 +1139,7 @@
         });
         const status = document.getElementById('gift-mode-status');
         if (status) status.textContent = giftState.revealed ? 'Revealed' : giftState.enabled ? 'Private setup' : 'Off';
+        renderGiftQueue();
       } else if (msg.type === 'CROWD_EVENT') {
         handleCrowdEvent(msg);
       } else if (msg.type === 'REACTION_BURST') {
@@ -1951,6 +1975,16 @@
   });
   document.getElementById('btn-reveal-gift').addEventListener('click', () => {
     if (confirm('Reveal the Christmas welcome and dedication to every guest?')) sendWs({ type: 'REVEAL_GIFT' });
+  });
+  document.getElementById('btn-add-gift-song').addEventListener('click', () => {
+    const songId = els.giftSongSelect?.value;
+    if (songId) sendWs({ type: 'ADD_GIFT_SONG', songId });
+  });
+  document.getElementById('btn-clear-gift-queue').addEventListener('click', () => {
+    if (confirm('Clear the private Our Songs setlist?')) sendWs({ type: 'CLEAR_GIFT_QUEUE' });
+  });
+  document.getElementById('btn-reveal-gift-queue').addEventListener('click', () => {
+    if (confirm('Reveal and queue the private Our Songs setlist for guests?')) sendWs({ type: 'REVEAL_GIFT_QUEUE' });
   });
   document.getElementById('btn-start-christmas').addEventListener('click', () => {
     sendWs({ type: 'SET_VIBE', vibe: 'christmas' });

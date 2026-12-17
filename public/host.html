@@ -781,6 +781,19 @@
             <button id="btn-save-gift" class="btn btn-sm btn-gold" type="button">Save Gift Setup</button>
             <button id="btn-reveal-gift" class="btn btn-sm btn-teal" type="button">Reveal to Guests</button>
           </div>
+          <div class="flex items-center justify-between mt-sm">
+            <span class="text-xs" style="font-weight:700;">Private “Our Songs” shelf</span>
+            <span class="badge" id="gift-queue-count">0 planned</span>
+          </div>
+          <div class="flex gap-xs mt-sm">
+            <select id="gift-song-select" aria-label="Add a private gift song"></select>
+            <button id="btn-add-gift-song" class="btn btn-sm" type="button">Add</button>
+          </div>
+          <div id="gift-secret-queue" class="mt-sm text-xs text-dim" aria-live="polite">No songs planned yet.</div>
+          <div class="flex gap-xs mt-sm">
+            <button id="btn-reveal-gift-queue" class="btn btn-sm btn-teal" type="button">Reveal &amp; Queue Our Songs</button>
+            <button id="btn-clear-gift-queue" class="btn btn-sm btn-coral" type="button">Clear Setlist</button>
+          </div>
           <div class="text-xs text-dim mt-sm">Gift text is host-only until reveal. Cozy safety mode turns on automatically.</div>
         </div>
 
