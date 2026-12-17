@@ -222,11 +222,17 @@ public final class MainActivity extends Activity implements RoomStageClient.List
         stageActive = true;
         LinearLayout root = baseLayout();
         stageTitle = text("Stage ready", 48, Color.WHITE);
+        stageTitle.setContentDescription("Current song title");
         stageArtist = text("Choose a song from the Host Stage.", 24, Color.LTGRAY);
+        stageArtist.setContentDescription("Current song artist");
         stageMedia = text("Waiting for authorized local media", 15, Color.rgb(160, 170, 190));
+        stageMedia.setContentDescription("Media playback availability");
         stageSinger = text("Waiting for the next singer", 18, Color.rgb(102, 217, 255));
+        stageSinger.setContentDescription("Current singer");
         stageLyric = text("Waiting for the room to start.", 36, Color.WHITE);
+        stageLyric.setContentDescription("Current lyric");
         stageNextLyric = text("Next lyric will appear here", 20, Color.LTGRAY);
+        stageNextLyric.setContentDescription("Next lyric");
         stageClock = text("Connecting…", 16, Color.LTGRAY);
         root.addView(text("SUNDAYROOM SING", 18, Color.rgb(102, 217, 255)));
         root.addView(stageTitle);
@@ -381,6 +387,7 @@ public final class MainActivity extends Activity implements RoomStageClient.List
         stageLyric.setText(lyric);
         stageNextLyric.setText(nextLyric);
         stageClock.setText(String.format(Locale.US, "Room %s · %s · %.1fs · %s", snapshot.roomCode, snapshot.isPlaying ? "Playback live" : "Paused", position, connectionStatus));
+        stageClock.setContentDescription("Playback and connection state: " + stageClock.getText());
     }
 
     @Override
