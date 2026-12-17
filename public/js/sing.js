@@ -13,6 +13,7 @@
     code: params.get('room') || localStorage.getItem(`${storageKey}${initialMode}.code`) || '',
     name: localStorage.getItem(`${storageKey}guest.name`) || '',
     room: null,
+    gift: { enabled: false, revealed: false, honoreeName: '', welcome: '', dedication: '', secretQueue: [] },
     catalog: [],
     library: [],
     profile: null,
@@ -254,6 +255,10 @@
         if (shouldAutoStart) {
           window.setTimeout(() => document.querySelector('[data-action="toggle-stage"]')?.click(), 0);
         }
+      }
+      if (message.type === 'GIFT_STATE' && state.mode === 'host') {
+        state.gift = message.gift || state.gift;
+        render();
       }
       if (message.type === 'PLAYBACK_STATE' && state.room) {
         state.room.playback = message.playback;
@@ -570,12 +575,20 @@
     return `<ul class="people-list">${guests.map((guest) => `<li class="person-item"><div><strong>${escapeHtml(guest.avatar || '🎤')} ${escapeHtml(guest.name)}</strong><small>${guest.online ? 'Online' : 'Away'} · ${Number(guest.points || 0)} points</small></div><span class="pill">${escapeHtml(guest.badgeColor || 'guest')}</span></li>`).join('')}</ul>`;
   }
 
+  function hostGiftMarkup() {
+    const gift = state.gift || {};
+    const queue = Array.isArray(gift.secretQueue) ? gift.secretQueue : [];
+    const options = state.catalog.map((song) => `<option value="${escapeHtml(song.id)}">${escapeHtml(song.title)} — ${escapeHtml(song.artist)}</option>`).join('');
+    const queueMarkup = queue.length ? queue.map((song, index) => `<div class="small-note">${index + 1}. <strong>${escapeHtml(song.title)}</strong> — ${escapeHtml(song.artist || '')}</div>`).join('') : '<div class="small-note">No private songs planned yet.</div>';
+    return `<section class="panel section-gap" data-gift-panel><div class="panel-header"><div><div class="eyebrow">Christmas Gift Night</div><h2>Private Gift setup</h2></div><span class="pill">${gift.revealed ? 'Revealed' : gift.enabled ? 'Private' : 'Off'}</span></div><input data-gift-field="honoreeName" maxlength="64" placeholder="Guest of honor" value="${escapeHtml(gift.honoreeName || '')}" /><textarea class="section-gap" data-gift-field="welcome" maxlength="240" rows="2" placeholder="Welcome message"></textarea><textarea class="section-gap" data-gift-field="dedication" maxlength="240" rows="2" placeholder="Dedication"></textarea><div class="stage-controls"><button class="ghost-button" data-action="gift-preview">Preview</button><button class="primary-button" data-action="gift-save">Save privately</button><button class="ghost-button" data-action="gift-reveal">Reveal</button></div><div class="flex gap-xs section-gap"><select data-gift-song>${options}</select><button class="ghost-button" data-action="gift-add">Add song</button></div><div class="muted-box">${queueMarkup}</div><div class="stage-controls section-gap"><button class="ghost-button" data-action="gift-reveal-queue">Reveal &amp; queue setlist</button><button class="danger-button" data-action="gift-clear">Clear setlist</button><a class="ghost-button" href="/recap.html" data-action="gift-keepsake">Keepsake</a></div></section>`;
+  }
+
   function hostView() {
     const queue = state.room?.queue || [];
     const pending = state.room?.pendingQueue || [];
     const catalog = state.catalog.length ? state.catalog : [];
     const library = state.library.length ? state.library : [];
-    return `<div class="page"><section class="hero"><div><div class="eyebrow">Milestone 1 · Local-first karaoke</div><h1>Every song.<br><span style="color:var(--pink)">Your stage.</span></h1><p>Host the room on one screen, let guests request from their phones, and keep the lyrics readable, remote-friendly, and honest about what is ready.</p></div><div class="hero-aside">One authoritative stage<br>Local media stays on the host${serverCapabilityMarkup()}</div></section><div class="layout"><div><section class="panel">${roomCodeCard()}</section><section class="panel stage section-gap">${currentStage()}</section><section class="panel section-gap"><div class="panel-header"><div><div class="eyebrow">Browse</div><h2>Song library</h2></div><button class="ghost-button" data-action="rescan">Rescan host media</button></div>${songBrowserControls(true)}<div class="small-note section-gap">Setlist mode adds the first eight filtered songs through the host-only playlist action.</div><div class="section-gap">${library.length ? songGrid(library, 'Queue local track') : '<div class="muted-box">No authorized media found in the host songs folder yet. Add a local track, then rescan. Demo lyric fixtures remain available below for protocol testing.</div>'}</div><div class="section-gap"><div class="eyebrow">Demo content</div>${songGrid(browseCatalog(catalog), 'Queue demo lyric')}</div></section></div><aside><section class="panel"><div class="panel-header"><div><div class="eyebrow">Room control</div><h2>Up next</h2></div><span class="pill">${state.room?.settings?.approvalRequired ? 'Approval on' : 'Auto-queue'}</span></div>${queue.length ? `<ul class="queue-list">${queue.map((item) => queueItem(item)).join('')}</ul>` : '<div class="queue-empty">The queue is clear.</div>'}<div class="section-gap"><h3>Pending requests</h3>${pending.length ? `<ul class="queue-list section-gap">${pending.map((item) => queueItem(item, true)).join('')}</ul>` : '<div class="queue-empty section-gap">Nothing waiting for approval.</div>'}</div><div class="stage-controls"><button class="ghost-button" data-action="toggle-approval">${state.room?.settings?.approvalRequired ? 'Turn approval off' : 'Require approval'}</button><button class="ghost-button" data-action="toggle-crowd">${state.room?.settings?.crowdEventsEnabled === false ? 'Enable crowd effects' : 'Disable crowd effects'}</button>${state.room?.nowPlaying ? '<button class="danger-button" data-action="next">Advance stage</button>' : ''}</div></section><section class="panel section-gap"><div class="panel-header"><div><div class="eyebrow">People</div><h2>In the room</h2></div><span class="pill">${Object.keys(state.room?.guests || {}).length}</span></div>${peopleMarkup()}</section>${remoteMicMarkup()}</aside></div></div>`;
+    return `<div class="page"><section class="hero"><div><div class="eyebrow">Milestone 1 · Local-first karaoke</div><h1>Every song.<br><span style="color:var(--pink)">Your stage.</span></h1><p>Host the room on one screen, let guests request from their phones, and keep the lyrics readable, remote-friendly, and honest about what is ready.</p></div><div class="hero-aside">One authoritative stage<br>Local media stays on the host${serverCapabilityMarkup()}</div></section><div class="layout"><div><section class="panel">${roomCodeCard()}</section><section class="panel stage section-gap">${currentStage()}</section><section class="panel section-gap"><div class="panel-header"><div><div class="eyebrow">Browse</div><h2>Song library</h2></div><button class="ghost-button" data-action="rescan">Rescan host media</button></div>${songBrowserControls(true)}<div class="small-note section-gap">Setlist mode adds the first eight filtered songs through the host-only playlist action.</div><div class="section-gap">${library.length ? songGrid(library, 'Queue local track') : '<div class="muted-box">No authorized media found in the host songs folder yet. Add a local track, then rescan. Demo lyric fixtures remain available below for protocol testing.</div>'}</div><div class="section-gap"><div class="eyebrow">Demo content</div>${songGrid(browseCatalog(catalog), 'Queue demo lyric')}</div></section></div><aside><section class="panel"><div class="panel-header"><div><div class="eyebrow">Room control</div><h2>Up next</h2></div><span class="pill">${state.room?.settings?.approvalRequired ? 'Approval on' : 'Auto-queue'}</span></div>${queue.length ? `<ul class="queue-list">${queue.map((item) => queueItem(item)).join('')}</ul>` : '<div class="queue-empty">The queue is clear.</div>'}<div class="section-gap"><h3>Pending requests</h3>${pending.length ? `<ul class="queue-list section-gap">${pending.map((item) => queueItem(item, true)).join('')}</ul>` : '<div class="queue-empty section-gap">Nothing waiting for approval.</div>'}</div><div class="stage-controls"><button class="ghost-button" data-action="toggle-approval">${state.room?.settings?.approvalRequired ? 'Turn approval off' : 'Require approval'}</button><button class="ghost-button" data-action="toggle-crowd">${state.room?.settings?.crowdEventsEnabled === false ? 'Enable crowd effects' : 'Disable crowd effects'}</button>${state.room?.nowPlaying ? '<button class="danger-button" data-action="next">Advance stage</button>' : ''}</div></section>${hostGiftMarkup()}<section class="panel section-gap"><div class="panel-header"><div><div class="eyebrow">People</div><h2>In the room</h2></div><span class="pill">${Object.keys(state.room?.guests || {}).length}</span></div>${peopleMarkup()}</section>${remoteMicMarkup()}</aside></div></div>`;
   }
 
   function guestView() {
@@ -600,6 +613,11 @@
       button.setAttribute('aria-selected', button.dataset.mode === state.mode ? 'true' : 'false');
     });
     screen.innerHTML = state.mode === 'host' ? hostView() : guestView();
+    if (state.mode === 'host') {
+      screen.querySelectorAll('[data-gift-field]').forEach((field) => {
+        field.value = state.gift?.[field.dataset.giftField] || '';
+      });
+    }
     if (state.mode === 'guest' && state.room?.gift?.revealed) {
       const giftContainer = document.createElement('div');
       giftContainer.innerHTML = giftWelcomeMarkup(state.room);
@@ -1475,6 +1493,17 @@
     const library = event.currentTarget.dataset.library === 'true';
     const requestMode = ['single', 'duet'].includes(event.currentTarget.dataset.mode) ? event.currentTarget.dataset.mode : 'single';
     const singerName = state.mode === 'guest' ? (state.name || 'Singer') : 'Host Stage';
+    if (action.startsWith('gift-')) {
+      const fields = Object.fromEntries([...screen.querySelectorAll('[data-gift-field]')].map((field) => [field.dataset.giftField, field.value.trim()]));
+      if (action === 'gift-save') send({ type: 'SET_GIFT_MODE', enabled: true, ...fields });
+      if (action === 'gift-reveal') { if (window.confirm('Reveal Gift Night to guests?')) send({ type: 'REVEAL_GIFT' }); }
+      if (action === 'gift-add') { const songId = screen.querySelector('[data-gift-song]')?.value; if (songId) send({ type: 'ADD_GIFT_SONG', songId }); }
+      if (action === 'gift-clear') { if (window.confirm('Clear the private Gift setlist?')) send({ type: 'CLEAR_GIFT_QUEUE' }); }
+      if (action === 'gift-reveal-queue') { if (window.confirm('Reveal and queue the private Gift setlist?')) send({ type: 'REVEAL_GIFT_QUEUE' }); }
+      if (action === 'gift-preview') showToast(`Private preview for ${fields.honoreeName || 'Guest of Honor'} — nothing is revealed.`);
+      if (action === 'gift-keepsake') event.currentTarget.href = `/recap.html?room=${encodeURIComponent(state.room?.code || state.code)}`;
+      return;
+    }
     if (action === 'queue') {
       send(library
         ? { type: 'QUEUE_SONG', libraryId: songId, singerName, mode: requestMode, partnerName: requestMode === 'duet' ? state.partnerName : '', dedication: state.dedication }
