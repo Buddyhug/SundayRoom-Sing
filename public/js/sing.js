@@ -448,6 +448,33 @@
     return '<div class="small-note section-gap">Fair rotation keeps singers interleaved so one guest does not take every turn.</div>';
   }
 
+  function youtubeSearchMarkup() {
+    return '<section class="panel-sm section-gap"><div class="panel-header"><div><div class="eyebrow">Local media import</div><strong>Search YouTube to queue</strong></div><span class="pill">No embedded feed</span></div><div class="flex gap-xs section-gap"><input data-youtube-query placeholder="Song or artist" aria-label="Search YouTube" /><button class="ghost-button" data-action="youtube-search" type="button">Search</button></div><div class="small-note">Results download to the host library for local playback; no YouTube feed or ad-blocking claim.</div><div data-youtube-results class="section-gap" aria-live="polite"></div></section>';
+  }
+
+  async function searchModernYouTube() {
+    const input = screen.querySelector('[data-youtube-query]');
+    const results = screen.querySelector('[data-youtube-results]');
+    const query = input?.value.trim();
+    if (!query || !results) return showToast('Enter a song or artist to search YouTube.');
+    results.textContent = 'Searching YouTube…';
+    try {
+      const response = await fetch(`/api/downloader/search?q=${encodeURIComponent(query)}`, { headers: { 'X-SundayRoom-Session': state.token } });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'YouTube search failed');
+      results.innerHTML = (data.results || []).map((result) => `<button class="ghost-button" data-action="youtube-download" data-youtube-url="${escapeHtml(result.url)}" type="button" style="display:block;width:100%;text-align:left;margin-top:6px;">${escapeHtml(result.title)} · Download &amp; queue locally</button>`).join('') || '<div class="small-note">No YouTube results found.</div>';
+    } catch (error) { results.textContent = error.message; showToast(error.message); }
+  }
+
+  async function downloadModernYouTube(url) {
+    try {
+      const response = await fetch('/api/downloader/fetch', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-SundayRoom-Session': state.token }, body: JSON.stringify({ queryOrUrl: url, mode: 'video', roomCode: state.room?.code || state.code, singerName: 'Guest request', autoQueue: true }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Download failed');
+      showToast('Download started; the host will queue it when ready.');
+    } catch (error) { showToast(error.message); }
+  }
+
   function roomCodeCard() {
     const code = state.room?.code || state.code;
     if (!code) return `<div class="muted-box">Create a room to reveal the join code and QR.</div>`;
@@ -613,6 +640,14 @@
       button.setAttribute('aria-selected', button.dataset.mode === state.mode ? 'true' : 'false');
     });
     screen.innerHTML = state.mode === 'host' ? hostView() : guestView();
+    if (state.mode === 'guest' && state.room) {
+      const guestColumn = screen.querySelector('.layout > section');
+      if (guestColumn) {
+        const youtubePanel = document.createElement('div');
+        youtubePanel.innerHTML = youtubeSearchMarkup();
+        guestColumn.prepend(youtubePanel.firstElementChild);
+      }
+    }
     if (state.mode === 'host') {
       screen.querySelectorAll('[data-gift-field]').forEach((field) => {
         field.value = state.gift?.[field.dataset.giftField] || '';
@@ -1493,6 +1528,8 @@
     const library = event.currentTarget.dataset.library === 'true';
     const requestMode = ['single', 'duet'].includes(event.currentTarget.dataset.mode) ? event.currentTarget.dataset.mode : 'single';
     const singerName = state.mode === 'guest' ? (state.name || 'Singer') : 'Host Stage';
+    if (action === 'youtube-search') { searchModernYouTube(); return; }
+    if (action === 'youtube-download') { downloadModernYouTube(event.currentTarget.dataset.youtubeUrl); return; }
     if (action.startsWith('gift-')) {
       const fields = Object.fromEntries([...screen.querySelectorAll('[data-gift-field]')].map((field) => [field.dataset.giftField, field.value.trim()]));
       if (action === 'gift-save') send({ type: 'SET_GIFT_MODE', enabled: true, ...fields });
