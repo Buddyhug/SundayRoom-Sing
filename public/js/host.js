@@ -65,6 +65,7 @@
     vibeSelect: document.getElementById('vibe-select'),
     crowdToggle: document.getElementById('btn-toggle-crowd'),
     recapLink: document.getElementById('btn-open-recap'),
+    keepsakeLink: document.getElementById('btn-end-keepsake'),
     guestTabLink: document.getElementById('btn-open-guest-tab'),
     lyricStage: document.getElementById('lyric-stage'),
     arVideo: document.getElementById('ar-video'),
@@ -206,6 +207,7 @@
     els.qrCodeText.textContent = code;
     els.qrUrl.textContent = joinUrl;
     els.recapLink.href = `/recap.html?room=${encodeURIComponent(code)}`;
+    if (els.keepsakeLink) els.keepsakeLink.href = `/recap.html?room=${encodeURIComponent(code)}`;
     els.guestTabLink.href = joinUrl;
     window.KaraokeQR.renderQRCode(els.qrCanvas, joinUrl, { pixelSize: 112 });
   }
