@@ -535,6 +535,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   const singJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'sing.js'), 'utf8');
   const audioEngineJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'audio-engine.js'), 'utf8');
   const hostHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'host.html'), 'utf8');
+  const guestHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'guest.html'), 'utf8');
   const hostJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'host.js'), 'utf8');
   const guestJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'guest.js'), 'utf8');
   const protocolDts = fs.readFileSync(path.join(__dirname, '..', 'types', 'protocol.d.ts'), 'utf8');
@@ -586,6 +587,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(guestJs, /Fair rotation/);
   assert.match(guestJs, /blockedByCozy/);
   assert.match(guestJs, /Christmas Cozy mode keeps the room supportive/);
+  assert.match(guestHtml, /id="cozy-mode-banner"/);
   assert.match(serverSource, /TOGGLE_COZY_MODE/);
   assert.match(serverSource, /unscored-cozy/);
   assert.match(serverSource, /privateGiftState/);

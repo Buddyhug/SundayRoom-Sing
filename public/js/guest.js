@@ -63,6 +63,7 @@
     hdrName: document.getElementById('hdr-guest-name'),
     hdrNowPlaying: document.getElementById('hdr-now-playing'),
     hdrPoints: document.getElementById('hdr-points'),
+    cozyBanner: document.getElementById('cozy-mode-banner'),
     catalogSearch: document.getElementById('catalog-search'),
     catalogList: document.getElementById('catalog-list'),
     queueList: document.getElementById('guest-queue-list'),
@@ -164,6 +165,7 @@
 
     // Blind Audition chair button visibility
     const cozyMode = roomState.settings?.cozyMode === true;
+    els.cozyBanner?.classList.toggle('hidden', !cozyMode);
     els.turnChairBtn.classList.toggle('hidden', !roomState.settings?.blindAudition || cozyMode);
 
     const crowdEnabled = roomState.settings?.crowdEventsEnabled !== false;
