@@ -74,6 +74,8 @@ docker compose up --build -d
 
 Open `http://localhost:3000/` for the local HTTP page. HTTPS is also exposed at `https://localhost:3443/` for browser microphone and camera permissions; the self-signed certificate may require a one-time browser trust exception. Keep authorized media in `songs/`; it is mounted read-only into the container. Runtime state stays in `data/` and is not committed to Git. Stop the container with `docker compose down`.
 
+Docker keeps experimental media imports disabled by default. To opt in explicitly, set `$env:ENABLE_EXPERIMENTAL_FEATURES = 'true'` before `docker compose up --build -d`; the host downloader must still be installed inside the image.
+
 Check a Docker host before connecting a TV with `npm run health:check -- http://localhost:3000 TV01`.
 
 To enable the opt-in local YouTube import tools, start the server with `ENABLE_EXPERIMENTAL_FEATURES=true`, run `.\start-karaoke.ps1 -EnableExperimentalFeatures`, run `start-karaoke.bat -EnableExperimentalFeatures`, or configure auto-start with `.\setup-windows-server.ps1 -AutoStart -EnableExperimentalFeatures`; startup prints whether the host downloader is ready. Imports remain room-scoped local downloads, not an embedded YouTube feed or ad blocker.

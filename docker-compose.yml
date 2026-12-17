@@ -10,6 +10,7 @@ services:
       HTTPS_PORT: 3443
       ENABLE_MDNS: "false"
       ENABLE_HTTPS: "true"
+      ENABLE_EXPERIMENTAL_FEATURES: "${ENABLE_EXPERIMENTAL_FEATURES:-false}"
     volumes:
       - ./data:/app/data
       - ./songs:/app/songs:ro
