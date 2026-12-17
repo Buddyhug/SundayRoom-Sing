@@ -594,6 +594,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(serverSource, /REVEAL_GIFT/);
   assert.match(serverSource, /ADD_GIFT_SONG/);
   assert.match(serverSource, /secretQueue/);
+  assert.match(serverSource, /Enable Gift Mode before planning a private setlist/);
+  assert.match(serverSource, /Set up Gift Mode before revealing its setlist/);
   assert.match(serverSource, /honoreeName: room\?\.gift\?\.revealed/);
   assert.match(singJs, /Christmas Gift Night/);
   assert.match(singHtml, /id="connection-recovery"/);

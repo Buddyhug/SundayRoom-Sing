@@ -3385,6 +3385,7 @@ function createServerInstance(options = {}) {
 
         case 'ADD_GIFT_SONG': {
           room.gift = room.gift || { enabled: false, revealed: false, honoreeName: '', welcome: '', dedication: '', secretQueue: [] };
+          if (!room.gift.enabled) return sendJson(ws, { type: 'ERROR', message: 'Enable Gift Mode before planning a private setlist.' });
           room.gift.secretQueue = Array.isArray(room.gift.secretQueue) ? room.gift.secretQueue : [];
           if (room.gift.secretQueue.length >= 20) return sendJson(ws, { type: 'ERROR', message: 'Gift setlist is limited to 20 songs.' });
           const song = resolveSongInput(msg);
@@ -3406,6 +3407,7 @@ function createServerInstance(options = {}) {
 
         case 'REVEAL_GIFT_QUEUE': {
           room.gift = room.gift || { enabled: false, revealed: false, honoreeName: '', welcome: '', dedication: '', secretQueue: [] };
+          if (!room.gift.enabled) return sendJson(ws, { type: 'ERROR', message: 'Set up Gift Mode before revealing its setlist.' });
           const secretSongs = Array.isArray(room.gift.secretQueue) ? room.gift.secretQueue.splice(0, 20) : [];
           const singerName = sanitizeText(room.gift.honoreeName || 'Guest of Honor', 32);
           secretSongs.forEach((song) => enqueueSong(room, {
