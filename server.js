@@ -2244,6 +2244,13 @@ function createServerInstance(options = {}) {
       code: publicText(room.code, 10),
       vibe: publicText(room.vibe, 32, 'gold'),
       createdAt: publicText(room.createdAt, 64),
+      gift: {
+        enabled: room.gift?.enabled === true,
+        revealed: room.gift?.revealed === true,
+        honoreeName: room.gift?.revealed ? publicText(room.gift.honoreeName, 64) : '',
+        welcome: room.gift?.revealed ? publicText(room.gift.welcome, 240) : '',
+        dedication: room.gift?.revealed ? publicText(room.gift.dedication, 240) : ''
+      },
       totalSongs: history.length,
       averageHype: publicNumber(avgHype, 0, 100, 0),
       history: history.slice(-200).map(publicHistoryEntry).filter(Boolean),
