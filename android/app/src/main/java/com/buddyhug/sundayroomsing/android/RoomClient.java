@@ -139,13 +139,47 @@ final class RoomClient {
                 @Override public void onFailure(okhttp3.Call call, java.io.IOException error) { callback.onResult("Import failed: " + error.getMessage()); }
                 @Override public void onResponse(okhttp3.Call call, Response response) {
                     String message;
-                    try { JSONObject body = new JSONObject(response.body().string()); message = response.isSuccessful() ? "Download started; it will queue when ready." : body.optString("error", "Import failed"); }
+                    String jobId = "";
+                    try {
+                        JSONObject body = new JSONObject(response.body().string());
+                        message = response.isSuccessful() ? "Download started; checking progress…" : body.optString("error", "Import failed");
+                        jobId = body.optString("jobId", "");
+                    }
                     catch (Exception error) { message = "Import returned an invalid response"; }
                     finally { response.close(); }
                     callback.onResult(message);
+                    if (response.isSuccessful() && !jobId.isEmpty()) pollImport(jobId, callback, 0);
                 }
             });
         } catch (Exception error) { callback.onResult("Import failed: " + error.getMessage()); }
+    }
+
+    private void pollImport(String jobId, ImportCallback callback, int attempt) {
+        if (attempt >= 120) { callback.onResult("Download timed out; check the Host Stage queue."); return; }
+        handler.postDelayed(() -> {
+            Request request = new Request.Builder().url(server + "/api/downloader/" + android.net.Uri.encode(jobId))
+                    .header("X-SundayRoom-Session", preferences.getString("sessionToken", "")).get().build();
+            httpClient.newCall(request).enqueue(new okhttp3.Callback() {
+                @Override public void onFailure(okhttp3.Call call, java.io.IOException error) { callback.onResult("Download status unavailable; check the Host Stage queue."); }
+                @Override public void onResponse(okhttp3.Call call, Response response) {
+                    String message = "Download status unavailable";
+                    String nextStatus = "";
+                    try {
+                        JSONObject body = new JSONObject(response.body().string());
+                        nextStatus = body.optString("status", "");
+                        int progress = body.optInt("progress", 0);
+                        if ("ready".equals(nextStatus)) message = "Imported and queued locally: " + body.optString("title", "song");
+                        else if ("error".equals(nextStatus) || "cancelled".equals(nextStatus)) message = body.optString("error", "The local import failed.");
+                        else message = "Downloading locally: " + progress + "%";
+                    } catch (Exception error) { message = "Download status returned an invalid response"; }
+                    finally { response.close(); }
+                    callback.onResult(message);
+                    if (response.isSuccessful() && !"ready".equals(nextStatus) && !"error".equals(nextStatus) && !"cancelled".equals(nextStatus)) {
+                        pollImport(jobId, callback, attempt + 1);
+                    }
+                }
+            });
+        }, 1200L);
     }
 
     private void connect(String serverText, String roomCode, String displayName, String requestedAction) {
