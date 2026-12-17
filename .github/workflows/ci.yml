@@ -30,6 +30,8 @@ jobs:
           npm run test:milestone1
           npm run test:milestone2
       - run: npm run verify
+      - name: Build default Docker image
+        run: docker build --build-arg INSTALL_YTDLP=false --tag sundayroom-sing:ci .
       - name: Start local server
         run: |
           npm start > /tmp/sundayroom-server.log 2>&1 &
