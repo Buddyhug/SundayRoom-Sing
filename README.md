@@ -90,7 +90,7 @@ After joining two Android clients to the same room, verify their live state with
 
 For an Android TV stage target, verify the visible room and playback state with `npm run androidtv:acceptance -- -RoomCode DSTA -SongTitle "Bohemian Rhapsody" -Serial emulator-5556`. The TV verifier is read-only and does not send queue or playback commands.
 
-The `3.0.8` physical LAN gate requires two selected Android devices, including at least one physical phone or tablet; emulator-only and Shield-only selections are rejected. Keep the Shield or IPTV app undisturbed, connect the separate phone/tablet with USB debugging enabled, then run `npm run android:lan-check -- http://192.168.1.234:3100 KVCV -Serial <phone-serial>,<shield-serial>` before launching the native clients.
+The `3.0.8` physical LAN gate requires two selected Android devices, including at least one physical phone or tablet; emulator-only and Shield-only selections are rejected. Keep the Shield or IPTV app undisturbed, connect the separate phone/tablet with USB debugging enabled, then run `npm run android:lan-check -- http://192.168.1.234:3000 KVCV -Serial <phone-serial>,<shield-serial>` before launching the native clients. If the host was intentionally started on another port, replace `3000` with that port.
 
 To turn a Windows PC into an always-ready home LAN karaoke server:
 
