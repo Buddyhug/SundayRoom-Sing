@@ -91,8 +91,10 @@ public final class MainActivity extends Activity implements RoomStageClient.List
         TextView subtitle = text("Android TV read-only stage", 22, Color.rgb(102, 217, 255));
         TextView help = text("Connect this TV to the Host Stage on the same private LAN. The TV displays room state and lyrics but never controls playback.", 18, Color.LTGRAY);
         help.setMaxWidth(900);
-        serverInput = input("Host URL", client.savedServer());
-        roomInput = input("Room code", client.savedRoom());
+        String launchServer = getIntent().getStringExtra("hostUrl");
+        String launchRoom = getIntent().getStringExtra("roomCode");
+        serverInput = input("Host URL", launchServer == null ? client.savedServer() : launchServer);
+        roomInput = input("Room code", launchRoom == null ? client.savedRoom() : launchRoom);
         Button connect = new Button(this);
         connect.setText("START STAGE");
         connect.setFocusable(true);

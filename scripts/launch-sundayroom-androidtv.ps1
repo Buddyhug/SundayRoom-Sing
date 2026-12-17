@@ -1,5 +1,7 @@
 param(
-    [string]$Serial = ""
+    [string]$Serial = "",
+    [string]$HostUrl = "",
+    [string]$RoomCode = ""
 )
 
 $adb = Join-Path $env:LOCALAPPDATA "Android\Sdk\platform-tools\adb.exe"
@@ -19,7 +21,10 @@ if ($LASTEXITCODE -ne 0) {
     throw "Could not stop SundayRoom Sing Android TV on $Serial"
 }
 
-& $adb -s $Serial shell am start -n "com.buddyhug.sundayroomsing.tv/.MainActivity"
+$extras = @()
+if ($HostUrl) { $extras += @('--es', 'hostUrl', $HostUrl) }
+if ($RoomCode) { $extras += @('--es', 'roomCode', $RoomCode) }
+& $adb -s $Serial shell am start @extras -n "com.buddyhug.sundayroomsing.tv/.MainActivity"
 if ($LASTEXITCODE -ne 0) {
     throw "Could not launch SundayRoom Sing on $Serial"
 }
