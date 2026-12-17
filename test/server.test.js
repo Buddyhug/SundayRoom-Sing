@@ -200,6 +200,50 @@ function waitForClose(ws, timeoutMs = 3000) {
   });
 }
 
+test('Christmas Gift setlist stays private until the host reveals it', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'karaoke-gift-test-'));
+  const inst = createServerInstance({ dataDir: tmpDir });
+  await new Promise((resolve) => inst.server.listen(0, '127.0.0.1', resolve));
+  const { port } = inst.server.address();
+  const wsUrl = `ws://127.0.0.1:${port}`;
+  const hostWs = new WebSocket(wsUrl);
+  const guestWs = new WebSocket(wsUrl);
+  try {
+    await Promise.all([
+      new Promise((resolve) => hostWs.once('open', resolve)),
+      new Promise((resolve) => guestWs.once('open', resolve))
+    ]);
+    const hostRoomP = waitForMessage(hostWs, (msg) => msg.type === 'ROOM_STATE' && msg.room.code === 'GIFT');
+    hostWs.send(JSON.stringify({ type: 'HOST_CREATE_ROOM', code: 'GIFT' }));
+    await hostRoomP;
+    const guestRoomP = waitForMessage(guestWs, (msg) => msg.type === 'ROOM_STATE' && msg.room.code === 'GIFT');
+    guestWs.send(JSON.stringify({ type: 'GUEST_JOIN', code: 'GIFT', guestId: 'gift_guest', name: 'Guest' }));
+    const privateBeforeReveal = await guestRoomP;
+    assert.equal(privateBeforeReveal.room.gift.revealed, false);
+    assert.equal(privateBeforeReveal.room.gift.welcome, '');
+    assert.equal(Object.prototype.hasOwnProperty.call(privateBeforeReveal.room.gift, 'secretQueue'), false);
+
+    const setupP = waitForMessage(hostWs, (msg) => msg.type === 'GIFT_STATE' && msg.gift.welcome === 'Tonight is your stage.');
+    hostWs.send(JSON.stringify({ type: 'SET_GIFT_MODE', enabled: true, honoreeName: 'Guest', welcome: 'Tonight is your stage.', dedication: 'For you.' }));
+    await setupP;
+    const giftStateP = waitForMessage(hostWs, (msg) => msg.type === 'GIFT_STATE' && msg.gift.secretQueue?.length === 1);
+    hostWs.send(JSON.stringify({ type: 'ADD_GIFT_SONG', songId: 'despacito' }));
+    await giftStateP;
+    const revealP = waitForMessage(guestWs, (msg) => msg.type === 'ROOM_STATE' && msg.room.gift.revealed === true);
+    hostWs.send(JSON.stringify({ type: 'REVEAL_GIFT_QUEUE' }));
+    const revealed = await revealP;
+    assert.equal(revealed.room.gift.welcome, 'Tonight is your stage.');
+    assert.equal(revealed.room.nowPlaying?.id, 'despacito');
+  } finally {
+    await Promise.all([
+      new Promise((resolve) => { hostWs.once('close', resolve); hostWs.close(); }),
+      new Promise((resolve) => { guestWs.once('close', resolve); guestWs.close(); })
+    ]);
+    await new Promise((resolve) => inst.server.close(resolve));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 test('End-to-end REST API, WebSocket room lifecycle, cooldowns, and JSON persistence', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'karaoke-mvp-test-'));
   const inst = createServerInstance({ dataDir: tmpDir, allowUnverifiedScoring: true });
