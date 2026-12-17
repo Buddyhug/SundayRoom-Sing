@@ -1,6 +1,6 @@
 param(
     [ValidateRange(1, 65535)]
-    [int]$Port = 3100
+    [int]$Port = 3000
 )
 
 $ruleName = "SundayRoom Sing TCP $Port"

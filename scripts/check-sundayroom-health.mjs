@@ -1,4 +1,4 @@
-const baseUrl = (process.argv[2] || 'http://localhost:3100').replace(/\/$/, '');
+const baseUrl = (process.argv[2] || 'http://localhost:3000').replace(/\/$/, '');
 const expectedRoom = process.argv[3] || '';
 
 async function fetchWithTimeout(url) {
