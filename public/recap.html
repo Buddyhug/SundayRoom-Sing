@@ -218,7 +218,11 @@
         window.history.replaceState({}, '', `/recap.html?room=${encodeURIComponent(clean)}`);
 
         try {
-          const res = await fetch(`/api/recap/${encodeURIComponent(clean)}`);
+          const sessionToken = localStorage.getItem('sundayroom.sing.host.token')
+            || localStorage.getItem('sundayroom.sing.guest.token')
+            || '';
+          const headers = sessionToken ? { 'X-SundayRoom-Session': sessionToken } : {};
+          const res = await fetch(`/api/recap/${encodeURIComponent(clean)}`, { headers });
           if (!res.ok) {
             const err = await res.json().catch(() => ({}));
             throw new Error(err.error || 'Room not found');

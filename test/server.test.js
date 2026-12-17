@@ -215,7 +215,9 @@ test('Christmas Gift setlist stays private until the host reveals it', async () 
       new Promise((resolve) => guestWs.once('open', resolve))
     ]);
     const hostRoomP = waitForMessage(hostWs, (msg) => msg.type === 'ROOM_STATE' && msg.room.code === 'GIFT');
+    const hostSessionP = waitForMessage(hostWs, (msg) => msg.type === 'SESSION' && msg.role === 'host');
     hostWs.send(JSON.stringify({ type: 'HOST_CREATE_ROOM', code: 'GIFT' }));
+    const hostSession = await hostSessionP;
     await hostRoomP;
     const guestRoomP = waitForMessage(guestWs, (msg) => msg.type === 'ROOM_STATE' && msg.room.code === 'GIFT');
     guestWs.send(JSON.stringify({ type: 'GUEST_JOIN', code: 'GIFT', guestId: 'gift_guest', name: 'Guest' }));
@@ -232,14 +234,17 @@ test('Christmas Gift setlist stays private until the host reveals it', async () 
     await giftStateP;
     assert.equal(inst.state.rooms.get('GIFT').gift.secretQueue[0].id, 'despacito');
     assert.equal(fs.existsSync(path.join(tmpDir, 'rooms.json')), true);
-    const privateRecap = await (await fetch(`${baseUrl}/api/recap/GIFT`)).json();
+    const unauthorizedRecap = await fetch(`${baseUrl}/api/recap/GIFT`);
+    assert.equal(unauthorizedRecap.status, 401);
+    const recapHeaders = { headers: { 'X-SundayRoom-Session': hostSession.token } };
+    const privateRecap = await (await fetch(`${baseUrl}/api/recap/GIFT`, recapHeaders)).json();
     assert.equal(privateRecap.gift.welcome, '');
     const revealP = waitForMessage(guestWs, (msg) => msg.type === 'ROOM_STATE' && msg.room.gift.revealed === true);
     hostWs.send(JSON.stringify({ type: 'REVEAL_GIFT_QUEUE' }));
     const revealed = await revealP;
     assert.equal(revealed.room.gift.welcome, 'Tonight is your stage.');
     assert.equal(revealed.room.nowPlaying?.id, 'despacito');
-    const revealedRecap = await (await fetch(`${baseUrl}/api/recap/GIFT`)).json();
+    const revealedRecap = await (await fetch(`${baseUrl}/api/recap/GIFT`, recapHeaders)).json();
     assert.equal(revealedRecap.gift.welcome, 'Tonight is your stage.');
   } finally {
     await Promise.all([

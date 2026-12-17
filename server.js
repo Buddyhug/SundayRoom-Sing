@@ -2235,6 +2235,12 @@ function createServerInstance(options = {}) {
     if (!room) {
       return res.status(404).json({ error: `Room "${code}" not found` });
     }
+    if (room.gift?.enabled === true) {
+      const session = sessions.verify(req.get('X-SundayRoom-Session') || '');
+      if (!session || !['host', 'guest'].includes(session.role) || session.roomCode !== code) {
+        return res.status(401).json({ error: 'A signed room session is required for a Gift Night keepsake.' });
+      }
+    }
     const history = room.history || [];
     const avgHype = history.length
       ? Math.round(history.reduce((s, h) => s + (h.hype || 0), 0) / history.length)
