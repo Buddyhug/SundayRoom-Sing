@@ -6,6 +6,8 @@ struct ContentView: View {
     @State private var singerName = "Singer"
     @State private var status = "Ready"
     @State private var summary = "Waiting for a room"
+    @State private var search = ""
+    @State private var songs: [RoomClient.Song] = []
     private let client = RoomClient()
 
     var body: some View {
@@ -31,6 +33,18 @@ struct ContentView: View {
                         status = "Disconnected"
                     }
                 }
+                Section("Song Library") {
+                    TextField("Search title or artist", text: $search)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    ForEach(filteredSongs.prefix(12)) { song in
+                        Button("Queue  \(song.title)\(song.artist.isEmpty ? "" : " — \(song.artist)")") {
+                            client.queueSong(song)
+                        }
+                        .accessibilityLabel("Queue \(song.title)")
+                    }
+                    if songs.isEmpty { Text("Join a room to load its local song library.").foregroundStyle(.secondary) }
+                }
                 Section("Room") {
                     Text(summary)
                     Text(status)
@@ -43,6 +57,7 @@ struct ContentView: View {
                 client.onRoomSummary = { room in
                     summary = "Room \(room.code) · \(room.title) · \(room.queuedCount) queued · \(room.guestCount) guests"
                 }
+                client.onCatalog = { songs = $0 }
             }
         }
     }
@@ -53,5 +68,11 @@ struct ContentView: View {
 
     private func host() {
         client.createHost(server: hostURL, room: roomCode)
+    }
+
+    private var filteredSongs: [RoomClient.Song] {
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !query.isEmpty else { return songs }
+        return songs.filter { ("\($0.title) \($0.artist)").lowercased().contains(query) }
     }
 }

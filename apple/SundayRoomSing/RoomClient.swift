@@ -1,6 +1,12 @@
 import Foundation
 
 final class RoomClient: NSObject {
+    struct Song: Identifiable {
+        let id: String
+        let title: String
+        let artist: String
+    }
+
     struct RoomSummary {
         let code: String
         let title: String
@@ -11,6 +17,7 @@ final class RoomClient: NSObject {
 
     var onStatus: ((String) -> Void)?
     var onRoomSummary: ((RoomSummary) -> Void)?
+    var onCatalog: (([Song]) -> Void)?
 
     private var task: URLSessionWebSocketTask?
     private var serverURL = ""
@@ -78,6 +85,14 @@ final class RoomClient: NSObject {
             "songId": "party-in-the-usa",
             "singerName": singerName
         ], failurePrefix: "Queue error")
+    }
+
+    func queueSong(_ song: Song) {
+        guard task != nil else {
+            report("Join a room before queueing a song.")
+            return
+        }
+        sendPayload(["type": "QUEUE_SONG", "songId": song.id, "title": song.title, "artist": song.artist, "singerName": singerName], failurePrefix: "Queue error")
     }
 
     func disconnect() {
@@ -185,7 +200,16 @@ final class RoomClient: NSObject {
         }
         guard let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let type = json["type"] as? String else { return }
         if type == "SESSION", let token = json["token"] as? String { defaults.set(token, forKey: "sessionToken"); report("Connected as \(json["role"] as? String ?? "guest")") }
-        if type == "ROOM_STATE", let room = json["room"] as? [String: Any] { emitSummary(room) }
+        if type == "ROOM_STATE", let room = json["room"] as? [String: Any] {
+            emitSummary(room)
+            if let catalog = json["catalog"] as? [[String: Any]] {
+                let songs = catalog.compactMap { item -> Song? in
+                    guard let id = item["id"] as? String, !id.isEmpty else { return nil }
+                    return Song(id: id, title: item["title"] as? String ?? "Untitled", artist: item["artist"] as? String ?? "")
+                }
+                DispatchQueue.main.async { [weak self] in self?.onCatalog?(songs) }
+            }
+        }
         if type == "ERROR" {
             let message = json["message"] as? String ?? "Room rejected the connection"
             let normalized = message.lowercased()
