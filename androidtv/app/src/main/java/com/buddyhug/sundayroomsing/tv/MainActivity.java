@@ -35,7 +35,9 @@ public final class MainActivity extends Activity implements RoomStageClient.List
     private TextView stageTitle;
     private TextView stageArtist;
     private TextView stageMedia;
+    private TextView stageSinger;
     private TextView stageLyric;
+    private TextView stageNextLyric;
     private TextView stageClock;
     private RoomStageClient.Snapshot snapshot;
     private String connectionStatus = "Ready";
@@ -222,13 +224,17 @@ public final class MainActivity extends Activity implements RoomStageClient.List
         stageTitle = text("Stage ready", 48, Color.WHITE);
         stageArtist = text("Choose a song from the Host Stage.", 24, Color.LTGRAY);
         stageMedia = text("Waiting for authorized local media", 15, Color.rgb(160, 170, 190));
+        stageSinger = text("Waiting for the next singer", 18, Color.rgb(102, 217, 255));
         stageLyric = text("Waiting for the room to start.", 36, Color.WHITE);
+        stageNextLyric = text("Next lyric will appear here", 20, Color.LTGRAY);
         stageClock = text("Connecting…", 16, Color.LTGRAY);
         root.addView(text("SUNDAYROOM SING", 18, Color.rgb(102, 217, 255)));
         root.addView(stageTitle);
         root.addView(stageArtist);
         root.addView(stageMedia);
+        root.addView(stageSinger);
         root.addView(stageLyric);
+        root.addView(stageNextLyric);
         root.addView(stageClock);
         setContentView(root);
         client.connect(server, roomCode);
@@ -364,7 +370,16 @@ public final class MainActivity extends Activity implements RoomStageClient.List
         for (RoomStageClient.LyricLine line : snapshot.lines) {
             if (line.time <= position) lyric = line.text;
         }
+        String nextLyric = "Next lyric will appear here";
+        for (RoomStageClient.LyricLine line : snapshot.lines) {
+            if (line.time > position + 0.25) {
+                nextLyric = "Next: " + line.text;
+                break;
+            }
+        }
+        stageSinger.setText(snapshot.singerName.isEmpty() ? "Waiting for the next singer" : "Now singing: " + snapshot.singerName);
         stageLyric.setText(lyric);
+        stageNextLyric.setText(nextLyric);
         stageClock.setText(String.format(Locale.US, "Room %s · %s · %.1fs · %s", snapshot.roomCode, snapshot.isPlaying ? "Playback live" : "Paused", position, connectionStatus));
     }
 

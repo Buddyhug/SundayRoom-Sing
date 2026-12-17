@@ -34,6 +34,7 @@ final class RoomStageClient {
         String mediaId = "";
         String title = "Stage ready";
         String artist = "Choose a song from the Host Stage.";
+        String singerName = "";
         boolean isLocalMedia;
         boolean isPlaying;
         double positionSec;
@@ -229,11 +230,13 @@ final class RoomStageClient {
             snapshot.isLocalMedia = false;
             snapshot.title = "Stage ready";
             snapshot.artist = "Choose a song from the Host Stage.";
+            snapshot.singerName = "";
             snapshot.lines.clear();
         } else {
             snapshot.mediaId = nowPlaying.optString("id", "");
             snapshot.title = nowPlaying.optString("title", "Stage ready");
             snapshot.artist = nowPlaying.optString("artist", "");
+            snapshot.singerName = nowPlaying.optString("singerName", "");
             snapshot.isLocalMedia = nowPlaying.optBoolean("isLocalMedia", false);
             snapshot.lines.clear();
             JSONArray lines = nowPlaying.optJSONArray("lines");
