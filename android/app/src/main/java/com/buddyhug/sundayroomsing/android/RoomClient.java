@@ -14,7 +14,23 @@ import okhttp3.WebSocket;
 import okhttp3.WebSocketListener;
 
 final class RoomClient {
-    interface Listener { void onStatus(String status); void onRoomState(String summary); }
+    static final class Song {
+        final String id;
+        final String title;
+        final String artist;
+
+        Song(String id, String title, String artist) {
+            this.id = id;
+            this.title = title;
+            this.artist = artist;
+        }
+    }
+
+    interface Listener {
+        void onStatus(String status);
+        void onRoomState(String summary);
+        void onCatalog(java.util.List<Song> songs);
+    }
 
     private final OkHttpClient httpClient = new OkHttpClient();
     private final SharedPreferences preferences;
@@ -185,6 +201,18 @@ final class RoomClient {
                         }
                     }
                     listener.onRoomState(summary);
+                    org.json.JSONArray catalog = message.optJSONArray("catalog");
+                    if (catalog != null) {
+                        java.util.ArrayList<Song> songs = new java.util.ArrayList<>();
+                        for (int index = 0; index < catalog.length(); index++) {
+                            JSONObject item = catalog.optJSONObject(index);
+                            if (item == null) continue;
+                            String id = item.optString("id", "");
+                            String songTitle = item.optString("title", "Untitled");
+                            if (!id.isEmpty()) songs.add(new Song(id, songTitle, item.optString("artist", "")));
+                        }
+                        listener.onCatalog(songs);
+                    }
                 } else if ("PLAYBACK_STATE".equals(type)) {
                     JSONObject playback = message.optJSONObject("playback");
                     if (playback == null) return;

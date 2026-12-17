@@ -13,6 +13,11 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -21,6 +26,9 @@ public final class MainActivity extends Activity {
     private final OkHttpClient httpClient = new OkHttpClient();
     private RoomClient roomClient;
     private TextView status;
+    private LinearLayout songResults;
+    private EditText songSearch;
+    private List<RoomClient.Song> catalog = new ArrayList<>();
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -91,6 +99,7 @@ public final class MainActivity extends Activity {
             if (roomClient == null) roomClient = new RoomClient(this, new RoomClient.Listener() {
                 @Override public void onStatus(String statusText) { runOnUiThread(() -> status.setText(statusText)); }
                 @Override public void onRoomState(String summary) { runOnUiThread(() -> status.setText(summary)); }
+                @Override public void onCatalog(List<RoomClient.Song> songs) { runOnUiThread(() -> updateSongResults(songs)); }
             });
             roomClient.joinGuest(hostUrl.getText().toString(), roomCode.getText().toString(), singerName.getText().toString());
         });
@@ -105,6 +114,7 @@ public final class MainActivity extends Activity {
             if (roomClient == null) roomClient = new RoomClient(this, new RoomClient.Listener() {
                 @Override public void onStatus(String statusText) { runOnUiThread(() -> status.setText(statusText)); }
                 @Override public void onRoomState(String summary) { runOnUiThread(() -> status.setText(summary)); }
+                @Override public void onCatalog(List<RoomClient.Song> songs) { runOnUiThread(() -> updateSongResults(songs)); }
             });
             roomClient.createHost(hostUrl.getText().toString(), roomCode.getText().toString());
         });
@@ -151,6 +161,32 @@ public final class MainActivity extends Activity {
             roomClient.queueSong("bohemian-rhapsody", "Bohemian Rhapsody", "Queen", singerName.getText().toString());
         });
         root.addView(queueDemo, fieldParams());
+
+        TextView libraryHeading = new TextView(this);
+        libraryHeading.setText("SONG LIBRARY");
+        libraryHeading.setTextColor(Color.WHITE);
+        libraryHeading.setTextSize(20);
+        root.addView(libraryHeading, fieldParams());
+
+        songSearch = new EditText(this);
+        songSearch.setHint("Search title or artist");
+        songSearch.setSingleLine(true);
+        songSearch.setContentDescription("Search SundayRoom song library");
+        songSearch.setOnEditorActionListener((view, actionId, event) -> {
+            updateSongResults(catalog);
+            return false;
+        });
+        root.addView(songSearch, fieldParams());
+
+        Button searchSongs = new Button(this);
+        searchSongs.setText("SEARCH SONGS");
+        searchSongs.setContentDescription("Search the SundayRoom song library");
+        searchSongs.setOnClickListener(view -> updateSongResults(catalog));
+        root.addView(searchSongs, fieldParams());
+
+        songResults = new LinearLayout(this);
+        songResults.setOrientation(LinearLayout.VERTICAL);
+        root.addView(songResults, fieldParams());
 
         Button disconnect = new Button(this);
         disconnect.setText("DISCONNECT");
@@ -253,5 +289,39 @@ public final class MainActivity extends Activity {
 
     private LinearLayout.LayoutParams fieldParams() {
         return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+
+    private void updateSongResults(List<RoomClient.Song> songs) {
+        catalog = songs == null ? new ArrayList<>() : new ArrayList<>(songs);
+        if (songResults == null) return;
+        songResults.removeAllViews();
+        String query = songSearch == null ? "" : songSearch.getText().toString().trim().toLowerCase(Locale.US);
+        int shown = 0;
+        for (RoomClient.Song song : catalog) {
+            String searchable = (song.title + " " + song.artist).toLowerCase(Locale.US);
+            if (!query.isEmpty() && !searchable.contains(query)) continue;
+            Button result = new Button(this);
+            String label = song.artist.isEmpty() ? song.title : song.title + " — " + song.artist;
+            result.setText("QUEUE  " + label);
+            result.setContentDescription("Queue " + label);
+            result.setOnClickListener(view -> {
+                if (roomClient == null) {
+                    status.setText("Join a room before queuing a song");
+                    return;
+                }
+                roomClient.queueSong(song.id, song.title, song.artist,
+                        getPreferences(MODE_PRIVATE).getString("singerName", "Singer"));
+                Toast.makeText(this, "Request submitted: " + song.title, Toast.LENGTH_SHORT).show();
+            });
+            songResults.addView(result, fieldParams());
+            shown++;
+            if (shown >= 12) break;
+        }
+        if (shown == 0) {
+            TextView empty = new TextView(this);
+            empty.setText(catalog.isEmpty() ? "Join a room to load its song library." : "No matching songs.");
+            empty.setTextColor(Color.LTGRAY);
+            songResults.addView(empty, fieldParams());
+        }
     }
 }
