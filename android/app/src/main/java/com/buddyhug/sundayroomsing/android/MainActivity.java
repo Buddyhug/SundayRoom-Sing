@@ -39,6 +39,7 @@ public final class MainActivity extends Activity {
     private AudioRecord audioRecord;
     private Thread micThread;
     private volatile boolean micRunning;
+    private Button micPermission;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -90,10 +91,13 @@ public final class MainActivity extends Activity {
                 : getPreferences(MODE_PRIVATE).getString("singerName", "Singer"));
         root.addView(singerName, fieldParams());
 
-        Button micPermission = new Button(this);
+        micPermission = new Button(this);
         micPermission.setText("ENABLE LOCAL MIC FEEDBACK");
         micPermission.setContentDescription("Enable optional local microphone feedback");
-        micPermission.setOnClickListener(view -> requestMicPermission());
+        micPermission.setOnClickListener(view -> {
+            if (micRunning) stopMicMeter();
+            else requestMicPermission();
+        });
         root.addView(micPermission, fieldParams());
 
         Button check = new Button(this);
@@ -283,6 +287,7 @@ public final class MainActivity extends Activity {
                     AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, minBuffer * 2);
             audioRecord.startRecording();
             micRunning = true;
+            if (micPermission != null) micPermission.setText("STOP LOCAL MIC FEEDBACK");
             status.setText("Local mic feedback active · raw audio stays on this device.");
             micThread = new Thread(() -> {
                 short[] samples = new short[Math.max(256, minBuffer / 2)];
@@ -316,6 +321,8 @@ public final class MainActivity extends Activity {
             try { micThread.join(500); } catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
             micThread = null;
         }
+        if (micPermission != null) micPermission.setText("ENABLE LOCAL MIC FEEDBACK");
+        if (!isFinishing()) status.setText("Local mic feedback is off; raw audio is not stored or sent.");
     }
 
     private void checkHealth(String baseUrl) {
