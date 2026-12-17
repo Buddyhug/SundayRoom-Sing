@@ -1952,6 +1952,12 @@
   document.getElementById('btn-reveal-gift').addEventListener('click', () => {
     if (confirm('Reveal the Christmas welcome and dedication to every guest?')) sendWs({ type: 'REVEAL_GIFT' });
   });
+  document.getElementById('btn-start-christmas').addEventListener('click', () => {
+    sendWs({ type: 'SET_VIBE', vibe: 'christmas' });
+    sendWs({ type: 'TOGGLE_COZY_MODE', enabled: true });
+    sendWs({ type: 'TOGGLE_APPROVAL', enabled: true });
+    toast('Christmas Night started: Cozy mode and request approval are on.');
+  });
   document.getElementById('btn-toggle-crowd')?.addEventListener('click', () => sendWs({ type: 'TOGGLE_CROWD_EVENTS' }));
   document.getElementById('btn-role-swap').addEventListener('click', () => sendWs({ type: 'ROLE_SWAP' }));
   document.getElementById('btn-spin-hotpotato').addEventListener('click', () => sendWs({ type: 'SPIN_HOT_POTATO' }));
