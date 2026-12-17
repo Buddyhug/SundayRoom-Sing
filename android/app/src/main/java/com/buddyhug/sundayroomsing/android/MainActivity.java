@@ -28,6 +28,8 @@ public final class MainActivity extends Activity {
     private TextView status;
     private LinearLayout songResults;
     private EditText songSearch;
+    private EditText youtubeSearch;
+    private LinearLayout youtubeResults;
     private List<RoomClient.Song> catalog = new ArrayList<>();
 
     @Override
@@ -188,6 +190,29 @@ public final class MainActivity extends Activity {
         songResults.setOrientation(LinearLayout.VERTICAL);
         root.addView(songResults, fieldParams());
 
+        TextView youtubeHeading = new TextView(this);
+        youtubeHeading.setText("AUTHORIZED YOUTUBE IMPORT");
+        youtubeHeading.setTextColor(Color.WHITE);
+        youtubeHeading.setTextSize(20);
+        root.addView(youtubeHeading, fieldParams());
+        youtubeSearch = new EditText(this);
+        youtubeSearch.setHint("Search YouTube on the host PC");
+        youtubeSearch.setSingleLine(true);
+        youtubeSearch.setContentDescription("Search authorized YouTube imports");
+        root.addView(youtubeSearch, fieldParams());
+        Button youtubeButton = new Button(this);
+        youtubeButton.setText("SEARCH YOUTUBE");
+        youtubeButton.setContentDescription("Search YouTube for an authorized local import");
+        youtubeButton.setOnClickListener(view -> searchYouTube());
+        root.addView(youtubeButton, fieldParams());
+        TextView youtubeNote = new TextView(this);
+        youtubeNote.setText("Downloads are handled by the host and played locally; no embedded feed or ad-blocker is provided.");
+        youtubeNote.setTextColor(Color.LTGRAY);
+        root.addView(youtubeNote, fieldParams());
+        youtubeResults = new LinearLayout(this);
+        youtubeResults.setOrientation(LinearLayout.VERTICAL);
+        root.addView(youtubeResults, fieldParams());
+
         Button disconnect = new Button(this);
         disconnect.setText("DISCONNECT");
         disconnect.setContentDescription("Disconnect from SundayRoom");
@@ -323,5 +348,32 @@ public final class MainActivity extends Activity {
             empty.setTextColor(Color.LTGRAY);
             songResults.addView(empty, fieldParams());
         }
+    }
+
+    private void searchYouTube() {
+        if (roomClient == null) { status.setText("Join a room before searching YouTube"); return; }
+        youtubeResults.removeAllViews();
+        youtubeResults.addView(textView("Searching YouTube on the host PC…"), fieldParams());
+        roomClient.searchYouTube(youtubeSearch.getText().toString(), (songs, error) -> runOnUiThread(() -> {
+            youtubeResults.removeAllViews();
+            if (error != null) { youtubeResults.addView(textView(error), fieldParams()); return; }
+            if (songs.isEmpty()) { youtubeResults.addView(textView("No results found."), fieldParams()); return; }
+            for (RoomClient.Song song : songs) {
+                Button result = new Button(this);
+                result.setText("IMPORT & QUEUE  " + song.title + " — " + song.artist);
+                result.setContentDescription("Import and queue " + song.title);
+                result.setOnClickListener(view -> roomClient.importYouTube(song.id,
+                        getPreferences(MODE_PRIVATE).getString("singerName", "Singer"),
+                        message -> runOnUiThread(() -> status.setText(message))));
+                youtubeResults.addView(result, fieldParams());
+            }
+        }));
+    }
+
+    private TextView textView(String value) {
+        TextView view = new TextView(this);
+        view.setText(value);
+        view.setTextColor(Color.LTGRAY);
+        return view;
     }
 }

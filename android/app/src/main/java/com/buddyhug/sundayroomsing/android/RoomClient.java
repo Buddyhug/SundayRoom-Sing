@@ -9,6 +9,8 @@ import org.json.JSONObject;
 
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.MediaType;
 import okhttp3.Response;
 import okhttp3.WebSocket;
 import okhttp3.WebSocketListener;
@@ -31,6 +33,9 @@ final class RoomClient {
         void onRoomState(String summary);
         void onCatalog(java.util.List<Song> songs);
     }
+
+    interface SearchCallback { void onResult(java.util.List<Song> songs, String error); }
+    interface ImportCallback { void onResult(String message); }
 
     private final OkHttpClient httpClient = new OkHttpClient();
     private final SharedPreferences preferences;
@@ -90,6 +95,57 @@ final class RoomClient {
         } catch (Exception error) {
             listener.onStatus("Could not queue song: " + error.getMessage());
         }
+    }
+
+    void searchYouTube(String query, SearchCallback callback) {
+        String cleanQuery = query == null ? "" : query.trim();
+        if (cleanQuery.isEmpty()) { callback.onResult(new java.util.ArrayList<>(), "Enter a song or artist first"); return; }
+        String token = preferences.getString("sessionToken", "");
+        Request request = new Request.Builder().url(server + "/api/downloader/search?q=" + android.net.Uri.encode(cleanQuery))
+                .header("X-SundayRoom-Session", token).get().build();
+        httpClient.newCall(request).enqueue(new okhttp3.Callback() {
+            @Override public void onFailure(okhttp3.Call call, java.io.IOException error) { callback.onResult(new java.util.ArrayList<>(), "YouTube search is unavailable: " + error.getMessage()); }
+            @Override public void onResponse(okhttp3.Call call, Response response) {
+                java.util.ArrayList<Song> songs = new java.util.ArrayList<>();
+                String error = null;
+                try {
+                    JSONObject body = new JSONObject(response.body().string());
+                    if (!response.isSuccessful()) error = body.optString("error", "YouTube search failed");
+                    org.json.JSONArray results = body.optJSONArray("results");
+                    if (results != null) for (int index = 0; index < results.length(); index++) {
+                        JSONObject item = results.optJSONObject(index);
+                        if (item != null) songs.add(new Song(item.optString("url", ""), item.optString("title", "Untitled"), item.optString("uploader", "YouTube")));
+                    }
+                } catch (Exception parseError) { error = "YouTube search returned an invalid response"; }
+                finally { response.close(); }
+                callback.onResult(songs, error);
+            }
+        });
+    }
+
+    void importYouTube(String url, String singerName, ImportCallback callback) {
+        try {
+            JSONObject payload = new JSONObject();
+            payload.put("queryOrUrl", url);
+            payload.put("mode", "video");
+            payload.put("roomCode", room);
+            payload.put("singerName", singerName);
+            payload.put("autoQueue", true);
+            Request request = new Request.Builder().url(server + "/api/downloader/fetch")
+                    .header("X-SundayRoom-Session", preferences.getString("sessionToken", ""))
+                    .header("Content-Type", "application/json")
+                    .post(RequestBody.create(payload.toString(), MediaType.parse("application/json"))).build();
+            httpClient.newCall(request).enqueue(new okhttp3.Callback() {
+                @Override public void onFailure(okhttp3.Call call, java.io.IOException error) { callback.onResult("Import failed: " + error.getMessage()); }
+                @Override public void onResponse(okhttp3.Call call, Response response) {
+                    String message;
+                    try { JSONObject body = new JSONObject(response.body().string()); message = response.isSuccessful() ? "Download started; it will queue when ready." : body.optString("error", "Import failed"); }
+                    catch (Exception error) { message = "Import returned an invalid response"; }
+                    finally { response.close(); }
+                    callback.onResult(message);
+                }
+            });
+        } catch (Exception error) { callback.onResult("Import failed: " + error.getMessage()); }
     }
 
     private void connect(String serverText, String roomCode, String displayName, String requestedAction) {
