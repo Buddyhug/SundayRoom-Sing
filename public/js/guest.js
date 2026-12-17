@@ -163,13 +163,17 @@
     }
 
     // Blind Audition chair button visibility
-    els.turnChairBtn.classList.toggle('hidden', !roomState.settings?.blindAudition);
+    const cozyMode = roomState.settings?.cozyMode === true;
+    els.turnChairBtn.classList.toggle('hidden', !roomState.settings?.blindAudition || cozyMode);
 
     const crowdEnabled = roomState.settings?.crowdEventsEnabled !== false;
     document.querySelectorAll('.fx-card[data-event], #reaction-cannon .reaction-btn, .rhythm-pad, #btn-choir-swell, #btn-guest-roleswap').forEach((button) => {
-      button.disabled = !crowdEnabled;
-      button.title = crowdEnabled ? '' : 'Crowd effects are disabled by the host.';
-      button.setAttribute('aria-disabled', crowdEnabled ? 'false' : 'true');
+      const blockedByCozy = cozyMode && (button.classList.contains('sabotage') || button.id === 'btn-guest-roleswap');
+      button.disabled = !crowdEnabled || blockedByCozy;
+      button.title = blockedByCozy
+        ? 'Christmas Cozy mode keeps the room supportive.'
+        : crowdEnabled ? '' : 'Crowd effects are disabled by the host.';
+      button.setAttribute('aria-disabled', (!crowdEnabled || blockedByCozy) ? 'true' : 'false');
     });
 
     // Queue list
