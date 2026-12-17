@@ -145,7 +145,39 @@ final class RoomClient: NSObject {
             let success = (response as? HTTPURLResponse)?.statusCode == 202
             let message = error == nil && success ? "Download started; it will queue when ready." : (body?["error"] as? String ?? "Import failed")
             self.report(message)
+            if success, let jobId = body?["jobId"] as? String { self.pollImport(jobId, attempt: 0) }
         }.resume()
+    }
+
+    private func pollImport(_ jobId: String, attempt: Int) {
+        guard attempt < 120,
+              let url = URL(string: serverURL + "/api/downloader/" + (jobId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? jobId)) else {
+            report("Download status unavailable; check the Host Stage queue.")
+            return
+        }
+        var request = URLRequest(url: url)
+        request.setValue(defaults.string(forKey: "sessionToken") ?? "", forHTTPHeaderField: "X-SundayRoom-Session")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+            guard let self else { return }
+            URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
+                guard let self else { return }
+                let body = (try? JSONSerialization.jsonObject(with: data ?? Data())) as? [String: Any]
+                guard error == nil, (response as? HTTPURLResponse)?.statusCode == 200,
+                      let status = body?["status"] as? String else {
+                    self.report("Download status unavailable; check the Host Stage queue.")
+                    return
+                }
+                let progress = body?["progress"] as? Int ?? 0
+                if status == "ready" {
+                    self.report("Imported and queued locally: \(body?["title"] as? String ?? "song")")
+                } else if status == "error" || status == "cancelled" {
+                    self.report(body?["error"] as? String ?? "The local import failed.")
+                } else {
+                    self.report("Downloading locally: \(progress)%")
+                    self.pollImport(jobId, attempt: attempt + 1)
+                }
+            }.resume()
+        }
     }
 
     func disconnect() {
