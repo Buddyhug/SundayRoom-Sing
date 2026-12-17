@@ -8,6 +8,12 @@ ENV HTTPS_PORT=3443
 ENV ENABLE_MDNS=false
 ENV ENABLE_HTTPS=true
 
+ARG INSTALL_YTDLP=false
+RUN if [ "$INSTALL_YTDLP" = "true" ]; then \
+      apk add --no-cache ffmpeg python3 py3-pip && \
+      pip install --no-cache-dir --break-system-packages yt-dlp; \
+    fi
+
 COPY package*.json ./
 RUN npm ci --omit=dev
 

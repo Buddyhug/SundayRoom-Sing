@@ -74,7 +74,7 @@ docker compose up --build -d
 
 Open `http://localhost:3000/` for the local HTTP page. HTTPS is also exposed at `https://localhost:3443/` for browser microphone and camera permissions; the self-signed certificate may require a one-time browser trust exception. Keep authorized media in `songs/`; it is mounted read-only into the container. Runtime state stays in `data/` and is not committed to Git. Stop the container with `docker compose down`.
 
-Docker keeps experimental media imports disabled by default. To opt in explicitly, set `$env:ENABLE_EXPERIMENTAL_FEATURES = 'true'` before `docker compose up --build -d`; the host downloader must still be installed inside the image.
+Docker keeps experimental media imports disabled by default. To opt in explicitly, set both `$env:ENABLE_EXPERIMENTAL_FEATURES = 'true'` and `$env:INSTALL_YTDLP = 'true'` before `docker compose up --build -d`; the opt-in image build installs FFmpeg and `yt-dlp`. Keep both variables unset for the smaller default image.
 
 Check a Docker host before connecting a TV with `npm run health:check -- http://localhost:3000 TV01`.
 
