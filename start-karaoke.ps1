@@ -1,3 +1,7 @@
+param(
+    [switch]$EnableExperimentalFeatures
+)
+
 $ErrorActionPreference = "Stop"
 
 Write-Host ""
@@ -24,6 +28,10 @@ if (-not (Test-Path "node_modules")) {
 
 $port = if ($env:PORT) { $env:PORT } else { "3000" }
 $httpsPort = if ($env:HTTPS_PORT) { $env:HTTPS_PORT } else { "3443" }
+if ($EnableExperimentalFeatures) {
+    $env:ENABLE_EXPERIMENTAL_FEATURES = "true"
+    Write-Host "  Experimental media imports : enabled (host-approved local downloads)" -ForegroundColor Magenta
+}
 
 $lanIp = "localhost"
 try {
