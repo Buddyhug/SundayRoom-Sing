@@ -1,6 +1,8 @@
 package com.buddyhug.sundayroomsing.android;
 
 import android.app.Activity;
+import android.Manifest;
+import android.content.pm.PackageManager;
 import android.content.ClipboardManager;
 import android.content.ClipData;
 import android.content.Context;
@@ -81,6 +83,12 @@ public final class MainActivity extends Activity {
                 ? getIntent().getStringExtra("singerName")
                 : getPreferences(MODE_PRIVATE).getString("singerName", "Singer"));
         root.addView(singerName, fieldParams());
+
+        Button micPermission = new Button(this);
+        micPermission.setText("ENABLE LOCAL MIC FEEDBACK");
+        micPermission.setContentDescription("Enable optional local microphone feedback");
+        micPermission.setOnClickListener(view -> requestMicPermission());
+        root.addView(micPermission, fieldParams());
 
         Button check = new Button(this);
         check.setText("TEST CONNECTION");
@@ -236,6 +244,24 @@ public final class MainActivity extends Activity {
         if (roomClient != null) roomClient.disconnect();
         httpClient.dispatcher().executorService().shutdown();
         super.onDestroy();
+    }
+
+    private void requestMicPermission() {
+        if (android.os.Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            status.setText("Local mic permission is enabled; raw audio is not stored or sent.");
+            return;
+        }
+        requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, 4101);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != 4101) return;
+        boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+        status.setText(granted
+                ? "Local mic permission is enabled; raw audio is not stored or sent."
+                : "Microphone permission denied; local mic feedback remains off.");
     }
 
     private void checkHealth(String baseUrl) {

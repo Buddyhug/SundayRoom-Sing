@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const checks = [
-  ['Android phone client', 'android/app/src/main/java/com/buddyhug/sundayroomsing/android/MainActivity.java', ['/api/health', '/api/capabilities', 'roomSessions']],
+  ['Android phone client', 'android/app/src/main/java/com/buddyhug/sundayroomsing/android/MainActivity.java', ['/api/health', '/api/capabilities', 'roomSessions', 'requestPermissions', 'RECORD_AUDIO']],
   ['Android phone catalog/import client', 'android/app/src/main/java/com/buddyhug/sundayroomsing/android/RoomClient.java', ['QUEUE_SONG', '/api/downloader/search', '/api/downloader/fetch', 'X-SundayRoom-Session']],
   ['Android TV client', 'androidtv/app/src/main/java/com/buddyhug/sundayroomsing/tv/MainActivity.java', ['/api/health', '/api/capabilities', 'cdgPlayback']],
   ['Apple phone client', 'apple/SundayRoomSing/RoomClient.swift', ['/api/health', '/api/capabilities', 'GUEST_JOIN', 'HOST_CREATE_ROOM']],
