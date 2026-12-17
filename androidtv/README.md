@@ -23,6 +23,8 @@ The Windows workspace has verified `assembleDebug`, installed the resulting APK 
 When another SundayRoom build is installed on the same TV, launch this app explicitly rather than selecting a generic launcher tile. On this Windows setup, use `& "C:\\Users\\dtrue\\AppData\\Local\\Android\\Sdk\\platform-tools\\adb.exe" -s 1320323000803 shell am start -n com.buddyhug.sundayroomsing.tv/.MainActivity`.
 The repository helper wraps that command: `./scripts/launch-sundayroom-androidtv.ps1` or `./scripts/launch-sundayroom-androidtv.ps1 -Serial 192.168.1.114:5555`. The helper stops the legacy `com.sundayroom.app` package first so an older SundayRoom build cannot reclaim the foreground.
 
+For repeatable room setup, pass the host and room directly: `./scripts/launch-sundayroom-androidtv.ps1 -Serial 1320323000803 -HostUrl http://192.168.1.234:3100 -RoomCode TV01`. The values prefill the setup screen; the stage still requires a live host room and accepted LAN connection.
+
 After `npm run androidtv:build`, install the debug APK with `./scripts/install-sundayroom-androidtv.ps1` or select another target with `-Serial 192.168.1.114:5555`.
 
 The local-development manifest permits cleartext HTTP. Use the HTTPS host URL for microphone/camera-capable browser clients and for a trusted native deployment; do not expose the local server outside the private LAN.
