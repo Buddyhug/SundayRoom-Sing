@@ -3667,6 +3667,7 @@ function createServerInstance(options = {}) {
     server,
     httpsServer,
     wss,
+    downloader,
     state,
     mdns,
     close: () =>
@@ -3697,7 +3698,8 @@ if (require.main === module) {
   const HTTPS_PORT = Number(process.env.HTTPS_PORT || 3443);
   const enableMdns = process.env.ENABLE_MDNS !== 'false';
   const enableHttps = process.env.ENABLE_HTTPS !== 'false';
-  const { server, httpsServer } = createServerInstance({ enableMdns, enableHttps });
+  const enableExperimentalFeatures = process.env.ENABLE_EXPERIMENTAL_FEATURES === 'true';
+  const { server, httpsServer, downloader } = createServerInstance({ enableMdns, enableHttps, enableExperimentalFeatures });
   const lanIp = getLanIp();
 
   server.listen(PORT, '0.0.0.0', () => {
@@ -3708,6 +3710,8 @@ if (require.main === module) {
     console.log(`   Guest Remote                 : http://${lanIp}:${PORT}/guest.html`);
     console.log(`   Road Trip Mode               : http://${lanIp}:${PORT}/roadtrip.html`);
     console.log(`   Party Recap                  : http://${lanIp}:${PORT}/recap.html?room=CODE`);
+    const downloaderStatus = downloader.getStatus();
+    console.log(`   YouTube local import         : ${downloaderStatus.available ? 'ready' : 'unavailable'}${enableExperimentalFeatures ? '' : ' (experimental features disabled)'}`);
   });
 
   if (httpsServer) {

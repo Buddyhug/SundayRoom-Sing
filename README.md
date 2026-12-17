@@ -76,6 +76,8 @@ Open `http://localhost:3000/` for the local HTTP page. HTTPS is also exposed at 
 
 Check a Docker host before connecting a TV with `npm run health:check -- http://localhost:3000 TV01`.
 
+To enable the opt-in local YouTube import tools, start the server with `ENABLE_EXPERIMENTAL_FEATURES=true`; startup prints whether the host downloader is ready. Imports remain room-scoped local downloads, not an embedded YouTube feed or ad blocker.
+
 Build the Android TV debug APK from the repository root with `npm run androidtv:build`.
 
 Run the focused roadmap checks with `npm run test:milestone1` and `npm run test:milestone2`; both commands print the active hierarchical checkpoint before testing. Labels may use as many numeric dot-separated levels as the implementation needs. Milestone 2's focused suite covers the Sing stage, local media, Enhanced LRC, and CD+G paths.
