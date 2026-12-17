@@ -229,6 +229,7 @@
     document.documentElement.setAttribute('data-vibe', roomState.vibe || 'gold');
     els.vibeSelect.value = roomState.vibe || 'gold';
     updateQr(roomState.code);
+    updatePreflightChecklist();
 
     const onlineGuests = Object.values(roomState.guests || {}).filter((g) => g.online !== false).length;
     els.guestCount.textContent = `${onlineGuests} Guest${onlineGuests === 1 ? '' : 's'}`;
@@ -496,6 +497,30 @@
       `).join('');
     } else {
       els.bracketList.textContent = 'Complete performances to seed the 4-player bracket.';
+    }
+  }
+
+  function updatePreflightChecklist() {
+    const checks = {
+      media: localLibrary.length > 0,
+      mic: audio.micActive === true,
+      output: Boolean(document.getElementById('output-device-select')?.value),
+      qr: Boolean(roomState?.code),
+      gift: giftState.enabled === true && giftState.revealed === false
+    };
+    let complete = 0;
+    Object.entries(checks).forEach(([key, passed]) => {
+      const item = document.querySelector(`[data-preflight="${key}"]`);
+      if (!item) return;
+      const label = item.textContent.slice(2);
+      item.textContent = `${passed ? '✓' : '○'} ${label}`;
+      item.style.color = passed ? 'var(--teal)' : '';
+      if (passed) complete += 1;
+    });
+    const status = document.getElementById('preflight-status');
+    if (status) {
+      status.textContent = `${complete}/${Object.keys(checks).length} ready`;
+      status.className = complete === Object.keys(checks).length ? 'badge badge-teal' : 'badge';
     }
   }
 
@@ -1147,6 +1172,7 @@
     const countEl = document.getElementById('local-lib-count');
     const listEl = document.getElementById('host-library-list');
     if (countEl) countEl.textContent = String(localLibrary.length);
+    updatePreflightChecklist();
     if (!listEl) return;
     if (localLibrary.length === 0) {
       listEl.innerHTML = 'Drop MP3, WAV, MP4, CD+G (.cdg/.zip), or paired .lrc files into <code>songs/</code> and click Rescan.';
@@ -1283,6 +1309,7 @@
         els.micBtn.textContent = 'Mic Live (M)';
         els.micBtn.className = 'btn btn-sm btn-teal';
         refreshAudioDeviceLists();
+        updatePreflightChecklist();
         toast('Microphone monitoring enabled');
       } catch (err) {
         toast(`Mic unavailable: ${err.message}`);
@@ -1291,6 +1318,7 @@
       audio.setMicMuted(!audio.micMuted);
       els.micBtn.textContent = audio.micMuted ? 'Mic Muted (M)' : 'Mic Live (M)';
       els.micBtn.className = audio.micMuted ? 'btn btn-sm btn-coral' : 'btn btn-sm btn-teal';
+      updatePreflightChecklist();
     }
   }
   els.micBtn.addEventListener('click', toggleMic);
@@ -1365,6 +1393,7 @@
   });
 
   document.getElementById('output-device-select')?.addEventListener('change', async (e) => {
+    updatePreflightChecklist();
     savedAudioDevices.output = e.target.value;
     localStorage.setItem('karaoke_output_device', e.target.value);
     try {
