@@ -32,6 +32,16 @@ jobs:
       - run: npm run verify
       - name: Build default Docker image
         run: docker build --build-arg INSTALL_YTDLP=false --tag sundayroom-sing:ci .
+      - name: Smoke test Docker image
+        run: |
+          set -euo pipefail
+          container_id=$(docker run --detach --publish 3000:3000 sundayroom-sing:ci)
+          trap 'docker logs "$container_id" || true; docker rm --force "$container_id"' EXIT
+          for attempt in {1..20}; do
+            if curl --fail --silent http://localhost:3000/api/health > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
       - name: Start local server
         run: |
           npm start > /tmp/sundayroom-server.log 2>&1 &
