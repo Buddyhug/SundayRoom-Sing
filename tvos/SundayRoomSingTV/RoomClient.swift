@@ -242,7 +242,7 @@ final class RoomClient: ObservableObject {
         guard reconnectEnabled else { return }
         let delay = min(30.0, pow(2.0, Double(min(reconnectAttempt, 5))))
         reconnectAttempt += 1
-        errorMessage = "Disconnected · retrying in (Int(delay))s"
+        errorMessage = "Disconnected · retrying in \(Int(delay))s"
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self, self.reconnectEnabled else { return }
             self.checkReadiness(self.serverURLText)

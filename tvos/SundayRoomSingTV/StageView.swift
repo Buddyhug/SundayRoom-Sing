@@ -71,10 +71,17 @@ struct StageView: View {
             Text(client.nowPlaying?.artist ?? "Choose a song from the host or Guest Remote.")
                 .font(.title2)
                 .foregroundStyle(.secondary)
+            Text(client.nowPlaying?.singerName.map { "Now singing: \($0)" } ?? "Waiting for the next singer")
+                .font(.headline)
+                .foregroundStyle(.cyan)
             Text(selectedLyric)
                 .font(.system(size: 42, weight: .bold, design: .rounded))
                 .minimumScaleFactor(0.6)
                 .frame(maxWidth: 1200, alignment: .leading)
+            Text(nextLyric)
+                .font(.title3)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
             Text("Playback follows the Host Stage over the room clock.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -120,5 +127,11 @@ struct StageView: View {
             : calculatedPosition
         selectedLyric = current.lines?.last(where: { $0.time <= position })?.text ?? current.lines?.first?.text ?? "Take the stage."
         syncPlayerToRoomClock()
+    }
+
+    private var nextLyric: String {
+        guard let current = client.nowPlaying else { return "" }
+        let position = client.playback.positionSec
+        return current.lines?.first(where: { $0.time > position + 0.25 })?.text.map { "Next: \($0)" } ?? "Next lyric will appear here"
     }
 }
