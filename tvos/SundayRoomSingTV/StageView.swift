@@ -71,6 +71,11 @@ struct StageView: View {
             Text(client.nowPlaying?.artist ?? "Choose a song from the host or Guest Remote.")
                 .font(.title2)
                 .foregroundStyle(.secondary)
+            Text(client.nowPlaying?.isLocalMedia == true
+                 ? "LOCAL MEDIA · TV playback enabled"
+                 : "METADATA ONLY · Host Stage playback remains authoritative")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(client.nowPlaying?.isLocalMedia == true ? .green : .secondary)
             Text(client.nowPlaying?.singerName.map { "Now singing: \($0)" } ?? "Waiting for the next singer")
                 .font(.headline)
                 .foregroundStyle(.cyan)
