@@ -11,6 +11,7 @@
     "roadmap:checkpoint": "node scripts/roadmap-checkpoint.mjs",
     "pretest": "npm run roadmap:checkpoint",
     "health:check": "node scripts/check-sundayroom-health.mjs",
+    "release:preflight": "node scripts/release-preflight.mjs",
     "android:lan-check": "powershell -ExecutionPolicy Bypass -File scripts/check-android-lan.ps1",
     "android:acceptance": "powershell -ExecutionPolicy Bypass -File scripts/check-android-acceptance.ps1",
     "androidtv:acceptance": "powershell -ExecutionPolicy Bypass -File scripts/check-androidtv-acceptance.ps1",

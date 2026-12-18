@@ -88,6 +88,8 @@ Build both native debug artifacts and verify their expected output paths with `n
 
 Run `npm run native:contract` in any environment to verify that Android, Android TV, Apple, and tvOS clients retain the shared health, capability, session, and stage protocol entry points. CI runs this check even when platform SDKs are unavailable.
 
+Run `npm run release:preflight -- http://localhost:3000` before a handoff to combine the active roadmap checkpoint, native protocol contract, and live server health checks. Add a room code as a second argument when validating an active room.
+
 After joining two Android clients to the same room, verify their live state with `npm run android:acceptance -- -RoomCode DSTA -SongTitle "Bohemian Rhapsody"`. Pass `-Serial emulator-5554,emulator-5556` when other Android devices, such as a Shield, are connected.
 
 For an Android TV stage target, verify the visible room and playback state with `npm run androidtv:acceptance -- -RoomCode DSTA -SongTitle "Bohemian Rhapsody" -Serial emulator-5556`. The TV verifier is read-only and does not send queue or playback commands.
