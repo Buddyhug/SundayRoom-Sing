@@ -27,7 +27,7 @@ $matchedDevices = 0
 function Get-WindowXml([string]$device, [string]$path) {
   for ($attempt = 1; $attempt -le 3; $attempt++) {
     & $adb -s $device shell rm -f $path *> $null
-    & $adb -s $device shell uiautomator dump $path *> $null
+    & $adb -s $device shell uiautomator dump --compressed $path *> $null
     if ($LASTEXITCODE -eq 0) {
       $xml = (& $adb -s $device shell cat $path) -join "`n"
       if ($xml) { return $xml }
