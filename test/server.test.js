@@ -805,6 +805,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(packageSource, /"release:preflight": "node scripts\/release-preflight\.mjs"/);
   assert.match(ciWorkflow, /npm run verify/);
   assert.match(ciWorkflow, /npm run health:check/);
+  assert.match(ciWorkflow, /npm run release:preflight -- http:\/\/localhost:3000/);
   assert.match(ciWorkflow, /timeout-minutes: 10/);
   assert.match(ciWorkflow, /actions\/upload-artifact@v4/);
   assert.match(ciWorkflow, /sundayroom-server-log/);
