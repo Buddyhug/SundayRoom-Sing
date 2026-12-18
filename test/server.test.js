@@ -801,6 +801,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(releasePreflight, /roadmap-checkpoint.mjs/);
   assert.match(releasePreflight, /check-native-contract.mjs/);
   assert.match(releasePreflight, /check-sundayroom-health.mjs/);
+  assert.match(releasePreflight, /docker', \['compose', 'config', '--quiet'\]/);
   assert.match(packageSource, /"release:preflight": "node scripts\/release-preflight\.mjs"/);
   assert.match(ciWorkflow, /npm run verify/);
   assert.match(ciWorkflow, /npm run health:check/);
