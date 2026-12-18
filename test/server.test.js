@@ -788,6 +788,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(androidTvAcceptance, /read-only stage\|Playback live\|Stage connected/);
   assert.match(androidAcceptance, /-join "`n"/);
   const healthScript = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'check-sundayroom-health.mjs'), 'utf8');
+  const releasePreflight = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'release-preflight.mjs'), 'utf8');
+  const packageSource = fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8');
   const ciWorkflow = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'ci.yml'), 'utf8');
   assert.match(healthScript, /AbortController/);
   assert.match(healthScript, /timed out after 8 seconds/);
@@ -796,6 +798,10 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(healthScript, /\/api\/capabilities/);
   assert.match(healthScript, /roomSessions/);
   assert.match(healthScript, /cdgPlayback/);
+  assert.match(releasePreflight, /roadmap-checkpoint.mjs/);
+  assert.match(releasePreflight, /check-native-contract.mjs/);
+  assert.match(releasePreflight, /check-sundayroom-health.mjs/);
+  assert.match(packageSource, /"release:preflight": "node scripts\/release-preflight\.mjs"/);
   assert.match(ciWorkflow, /npm run verify/);
   assert.match(ciWorkflow, /npm run health:check/);
   assert.match(ciWorkflow, /timeout-minutes: 10/);
