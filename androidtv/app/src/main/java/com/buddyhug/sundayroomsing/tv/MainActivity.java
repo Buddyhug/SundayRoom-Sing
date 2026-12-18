@@ -44,6 +44,7 @@ public final class MainActivity extends Activity implements RoomStageClient.List
     private MediaPlayer mediaPlayer;
     private boolean playerPrepared;
     private boolean stageActive;
+    private boolean acceptanceMode;
     private String loadedMediaId = "";
     private final OkHttpClient healthClient = new OkHttpClient.Builder()
             .connectTimeout(5, TimeUnit.SECONDS)
@@ -57,6 +58,7 @@ public final class MainActivity extends Activity implements RoomStageClient.List
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
         client = new RoomStageClient(this, this);
+        acceptanceMode = getIntent().getBooleanExtra("acceptanceMode", false);
         showSetup();
     }
 
@@ -84,7 +86,7 @@ public final class MainActivity extends Activity implements RoomStageClient.List
         super.onStart();
         if (stageActive) {
             client.connect(client.savedServer(), client.savedRoom());
-            handler.post(clockTick);
+            if (!acceptanceMode) handler.post(clockTick);
         }
     }
 
@@ -244,7 +246,7 @@ public final class MainActivity extends Activity implements RoomStageClient.List
         root.addView(stageClock);
         setContentView(root);
         client.connect(server, roomCode);
-        handler.post(clockTick);
+        if (!acceptanceMode) handler.post(clockTick);
     }
 
     private boolean isValidHostUrl(String value) {

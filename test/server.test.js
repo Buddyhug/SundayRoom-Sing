@@ -781,6 +781,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(androidTvAcceptance, /uiautomator dump/);
   assert.match(androidTvAcceptance, /uiautomator dump --compressed/);
   assert.match(androidTvActivity, /handler\.postDelayed\(this, 1000\)/);
+  assert.match(androidTvActivity, /acceptanceMode/);
+  assert.match(androidLaunchScript, /AcceptanceMode/);
   assert.match(androidLaunchScript, /com\.buddyhug\.sundayroomsing\.tv/);
   assert.doesNotMatch(androidLaunchScript, /com\.sundayroom\.app/);
   assert.match(androidLaunchScript, /Multiple Android devices are connected/);

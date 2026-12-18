@@ -1,7 +1,8 @@
 param(
     [string]$Serial = "",
     [string]$HostUrl = "",
-    [string]$RoomCode = ""
+    [string]$RoomCode = "",
+    [switch]$AcceptanceMode
 )
 
 $adb = Join-Path $env:LOCALAPPDATA "Android\Sdk\platform-tools\adb.exe"
@@ -24,6 +25,7 @@ if ($LASTEXITCODE -ne 0) {
 $extras = @()
 if ($HostUrl) { $extras += @('--es', 'hostUrl', $HostUrl) }
 if ($RoomCode) { $extras += @('--es', 'roomCode', $RoomCode) }
+if ($AcceptanceMode) { $extras += @('--ez', 'acceptanceMode', 'true') }
 & $adb -s $Serial shell am start @extras -n "com.buddyhug.sundayroomsing.tv/.MainActivity"
 if ($LASTEXITCODE -ne 0) {
     throw "Could not launch SundayRoom Sing on $Serial"
