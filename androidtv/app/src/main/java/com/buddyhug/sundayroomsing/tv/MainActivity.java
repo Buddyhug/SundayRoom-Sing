@@ -320,7 +320,7 @@ public final class MainActivity extends Activity implements RoomStageClient.List
         @Override
         public void run() {
             updateStage();
-            handler.postDelayed(this, 500);
+            handler.postDelayed(this, 1000);
         }
     };
 
