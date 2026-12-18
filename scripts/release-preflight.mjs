@@ -21,4 +21,9 @@ for (const [label, args] of checks) {
   }
 }
 
+console.log('\n=== Docker Compose configuration ===');
+const dockerCheck = spawnSync('docker', ['compose', 'config', '--quiet'], { stdio: 'inherit', shell: false });
+if (dockerCheck.error) throw dockerCheck.error;
+if (dockerCheck.status !== 0) process.exit(dockerCheck.status || 1);
+
 console.log('\nRelease preflight passed.');
