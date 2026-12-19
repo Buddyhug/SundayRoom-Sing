@@ -170,6 +170,10 @@ select option { background: var(--surface); color: var(--ink); }
 .phone-mic-meter { background: rgba(255,255,255,.08); border-radius: 999px; height: 8px; overflow: hidden; }
 .phone-mic-meter > span { background: linear-gradient(90deg, var(--green), var(--blue)); display: block; height: 100%; transition: width .16s linear; width: 0; }
 .soundcheck-channels { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.party-ready { border: 1px solid var(--border); border-radius: 14px; padding: 14px; background: rgba(155, 107, 235, .08); }
+.party-ready h3 { margin: 8px 0; }
+.party-ready p { margin: 8px 0; }
+.party-ready button { min-height: 44px; }
 .remote-mic-audio { border-radius: 10px; max-width: 100%; width: 240px; }
 .toast { background: var(--surface-3); border: 1px solid rgba(73,166,255,.45); border-radius: 12px; bottom: 20px; box-shadow: var(--shadow); color: var(--ink); left: 50%; max-width: min(500px, calc(100vw - 32px)); opacity: 0; padding: 12px 16px; pointer-events: none; position: fixed; transform: translate(-50%, 20px); transition: opacity .2s ease, transform .2s ease; z-index: 10; }
 .toast.visible { opacity: 1; transform: translate(-50%, 0); }
@@ -247,6 +251,12 @@ select option { background: var(--surface); color: var(--ink); }
 .guest-room-meta { display: flex; flex-wrap: wrap; gap: 7px; color: var(--guest-muted); }
 .guest-room-meta span { border: 1px solid var(--guest-edge); border-radius: 999px; padding: 4px 10px; font-size: .78rem; overflow-wrap: anywhere; }
 .guest-room-meta .guest-encore { color: #f7d0ff; background: #3e214e; }
+.guest-my-turn { margin-bottom: 14px; }
+.guest-my-turn h2 { margin: 0 0 8px; font-size: 1rem; }
+.guest-my-turn h3 { margin: 4px 0; overflow-wrap: anywhere; }
+.guest-my-turn p { margin: 4px 0 10px; }
+.guest-turn-status { color: #d8c1ff; font-weight: 700; }
+.guest-my-turn button { min-height: 44px; }
 .sing-guest .guest-stage {
   background: radial-gradient(ellipse at 100% 0, #402759, transparent 74%), #21172f;
   padding: 20px 22px;

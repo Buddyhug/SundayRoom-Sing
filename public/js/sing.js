@@ -25,6 +25,7 @@
     serverCapabilities: null,
     search: '',
     guestSection: 'songs',
+    showGuestDemos: false,
     guestSearchDraft: '',
     guestJoinError: '',
     guestOpenDetails: new Set(),
@@ -45,6 +46,7 @@
     stageTempo: Number.isFinite(Number(localStorage.getItem('karaoke_stage_tempo'))) ? Math.max(0.75, Math.min(1.25, Number(localStorage.getItem('karaoke_stage_tempo')))) : 1,
     soundcheck: {
       active: false,
+      setupStep: 0,
       status: 'Mic monitoring is muted by default.',
       latency: 'Browser latency not measured.',
       micId: localStorage.getItem('karaoke_soundcheck_mic') || '',
@@ -343,6 +345,12 @@
     const id = escapeHtml(song.id || '');
     const favorite = state.profile?.favorites?.includes(song.id);
     const capabilities = [formatLabel(trackFormat(song))];
+    if (state.mode === 'guest') {
+      if (!isLibrary) capabilities.push('Demo lyrics only · no recording');
+      else if (song.hasCdg || song.cdgUrl || song.hasLrc) capabilities.push('Music and lyrics available');
+      else if (isVideoTrack(song)) capabilities.push('Video · check for lyrics');
+      else capabilities.push('Music available · no synced lyrics');
+    }
     if (song.hasLrc || (!isLibrary && Array.isArray(song.lines) && song.lines.length)) capabilities.push('Timed lyrics');
     if (song.duetFriendly) capabilities.push('Duet-ready');
     if (song.bilingual) capabilities.push('Bilingual');
@@ -392,10 +400,14 @@
     return `/media/${encodeURIComponent(track.id)}`;
   }
 
+  function normalizeSongSearch(value) {
+    return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase().trim();
+  }
+
   function filteredSongs(songs) {
-    const query = state.search.trim().toLowerCase();
+    const query = normalizeSongSearch(state.search);
     return songs.filter((song) => {
-      const matchesQuery = !query || [song.title, song.artist, song.genre, song.language].some((value) => String(value || '').toLowerCase().includes(query));
+      const matchesQuery = !query || [song.title, song.artist, song.genre, song.language].some((value) => normalizeSongSearch(value).includes(query));
       const matchesGenre = !state.genre || song.genre === state.genre;
       const matchesLanguage = !state.language || song.language === state.language;
       const matchesDifficulty = !state.difficulty || song.difficulty === state.difficulty;
@@ -703,7 +715,7 @@
     const { library, catalog, guestOpenDetails } = state;
     const songs = [...library, ...catalog];
     const localMatches = filteredSongs(library);
-    const demoMatches = filteredSongs(browseCatalog(catalog));
+    const demoMatches = state.showGuestDemos ? filteredSongs(browseCatalog(catalog)) : [];
     return `<section class="panel guest-browser" aria-labelledby="guest-songs-title">
       <div class="panel-header"><h2 id="guest-songs-title">Find a song</h2><button class="ghost-button" type="button" data-action="favorite-filter" aria-pressed="${state.favoriteOnly}">Favorites</button></div>
       <form class="guest-search" data-form="search">
@@ -728,10 +740,28 @@
         <div class="guest-request-fields"><label class="field-label">Dedication <input id="guest-dedication" data-queue-dedication maxlength="120" value="${escapeHtml(state.dedication)}" placeholder="Optional note for the stage" /></label></div>
       </details>
       ${localMatches.length ? `<div class="guest-results"><h3>Host library</h3>${songGrid(library, 'Request local track')}</div>` : ''}
+      <button class="guest-text-button" type="button" data-action="toggle-guest-demos" aria-expanded="${state.showGuestDemos}">${state.showGuestDemos ? 'Hide demo songs' : 'Show demo songs'}</button>
+      ${state.showGuestDemos ? '<p class="small-note">Demo songs are lyric fixtures for testing and do not include the commercial recordings.</p>' : ''}
       ${demoMatches.length ? `<div class="guest-results"><h3>Demo songs</h3>${songGrid(browseCatalog(catalog), 'Request demo lyric')}</div>` : ''}
-      ${!localMatches.length && !demoMatches.length ? '<p class="muted-box">No songs match. Try a different search or clear your filters.</p>' : ''}
+      ${!localMatches.length && !demoMatches.length ? '<p class="muted-box">No playable host songs match. Try another search or ask the host to add music.</p>' : ''}
       ${state.serverCapabilities?.capabilities?.downloaderAvailable ? youtubeSearchMarkup() : ''}
     </section>`;
+  }
+
+  function guestMyTurn(room) {
+    const guestId = state.profile?.guestId || localStorage.getItem(`${storageKey}guest.id`);
+    const queue = Array.isArray(room.queue) ? room.queue : [];
+    const pending = Array.isArray(room.pendingQueue) ? room.pendingQueue : [];
+    const now = room.nowPlaying?.guestId === guestId ? room.nowPlaying : null;
+    const index = queue.findIndex((item) => item.guestId === guestId);
+    const next = index >= 0 ? queue[index] : null;
+    const waiting = pending.find((item) => item.guestId === guestId);
+    let content;
+    if (now) content = `<p class="guest-turn-status">You're singing now</p><h3>${escapeHtml(now.title)}</h3>`;
+    else if (next) content = `<p class="guest-turn-status">${index === 0 ? 'You are next in the queue' : `${index} ${index === 1 ? 'turn' : 'turns'} ahead of you`}</p><h3>${escapeHtml(next.title)}</h3><p class="small-note">${room.nowPlaying ? 'The current performance is in progress.' : 'Waiting for the stage to start.'}</p>`;
+    else if (waiting) content = `<p class="guest-turn-status">Waiting for host approval</p><h3>${escapeHtml(waiting.title)}</h3><p class="small-note">Your request is not in the approved queue yet.</p>`;
+    else content = '<p>Pick a song and your turn will appear here.</p>';
+    return `<section class="panel guest-my-turn" aria-labelledby="guest-my-turn-title"><h2 id="guest-my-turn-title">My turn</h2>${content}<button type="button" class="ghost-button" data-action="guest-section" data-section="${now || next || waiting ? 'queue' : 'songs'}">${now || next || waiting ? 'View queue' : 'Find a song'}</button></section>`;
   }
 
   function guestQueue(room) {
@@ -762,6 +792,7 @@
           ${encore?.enabled ? `<span class="guest-encore">Encore is on · ${escapeHtml(encore.difficulty || 'Normal')}${encore.tapMode ? ' · tap mode' : ''}</span>` : ''}
         </div>
       </header>
+      ${guestMyTurn(room)}
       ${room.nowPlaying ? `<section class="panel guest-stage" aria-label="Now singing">${currentStage()}</section>` : ''}
       <nav class="guest-nav" aria-label="Guest Remote">
         ${sections.map(([id, label]) => `<button type="button" data-action="guest-section" data-section="${id}" aria-pressed="${state.guestSection === id}" aria-controls="guest-workspace">${label}${id === 'queue' && room.queue?.length ? ` <span>${room.queue.length}</span>` : ''}</button>`).join('')}
@@ -910,6 +941,10 @@
     panel.className = 'panel section-gap';
     panel.id = 'soundcheckPanel';
     panel.innerHTML = '<div class="panel-header"><div><div class="eyebrow">Soundcheck</div><h2>Host audio</h2></div><span class="pill" data-soundcheck-badge>Muted / idle</span></div><div class="small-note">Measured microphone level and pitch only. Monitoring stays muted to prevent feedback.</div><div class="sync-controls section-gap"><label class="field-label">Mic 1 input<select data-soundcheck-mic1 aria-label="Soundcheck microphone 1"></select></label><label class="field-label">Mic 2 input<select data-soundcheck-mic2 aria-label="Soundcheck microphone 2"></select></label><label class="field-label">Output device<select data-soundcheck-output aria-label="Soundcheck output"></select></label></div><div class="stage-controls"><button class="primary-button" data-action="toggle-soundcheck" type="button">Start mic check</button><button class="ghost-button" data-action="refresh-soundcheck-devices" type="button">Refresh devices</button><button class="ghost-button" data-action="measure-latency" type="button">Measure browser latency</button></div><div class="soundcheck-channels section-gap"><div><div class="small-note">Mic 1 level</div><div class="phone-mic-meter"><span data-soundcheck-level></span></div><div class="small-note" data-soundcheck-pitch>Pitch guide waits for a clear note.</div></div><div><div class="small-note">Mic 2 level</div><div class="phone-mic-meter"><span data-soundcheck-level-2></span></div><div class="small-note" data-soundcheck-pitch-2>Mic 2 is optional.</div></div></div><div class="small-note section-gap" data-soundcheck-latency role="status" aria-live="polite">Browser latency not measured.</div><div class="small-note section-gap" data-soundcheck-status role="status" aria-live="polite">Mic monitoring is muted by default.</div><div class="small-note section-gap">Use direct / wired / HDMI for any deliberate monitoring. Network speakers add variable buffering.</div>';
+    const guide = document.createElement('div');
+    guide.className = 'party-ready section-gap';
+    guide.innerHTML = partyReadyMarkup();
+    panel.querySelector('.panel-header')?.after(guide);
     const range1 = document.createElement('div');
     range1.className = 'small-note';
     range1.dataset.soundcheckRange = 'true';
@@ -927,6 +962,18 @@
     resetRangeButton.textContent = 'Reset range snapshots';
     panel.querySelector('[data-action="measure-latency"]')?.after(resetRangeButton);
     aside.appendChild(panel);
+  }
+
+  function partyReadyMarkup() {
+    const step = state.soundcheck.setupStep;
+    const pages = [
+      ['Check the speaker', 'Play four test beats and listen on your actual speaker. The test uses this browser’s default audio output; check your system sound settings if you hear nothing.', '<button class="ghost-button" type="button" data-action="sync-test">Play test beats</button><p class="small-note" data-sync-test-status role="status">Test not played yet.</p>'],
+      ['Check the microphones', 'Choose your inputs below and start the mic check. Speak or sing and look for the level meters to move. Mic 2 is optional.', '<p class="small-note">The meters show input only. Confirm separately that the audience can hear microphones through your mixer or speakers.</p>'],
+      ['Check lyrics during a song', 'Play a song with timed lyrics. If the words are early or late, adjust Lyric offset in the stage controls while listening on your actual speakers.', '<p class="small-note">Network speakers may add variable delay. The beat test alone does not measure lyric synchronization.</p>'],
+      ['Setup checklist complete', 'You can return to any step if something changes. The checklist does not automatically verify your speaker, microphones, or lyric timing.', '<p class="small-note">Ready to continue when you are.</p>']
+    ];
+    const [title, description, extra] = pages[step];
+    return `<div class="eyebrow">Party Ready · ${Math.min(step + 1, 3)} of 3</div><h3 tabindex="-1">${title}</h3><p>${description}</p>${extra}<div class="stage-controls">${step > 0 ? '<button class="ghost-button" type="button" data-action="party-ready-back">Back</button>' : ''}${step < 3 ? `<button class="primary-button" type="button" data-action="party-ready-next">${step === 2 ? 'Finish checklist' : 'Continue'}</button>` : '<button class="ghost-button" type="button" data-action="party-ready-restart">Start again</button>'}</div>`;
   }
 
   function getHostAudioEngine() {
@@ -1390,7 +1437,7 @@
   }
 
   function runSyncTest() {
-    const output = document.querySelector('[data-sync-test-status]');
+    const output = { set textContent(value) { document.querySelectorAll('[data-sync-test-status]').forEach((node) => { node.textContent = value; }); } };
     const AudioContext = window.AudioContext || window.webkitAudioContext;
     if (!AudioContext) {
       if (output) output.textContent = 'Web Audio is unavailable in this browser.';
@@ -1417,9 +1464,9 @@
         oscillator.start(beatAt);
         oscillator.stop(beatAt + 0.22);
       }
-      if (output) output.textContent = 'Test playing. Listen on the actual speaker, then adjust Lyric Offset until the beat and screen agree.';
+      if (output) output.textContent = 'Test playing. Listen on the actual speaker.';
       window.setTimeout(() => {
-        if (output) output.textContent = 'Test complete. Repeat after changing the output path or lyric offset.';
+        if (output) output.textContent = 'Test complete. Adjust lyric timing during a song with timed lyrics.';
       }, 2300);
     }).catch(() => {
       if (output) output.textContent = 'Tap the test again to allow audio playback in this browser.';
@@ -1698,6 +1745,12 @@
 
   function handleAction(event) {
     const action = event.currentTarget.dataset.action;
+    if (action === 'toggle-guest-demos') {
+      state.showGuestDemos = !state.showGuestDemos;
+      render();
+      screen.querySelector('[data-action="toggle-guest-demos"]')?.focus({ preventScroll: true });
+      return;
+    }
     if (action === 'guest-section') {
       state.guestSection = event.currentTarget.dataset.section;
       render();
@@ -1839,6 +1892,12 @@
     if (action === 'toggle-soundcheck' && state.mode === 'host') {
       if (state.soundcheck.active) stopHostSoundcheck();
       else startHostSoundcheck();
+    }
+    if (state.mode === 'host' && ['party-ready-next', 'party-ready-back', 'party-ready-restart'].includes(action)) {
+      state.soundcheck.setupStep = action === 'party-ready-restart' ? 0 : Math.max(0, Math.min(3, state.soundcheck.setupStep + (action === 'party-ready-next' ? 1 : -1)));
+      render();
+      screen.querySelector('.party-ready h3')?.focus();
+      return;
     }
     if (action === 'refresh-soundcheck-devices' && state.mode === 'host') {
       refreshHostSoundcheckDevices();

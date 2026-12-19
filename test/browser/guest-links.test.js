@@ -136,6 +136,27 @@ test('both Host Stages use the explicit guest-facing origin when configured', { 
   });
 });
 
+test('Party Ready guides the host without claiming audio hardware was verified', { timeout: 30000 }, async (t) => {
+  const { httpPort } = await setup(t);
+  await withBrowser(async (browser) => {
+    const host = await browser.newPage();
+    await host.goto(`http://localhost:${httpPort}/sing.html?mode=host`);
+    const guide = host.locator('.party-ready');
+    await guide.getByRole('heading', { name: 'Check the speaker' }).waitFor();
+    await guide.getByRole('button', { name: 'Continue' }).click();
+    await guide.getByRole('heading', { name: 'Check the microphones' }).waitFor();
+    await guide.getByText(/confirm separately/i).waitFor();
+    await host.getByRole('button', { name: 'Require approval' }).click();
+    await guide.getByRole('heading', { name: 'Check the microphones' }).waitFor();
+    await guide.getByRole('button', { name: 'Continue' }).click();
+    await guide.getByRole('heading', { name: 'Check lyrics during a song' }).waitFor();
+    await guide.getByRole('button', { name: 'Finish checklist' }).click();
+    await guide.getByText(/does not automatically verify/i).waitFor();
+    await guide.getByRole('button', { name: 'Start again' }).click();
+    await guide.getByRole('heading', { name: 'Check the speaker' }).waitFor();
+  });
+});
+
 test('mobile guests recover from an invalid code and follow requests from search to approval', { timeout: 45000 }, async (t) => {
   const { httpPort } = await setup(t);
   const origin = `http://localhost:${httpPort}`;
@@ -169,12 +190,17 @@ test('mobile guests recover from an invalid code and follow requests from search
     assert.ok(await guest.getByLabel('Filter by genre').isVisible());
     await search.press('Enter');
 
+    assert.equal(await guest.getByRole('button', { name: 'Request demo lyric', exact: true }).count(), 0);
+    await guest.getByRole('button', { name: 'Show demo songs' }).click();
+    await guest.getByText('Demo lyrics only · no recording').first().waitFor();
     await guest.getByRole('button', { name: 'Request demo lyric', exact: true }).click();
+    await guest.getByRole('region', { name: 'My turn' }).getByText('Waiting for host approval').waitFor();
     const queue = guest.getByRole('button', { name: 'Queue', exact: true });
     await queue.click();
     await guest.getByRole('heading', { name: 'Waiting for host approval' }).waitFor();
     await guest.getByRole('button', { name: 'Cancel', exact: true }).waitFor();
     await host.getByRole('button', { name: 'Approve', exact: true }).click();
+    await guest.getByRole('region', { name: 'My turn' }).getByText("You're singing now").waitFor();
     await guest.getByRole('region', { name: 'Now singing' }).getByRole('heading', { name: 'Bohemian Rhapsody' }).waitFor();
     assert.equal(await queue.getAttribute('aria-pressed'), 'true');
 
