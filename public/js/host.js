@@ -37,6 +37,7 @@
   let reconnectEnabled = true;
   let encoreSettings = window.SundayRoomEncore?.load() || { enabled: false, difficulty: 'Normal', tapMode: false };
   let encoreSession = { score: 0, streak: 0, maxStreak: 0, samples: 0, hits: 0, lastPoints: 0, multiplier: 1, difficulty: encoreSettings.difficulty };
+  let lastEncoreSampleAt = 0;
 
   // Pitch metrics per song
   let pitchSamplesTotal = 0;
@@ -247,6 +248,7 @@
     pitchBins = new Array(8).fill(0);
     pitchBinCounts = new Array(8).fill(0);
     encoreSession = { score: 0, streak: 0, maxStreak: 0, samples: 0, hits: 0, lastPoints: 0, multiplier: 1, difficulty: encoreSettings.difficulty };
+    lastEncoreSampleAt = 0;
     practiceLoopActive = false;
     document.getElementById('btn-practice-loop').classList.remove('active-toggle');
   }
@@ -726,7 +728,8 @@
         const ratio = Math.abs(Math.log2(pitch.hz / targetHz));
         const hit = ratio < 0.22;
         els.pitchTargetZone.classList.toggle('locked', hit);
-        if (encoreSettings.enabled && !encoreSettings.tapMode && window.SundayRoomEncore && playing) {
+        if (encoreSettings.enabled && !encoreSettings.tapMode && window.SundayRoomEncore && playing && (Date.now() - lastEncoreSampleAt >= 150)) {
+          lastEncoreSampleAt = Date.now();
           encoreSession = window.SundayRoomEncore.sample(encoreSession, pitch.hz, targetHz, Boolean(activeLine?.gold || activeLine?.goldNote || activeLine?.doublePoints));
           const encoreLive = document.getElementById('encore-live-score');
           if (encoreLive) encoreLive.textContent = `Encore ${encoreSession.score} · x${encoreSession.multiplier} · ${encoreSession.streak} streak`;
