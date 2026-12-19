@@ -98,7 +98,9 @@
   function sendWs(payload) {
     if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify(payload));
+      return true;
     }
+    return false;
   }
 
   function renderCatalog() {
@@ -141,8 +143,8 @@
             </div>
           </div>
           <div class="flex gap-xs items-center">
-            <button class="btn btn-sm ${isFav ? 'active-toggle' : ''}" data-fav="${s.id}" title="Toggle Favorite">${isFav ? '★' : '☆'}</button>
-            <button class="btn btn-sm btn-gold" data-queue="${s.id}">Queue</button>
+            <button class="btn btn-sm ${isFav ? 'active-toggle' : ''}" data-fav="${s.id}" aria-label="${isFav ? 'Remove from favorites' : 'Add to favorites'}" aria-pressed="${isFav}">${isFav ? '★' : '☆'}</button>
+            <button class="btn btn-sm btn-gold" data-queue="${s.id}">Request</button>
           </div>
         </div>
       `;
@@ -257,9 +259,11 @@
     }
 
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    ws = new WebSocket(`${proto}//${window.location.host}`);
+    const socket = new WebSocket(`${proto}//${window.location.host}`);
+    ws = socket;
 
-    ws.addEventListener('open', () => {
+    socket.addEventListener('open', () => {
+      if (ws !== socket) return;
       sendWs({
         type: 'GUEST_JOIN',
         code: cleanCode,
@@ -271,7 +275,8 @@
       });
     });
 
-    ws.addEventListener('message', (event) => {
+    socket.addEventListener('message', (event) => {
+      if (ws !== socket) return;
       let msg;
       try { msg = JSON.parse(event.data); } catch { return; }
 
@@ -279,12 +284,14 @@
         sessionToken = msg.token || sessionToken;
         if (sessionToken) localStorage.setItem('sundayroom.sing.guest.token', sessionToken);
       } else if (msg.type === 'ROOM_STATE') {
+        const joining = !els.joinScreen.classList.contains('hidden');
         roomState = msg.room;
         if (Array.isArray(msg.catalog)) catalog = msg.catalog;
         if (Array.isArray(msg.library)) localLibrary = msg.library;
         els.joinScreen.classList.add('hidden');
         els.remoteScreen.classList.remove('hidden');
         renderRoom();
+        if (joining) els.remoteScreen.querySelector('.guest-header').focus();
       } else if (msg.type === 'PROFILE_DATA' && msg.profile) {
         profile = { ...profile, ...msg.profile };
         renderProfileForm();
@@ -324,20 +331,22 @@
   }, 500);
 
   // Join button
-  document.getElementById('btn-join-room').addEventListener('click', () => {
+  document.getElementById('join-room-form').addEventListener('submit', (event) => {
+    event.preventDefault();
     connectAndJoin(els.codeInput.value, els.nameInput.value);
-  });
-  els.nameInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') connectAndJoin(els.codeInput.value, els.nameInput.value);
   });
 
   // Bottom navigation
-  document.querySelectorAll('.nav-btn').forEach((btn) => {
+  const navButtons = document.querySelectorAll('.nav-btn');
+  navButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
-      document.querySelectorAll('.remote-tab').forEach((t) => t.classList.add('hidden'));
-      btn.classList.add('active');
-      document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
+      navButtons.forEach((button) => {
+        const active = button === btn;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-pressed', String(active));
+        document.getElementById(`tab-${button.dataset.tab}`).classList.toggle('hidden', !active);
+      });
+      window.scrollTo(0, 0);
     });
   });
 
@@ -346,11 +355,13 @@
   document.getElementById('btn-filter-local')?.addEventListener('click', (e) => {
     localOnly = !localOnly;
     e.currentTarget.classList.toggle('active-toggle', localOnly);
+    e.currentTarget.setAttribute('aria-pressed', String(localOnly));
     renderCatalog();
   });
   document.getElementById('btn-filter-favs').addEventListener('click', (e) => {
     favoritesOnly = !favoritesOnly;
     e.currentTarget.classList.toggle('active-toggle', favoritesOnly);
+    e.currentTarget.setAttribute('aria-pressed', String(favoritesOnly));
     renderCatalog();
   });
 
@@ -368,15 +379,15 @@
 
     const songId = e.target.getAttribute('data-queue');
     if (songId) {
-      sendWs({
+      const sent = sendWs({
         type: 'QUEUE_SONG',
         songId,
         mode: document.getElementById('queue-mode-select').value,
         partnerName: document.getElementById('queue-partner-input').value.trim(),
         dedication: document.getElementById('queue-dedication-input').value.trim()
       });
-      document.getElementById('queue-dedication-input').value = '';
-      toast('Added to the queue (+15 pts)!');
+      if (sent) document.getElementById('queue-dedication-input').value = '';
+      toast(sent ? 'Request sent. Check Queue for its status.' : 'Wait for the room connection, then try again.');
     }
   });
 

@@ -32,7 +32,7 @@ async function setup(t, guestOrigin = '') {
 async function withBrowser(run) {
   const browser = await chromium.launch({
     executablePath: process.env.SUNDAYROOM_TEST_CHROMIUM || undefined,
-    args: ['--no-proxy-server']
+    args: ['--no-proxy-server', '--host-resolver-rules=MAP fonts.googleapis.com ~NOTFOUND, MAP fonts.gstatic.com ~NOTFOUND']
   });
   try {
     await run(browser);
@@ -133,5 +133,62 @@ test('both Host Stages use the explicit guest-facing origin when configured', { 
       await host.waitForFunction(({ selector, override }) => document.querySelector(selector)?.href.startsWith(override + '/'), { selector, override });
       await readJoinLink(host, selector, override, guestPath, mode);
     }
+  });
+});
+
+test('mobile guests recover from an invalid code and follow requests from search to approval', { timeout: 45000 }, async (t) => {
+  const { httpPort } = await setup(t);
+  const origin = `http://localhost:${httpPort}`;
+  await withBrowser(async (browser) => {
+    const host = await browser.newPage();
+    const phone = { viewport: { width: 320, height: 750 }, isMobile: true, hasTouch: true };
+    const guest = await browser.newPage(phone);
+    const legacy = await browser.newPage(phone);
+    const errors = [];
+    for (const page of [host, guest, legacy]) {
+      page.setDefaultTimeout(8000);
+      page.on('pageerror', (error) => errors.push(error.message));
+    }
+
+    await host.goto(`${origin}/sing.html?mode=host`, { waitUntil: 'domcontentloaded' });
+    const room = new URL(await host.getByRole('link', { name: 'open the guest link' }).getAttribute('href')).searchParams.get('room');
+    await guest.goto(`${origin}/sing.html?mode=guest&room=ZZZZ`, { waitUntil: 'domcontentloaded' });
+    await guest.getByRole('alert').filter({ hasText: 'does not exist' }).waitFor();
+    await guest.getByLabel('Room code', { exact: true }).fill(room);
+    await guest.getByLabel('Stage name', { exact: true }).fill('Mobile Singer');
+    await guest.getByRole('button', { name: 'Join room', exact: true }).click();
+
+    const search = guest.getByRole('searchbox', { name: 'Search songs' });
+    await guest.getByText(`Guest remote · Room ${room}`, { exact: true }).waitFor();
+    await guest.locator('summary').filter({ hasText: 'Filters' }).click();
+    await search.fill('Bohemian');
+    await host.getByRole('button', { name: 'Require approval' }).click();
+    await guest.getByText('Host approval required', { exact: true }).waitFor();
+    assert.equal(await search.inputValue(), 'Bohemian');
+    assert.ok(await search.evaluate((input) => input === input.ownerDocument.activeElement));
+    assert.ok(await guest.getByLabel('Filter by genre').isVisible());
+    await search.press('Enter');
+
+    await guest.getByRole('button', { name: 'Request demo lyric', exact: true }).click();
+    const queue = guest.getByRole('button', { name: 'Queue', exact: true });
+    await queue.click();
+    await guest.getByRole('heading', { name: 'Waiting for host approval' }).waitFor();
+    await guest.getByRole('button', { name: 'Cancel', exact: true }).waitFor();
+    await host.getByRole('button', { name: 'Approve', exact: true }).click();
+    await guest.getByRole('region', { name: 'Now singing' }).getByRole('heading', { name: 'Bohemian Rhapsody' }).waitFor();
+    assert.equal(await queue.getAttribute('aria-pressed'), 'true');
+
+    await legacy.goto(`${origin}/guest.html?room=${room}`, { waitUntil: 'domcontentloaded' });
+    await legacy.getByLabel('Your Stage Name').fill('TV Guest');
+    await legacy.getByRole('button', { name: 'Connect to Stage' }).click();
+    await legacy.getByRole('navigation').getByRole('button', { name: 'Queue' }).click();
+    await legacy.getByRole('heading', { name: 'Up next' }).waitFor();
+    await legacy.getByRole('navigation').getByRole('button', { name: 'Songs' }).click();
+    await legacy.getByRole('searchbox', { name: 'Find a song' }).waitFor();
+
+    for (const page of [guest, legacy]) {
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth));
+    }
+    assert.deepEqual(errors, []);
   });
 });
