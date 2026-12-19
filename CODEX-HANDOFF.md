@@ -59,3 +59,21 @@ npm run androidtv:acceptance -- -RoomCode KVCV -Serial 1320323000803
 ## Operating Instructions For The New Session
 
 Continue autonomously through the roadmap in large chunks. Make safe incremental changes, test each checkpoint, commit and push completed work, and only stop when blocked or the task is complete. Do not claim physical-device acceptance until the actual device has been exercised.
+
+## Codex project setup
+
+Open a trusted checkout in a new Codex session. The project default in
+`.codex/config.toml` is GPT-6.3 Astra Medium. Explicit client selections may
+override it. Check the active model with `/status` in the CLI.
+
+Keep `AGENTS.md` and the hidden `.codex/` directory in future source archives.
+The lead assigns work using the six roles in `.codex/agents/`. These are
+instructions for supported clients. They do not enforce Git or CI checks.
+
+To check delegation without editing the project, try this prompt.
+
+> Use the tester subagent to list existing Guest Remote Encore tests and the
+> reviewer subagent to identify gaps independently. Report their findings
+> together. Do not edit files or advance hardware acceptance.
+
+Use `/subagents` in the CLI to inspect the resulting threads.

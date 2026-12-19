@@ -5,3 +5,5 @@ data
 stem-worker/.venv
 *.log
 .DS_Store
+.codex
+AGENTS.md
