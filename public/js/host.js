@@ -730,6 +730,24 @@
           const encoreLive = document.getElementById('encore-live-score');
           if (encoreLive) encoreLive.textContent = `Encore ${encoreSession.score} · x${encoreSession.multiplier} · ${encoreSession.streak} streak`;
         }
+        const lane = document.getElementById('encore-note-lane');
+        if (lane && encoreSettings.enabled) {
+          const ctx = lane.getContext('2d');
+          const width = lane.width;
+          const height = lane.height;
+          ctx.clearRect(0, 0, width, height);
+          ctx.fillStyle = 'rgba(18, 28, 58, .9)';
+          ctx.fillRect(0, 0, width, height);
+          ctx.strokeStyle = 'rgba(78, 205, 196, .22)';
+          for (let row = 1; row < 4; row++) { ctx.beginPath(); ctx.moveTo(0, row * height / 4); ctx.lineTo(width, row * height / 4); ctx.stroke(); }
+          const targetY = Math.max(12, Math.min(height - 12, height - ((targetHz - 150) / 550) * height));
+          ctx.fillStyle = 'rgba(231, 184, 92, .9)';
+          ctx.fillRect(width * .58, targetY - 5, width * .25, 10);
+          const singerY = Math.max(12, Math.min(height - 12, height - ((pitch.hz - 150) / 550) * height));
+          ctx.fillStyle = hit ? '#4ecdc4' : '#ff6b6b';
+          ctx.beginPath(); ctx.arc(width * .58, singerY, 8, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#eef2ff'; ctx.font = 'bold 14px sans-serif'; ctx.fillText(`NEXT NOTE ${Math.round(targetHz)} Hz`, 14, 22);
+        }
 
         if (playing) {
           pitchSamplesTotal++;
@@ -1674,6 +1692,7 @@
     encoreDifficulty.value = encoreSettings.difficulty;
     encoreTapMode.checked = encoreSettings.tapMode;
     document.getElementById('encore-live-score')?.classList.toggle('hidden', !encoreSettings.enabled);
+    document.getElementById('encore-note-lane')?.classList.toggle('hidden', !encoreSettings.enabled);
   }
   encoreButton?.addEventListener('click', () => {
     encoreSettings = window.SundayRoomEncore.save({ ...encoreSettings, enabled: !encoreSettings.enabled });
