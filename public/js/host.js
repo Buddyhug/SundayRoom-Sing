@@ -727,7 +727,7 @@
         const hit = ratio < 0.22;
         els.pitchTargetZone.classList.toggle('locked', hit);
         if (encoreSettings.enabled && !encoreSettings.tapMode && window.SundayRoomEncore && playing) {
-          encoreSession = window.SundayRoomEncore.sample(encoreSession, pitch.hz, targetHz, false);
+          encoreSession = window.SundayRoomEncore.sample(encoreSession, pitch.hz, targetHz, Boolean(activeLine?.gold || activeLine?.goldNote || activeLine?.doublePoints));
           const encoreLive = document.getElementById('encore-live-score');
           if (encoreLive) encoreLive.textContent = `Encore ${encoreSession.score} · x${encoreSession.multiplier} · ${encoreSession.streak} streak`;
         }
@@ -1739,7 +1739,7 @@
     if (!encoreSettings.enabled || !encoreSettings.tapMode || !playing || !window.SundayRoomEncore) return;
     const activeLine = roomState?.nowPlaying?.lines?.[lastActiveLineIdx];
     const targetHz = activeLine?.targetHz || 392;
-    encoreSession = window.SundayRoomEncore.sample(encoreSession, targetHz, targetHz, false);
+    encoreSession = window.SundayRoomEncore.sample(encoreSession, targetHz, targetHz, Boolean(activeLine?.gold || activeLine?.goldNote || activeLine?.doublePoints));
     const live = document.getElementById('encore-live-score');
     if (live) live.textContent = `Encore ${encoreSession.score} · x${encoreSession.multiplier} · ${encoreSession.streak} streak`;
   });
