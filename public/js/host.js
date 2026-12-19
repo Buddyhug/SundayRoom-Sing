@@ -36,6 +36,7 @@
   let sessionToken = localStorage.getItem('sundayroom.sing.host.token') || '';
   let reconnectEnabled = true;
   let encoreSettings = window.SundayRoomEncore?.load() || { enabled: false, difficulty: 'Normal', tapMode: false };
+  let encoreSession = { score: 0, streak: 0, maxStreak: 0, samples: 0, hits: 0, lastPoints: 0, multiplier: 1, difficulty: encoreSettings.difficulty };
 
   // Pitch metrics per song
   let pitchSamplesTotal = 0;
@@ -724,6 +725,11 @@
         const ratio = Math.abs(Math.log2(pitch.hz / targetHz));
         const hit = ratio < 0.22;
         els.pitchTargetZone.classList.toggle('locked', hit);
+        if (encoreSettings.enabled && !encoreSettings.tapMode && window.SundayRoomEncore && playing) {
+          encoreSession = window.SundayRoomEncore.sample(encoreSession, pitch.hz, targetHz, false);
+          const encoreLive = document.getElementById('encore-live-score');
+          if (encoreLive) encoreLive.textContent = `Encore ${encoreSession.score} · x${encoreSession.multiplier} · ${encoreSession.streak} streak`;
+        }
 
         if (playing) {
           pitchSamplesTotal++;
@@ -1667,6 +1673,7 @@
     encoreStatus.classList.toggle('badge-gold', encoreSettings.enabled);
     encoreDifficulty.value = encoreSettings.difficulty;
     encoreTapMode.checked = encoreSettings.tapMode;
+    document.getElementById('encore-live-score')?.classList.toggle('hidden', !encoreSettings.enabled);
   }
   encoreButton?.addEventListener('click', () => {
     encoreSettings = window.SundayRoomEncore.save({ ...encoreSettings, enabled: !encoreSettings.enabled });
@@ -1675,6 +1682,7 @@
   });
   encoreDifficulty?.addEventListener('change', (event) => {
     encoreSettings = window.SundayRoomEncore.save({ ...encoreSettings, difficulty: event.target.value });
+    encoreSession = { score: 0, streak: 0, maxStreak: 0, samples: 0, hits: 0, lastPoints: 0, multiplier: 1, difficulty: encoreSettings.difficulty };
     renderEncoreControls();
   });
   encoreTapMode?.addEventListener('change', (event) => {
