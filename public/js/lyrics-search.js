@@ -62,7 +62,7 @@ window.openLyricsSearch = function openLyricsSearch(track, token, showToast) {
     status.textContent = searching ? 'Searching LRCLIB…' : 'Updating lyrics…';
     try {
       const response = await fetch(endpoint + (searching ? '/search' : ''), {
-        method, signal,
+        method, signal: searching ? signal : undefined,
         headers: { 'Content-Type': 'application/json', 'X-SundayRoom-Session': token },
         body: data && JSON.stringify(data)
       });
@@ -78,7 +78,7 @@ window.openLyricsSearch = function openLyricsSearch(track, token, showToast) {
           : 'No matches. Try shortening the title, leaving out the artist or choosing all languages.';
         matches.forEach(renderMatch);
       } else {
-        dialog.close();
+        if (dialog.open) dialog.close();
         showToast(method === 'DELETE' ? 'Removed lyrics from this room.' : 'Lyrics saved for ' + track.title + ' in this room.');
       }
     } catch {
