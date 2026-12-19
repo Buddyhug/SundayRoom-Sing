@@ -762,6 +762,13 @@
           ctx.fillStyle = hit ? '#4ecdc4' : '#ff6b6b';
           ctx.beginPath(); ctx.arc(width * .58, singerY, 8, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = '#eef2ff'; ctx.font = 'bold 14px sans-serif'; ctx.fillText(`NEXT NOTE ${Math.round(targetHz)} Hz`, 14, 22);
+          if (activeLine?.time != null) {
+            const timingDelta = elapsedSec - activeLine.time;
+            const timingLabel = Math.abs(timingDelta) < 0.75 ? 'ON TIME' : timingDelta < 0 ? 'EARLY' : 'LATE';
+            ctx.fillStyle = timingLabel === 'ON TIME' ? '#4ecdc4' : '#ffd166';
+            ctx.font = 'bold 13px sans-serif';
+            ctx.fillText(timingLabel, width - 110, 22);
+          }
           if (encoreSession.streak >= 3) {
             ctx.fillStyle = '#4ecdc4'; ctx.font = 'bold 16px sans-serif'; ctx.fillText(`${encoreSession.streak} STREAK  ·  x${encoreSession.multiplier}`, 14, height - 15);
           }
@@ -979,7 +986,8 @@
         const previous = Number(localStorage.getItem(bestKey) || 0);
         const best = Math.max(previous, encoreSession.score);
         localStorage.setItem(bestKey, String(best));
-        encoreResult.textContent = `${encoreSession.score} pts · x${encoreSession.multiplier}${best > previous ? ' · NEW BEST' : ''}`;
+        const accuracy = encoreSession.samples ? Math.round((encoreSession.hits / encoreSession.samples) * 100) : 0;
+        encoreResult.textContent = `${encoreSession.score} pts · ${accuracy}% · ${encoreSession.maxStreak} streak${best > previous ? ' · NEW BEST' : ''}`;
       } else encoreResult.textContent = 'Off';
     }
     document.getElementById('wrapup-twin-name').textContent = wrapup.vocalTwin?.name || 'Not measured';
