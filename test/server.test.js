@@ -44,6 +44,17 @@ test('Encore scores measured pitch with difficulty, streak, multiplier, and gold
   assert.equal(encore.scorePitchSample({ actualHz: 500, targetHz: 440, difficulty: 'Expert' }).hit, false);
 });
 
+test('Encore remains opt-in and exposes tap controls without changing the stage contract', () => {
+  const hostHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'host.html'), 'utf8');
+  const hostScript = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'host.js'), 'utf8');
+  assert.match(hostHtml, /id="btn-toggle-encore"/);
+  assert.match(hostHtml, /id="encore-tap-mode"/);
+  assert.match(hostHtml, /id="encore-note-lane"/);
+  assert.match(hostScript, /SundayRoomEncore\.sample/);
+  assert.match(hostScript, /event\.code === 'Space'/);
+  assert.doesNotMatch(hostScript, /payload\.encore/);
+});
+
 test('vocal range accepts clear pitch samples and labels the result as observed', () => {
   let range = vocalRange.empty();
   const first = vocalRange.recordSample(range, 220, 0.35);

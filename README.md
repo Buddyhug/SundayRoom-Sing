@@ -42,6 +42,10 @@ After `8.0.0`, the roadmap continues with independent native clients. Each app g
 - **`12.0.0` Apple TV:** dedicated tvOS stage app with Siri Remote navigation, LAN setup, authorized local playback, lyrics/CD+G rendering, and Apple TV acceptance.
 - **Native quality gate:** every client must pass room isolation, signed-session authorization, reconnect, playback-clock synchronization, media permission, and accessibility checks before its release label advances.
 
+### Optional Encore Mode
+
+Encore is an opt-in Host Stage mode layered on top of traditional karaoke. It provides Easy, Normal, and Expert pitch tolerances, a live pitch lane, streaks up to 4×, optional gold-note double points, tap-to-play with Spacebar, and local per-song personal bests. Microphone scoring is sampled at a controlled cadence and only runs while a lyric note is active. Encore results are local UI feedback; the server's existing honest/unscored rules remain unchanged.
+
 ### Entry URLs
 - **Launch Hub:** `http://<LAN-IP>:3000/`
 - **Sing Host Stage:** `http://<LAN-IP>:3000/sing.html?mode=host`
