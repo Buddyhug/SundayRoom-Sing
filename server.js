@@ -102,7 +102,7 @@ const WS_ACTION_FIELDS = Object.freeze({
   START_MEDLEY: ['teamA', 'teamB'],
   IMPORT_PLAYLIST: ['songs'],
   REMOVE_QUEUED_SONG: ['queueId'],
-  PLAYBACK_UPDATE: ['revision', 'isPlaying', 'positionSec'],
+  PLAYBACK_UPDATE: ['revision', 'isPlaying', 'positionSec', 'durationSec'],
   ADVANCE_SONG: ['skipRecord'],
   SONG_WRAPUP: ['score', 'hype', 'pitchAccuracy', 'pitchSamplesTotal', 'pitchSamplesHit', 'heatmap', 'vocalTwin'],
   REACTION_BURST: ['emoji', 'from'],
@@ -240,6 +240,7 @@ function validateWsMessage(msg) {
     ['level', 0, 1, false],
     ['pitchHz', 0, 1400, false],
     ['positionSec', 0, 86400, false],
+    ['durationSec', 0, 86400, false],
     ['revision', 0, Number.MAX_SAFE_INTEGER, true],
     ['score', 0, 100, true],
     ['hype', 0, 100, true],
@@ -3026,7 +3027,8 @@ function createServerInstance(options = {}) {
           if (Number.isInteger(requestedRevision) && requestedRevision !== playback.revision) {
             return sendJson(ws, { type: 'ERROR', message: 'Stale playback revision. Request the latest room state.' });
           }
-          const durationSec = Math.max(0, Number(room.nowPlaying.durationSec || playback.durationSec || 0));
+          const mediaDuration = room.nowPlaying.isLocalMedia && msg.durationSec > 0 ? msg.durationSec : 0;
+          const durationSec = mediaDuration || playback.durationSec || Math.max(0, Number(room.nowPlaying.durationSec || 0));
           const requestedPosition = Number(msg.positionSec);
           const positionSec = Number.isFinite(requestedPosition)
             ? Math.max(0, Math.min(durationSec || requestedPosition, requestedPosition))

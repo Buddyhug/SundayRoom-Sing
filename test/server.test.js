@@ -1276,6 +1276,18 @@ test('Local songs/ library scanner pairs .lrc, streams Range requests, queues vi
     assert.equal(qState.room.nowPlaying.mediaUrl, track.mediaUrl);
     assert.equal(Object.prototype.hasOwnProperty.call(qState.room.nowPlaying, 'fullPath'), false);
     assert.equal(Object.prototype.hasOwnProperty.call(qState.room.nowPlaying, 'zipPath'), false);
+
+    const measuredP = waitForMessage(hostWs, (m) => m.type === 'PLAYBACK_STATE');
+    hostWs.send(JSON.stringify({ type: 'PLAYBACK_UPDATE', revision: qState.room.playback.revision, isPlaying: true, positionSec: 0.1, durationSec: 0.25 }));
+    const measured = (await measuredP).playback;
+    assert.equal(measured.durationSec, 0.25);
+    assert.equal(measured.isPlaying, true);
+
+    const pausedP = waitForMessage(hostWs, (m) => m.type === 'PLAYBACK_STATE');
+    hostWs.send(JSON.stringify({ type: 'PLAYBACK_UPDATE', revision: measured.revision, isPlaying: false, positionSec: 1 }));
+    const paused = (await pausedP).playback;
+    assert.equal(paused.durationSec, 0.25);
+    assert.equal(paused.positionSec, 0.25);
     hostWs.close();
 
     // 4. Separate stems directly from libraryId without re-uploading bytes

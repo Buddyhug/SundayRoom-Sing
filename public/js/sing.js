@@ -55,6 +55,7 @@
   let toastTimer = null;
   let syncTestContext = null;
   let connectionAttempt = 0;
+  let playbackReceivedAt = 0;
   let guestLinkConfig = {};
   const phoneAudioPeers = new Map();
   let stageCdgPlayer = null;
@@ -235,6 +236,10 @@
       }
       if (message.type === 'ROOM_STATE') {
         const previousQueueId = state.room?.nowPlaying?.queueId || '';
+        if (message.room.playback?.revision !== state.room?.playback?.revision ||
+            message.room.playback?.queueId !== state.room?.playback?.queueId) {
+          playbackReceivedAt = performance.now();
+        }
         state.room = message.room;
         state.catalog = Array.isArray(message.catalog) ? message.catalog : state.catalog;
         state.library = Array.isArray(message.library) ? message.library : state.library;
@@ -262,7 +267,10 @@
         render();
       }
       if (message.type === 'PLAYBACK_STATE' && state.room) {
+        if (message.playback.queueId !== state.room.nowPlaying?.queueId ||
+            message.playback.revision <= state.room.playback?.revision) return;
         state.room.playback = message.playback;
+        playbackReceivedAt = performance.now();
         if (state.playback.demo && state.playback.queueId === message.playback.queueId) {
           state.playback.startedAt = Date.now() - Number(message.playback.positionSec || 0) * 1000;
         }
@@ -591,23 +599,22 @@
     const showBilingual = state.room?.settings?.bilingual !== false;
     const lyricMarkup = lines.length ? lines.map((line, index) => {
       const lineStart = Number(line.time) || 0;
-      const lineEnd = Math.max(lineStart + 0.8, Number(lines[index + 1]?.time || current.durationSec || lineStart + 5));
+      const nextLine = lines[index + 1];
+      const lineEnd = nextLine ? Math.max(lineStart + 0.8, Number(nextLine.time)) : undefined;
       const lyricText = window.KaraokeLyrics?.renderWordFillHtml
-        ? window.KaraokeLyrics.renderWordFillHtml(line, 0, lineEnd, state.room?.madLibs || [])
+        ? window.KaraokeLyrics.renderWordFillHtml(line, 0, lineEnd ?? (current.durationSec || lineStart + 5), state.room?.madLibs || [])
         : escapeHtml(line.text);
       const part = line.part && line.part !== 'ALL' ? `<span class="lyric-part">${escapeHtml(line.part)}</span>` : '';
       const phonetic = showBilingual && line.phonetic ? `<span class="lyric-annotation lyric-phonetic">${escapeHtml(line.phonetic)}</span>` : '';
       const translation = showBilingual && line.translation ? `<span class="lyric-annotation lyric-translation">${escapeHtml(line.translation)}</span>` : '';
-      return `<div class="lyric-line ${index === 0 ? 'active' : index === 1 ? 'next' : ''}" data-lyric-index="${index}" data-time="${lineStart}" data-line-end="${lineEnd}">${part}<span class="lyric-primary">${lyricText}</span>${phonetic}${translation}</div>`;
+      return `<div class="lyric-line" data-lyric-index="${index}" data-time="${lineStart}"${lineEnd === undefined ? '' : ` data-line-end="${lineEnd}"`}>${part}<span class="lyric-primary">${lyricText}</span>${phonetic}${translation}</div>`;
     }).join('') : '<div class="muted-box">This track has no synchronized lyrics yet.</div>';
     const isHostStage = state.mode === 'host';
     const isLocal = isLocalTrack(current);
     const isVideo = isVideoTrack(current);
     const isPlaying = Boolean(state.room?.playback?.isPlaying);
     const performanceMode = current.mode === 'duet' ? ` · Duet${current.partnerName ? ` with ${escapeHtml(current.partnerName)}` : ''}` : current.mode === 'multi' ? ' · Group' : '';
-    const playbackStatus = isHostStage
-      ? (state.playback.mediaError || `${isPlaying ? 'Playback clock live.' : 'Playback paused.'} Scoring is disabled until a real melody reference and measured mic samples are available.`)
-      : `${isPlaying ? 'Host Stage is playing.' : 'Host Stage is paused.'} Audio and media stay on the Host Stage.`;
+    const playbackStatus = stagePlaybackStatus(isPlaying);
     const mediaElement = isHostStage
       ? (isLocal && isVideo
         ? '<video id="stageAudio" class="stage-media" playsinline preload="metadata"></video>'
@@ -622,8 +629,9 @@
       : '';
     const stageControls = isHostStage
       ? `<div class="stage-controls"><button class="primary-button" data-action="toggle-stage">${isPlaying ? 'Pause stage' : (isLocal ? (isVideo ? 'Play local video' : 'Play local track') : 'Start demo lyric clock')}</button><button class="ghost-button" data-action="finish-stage">End song</button><span class="small-note" data-playback-status>${escapeHtml(playbackStatus)}</span></div>${seekControl}${stageSyncMarkup()}`
-      : `<div class="stage-controls"><span class="small-note" data-playback-status>${escapeHtml(playbackStatus)}</span></div><div class="small-note">Playback controls and output calibration stay on the Host Stage.</div>`;
-    return `<div class="stage-content"><div class="eyebrow">Now singing · ${mediaLabel}</div><h2 class="stage-title">${escapeHtml(current.title)}</h2><div class="stage-artist">${escapeHtml(current.artist || 'SundayRoom Sing')} · ${escapeHtml(current.singerName || 'Singer')}${performanceMode}</div>${stageGraphics}${mediaElement}<div class="lyrics" id="lyrics">${lyricMarkup}</div><div class="progress"><span id="stageProgress"></span></div>${stageControls}<div class="stage-media-note">Authorized media stays on the Host Stage; guests receive the synchronized room clock.</div></div>`;
+      : `<div class="stage-controls"><span class="small-note" data-playback-status>${escapeHtml(playbackStatus)}</span><span class="small-note mono" data-playback-time></span></div>`;
+    const mediaNote = isHostStage ? 'Guests receive the synchronized room clock.' : 'Audio and media stay on the Host Stage.';
+    return `<div class="stage-content"><div class="eyebrow">Now singing · ${mediaLabel}</div><h2 class="stage-title">${escapeHtml(current.title)}</h2><div class="stage-artist">${escapeHtml(current.artist || 'SundayRoom Sing')} · ${escapeHtml(current.singerName || 'Singer')}${performanceMode}</div>${stageGraphics}${mediaElement}<div class="lyrics" id="lyrics">${lyricMarkup}</div><div class="progress"><span id="stageProgress"></span></div>${stageControls}<div class="stage-media-note">${mediaNote}</div></div>`;
   }
 
   function peopleMarkup() {
@@ -657,7 +665,7 @@
     }
       const encore = room.settings?.encore;
       const encoreStatus = encore?.enabled ? `<br><span class="small-note">Encore is on · ${escapeHtml(encore.difficulty || 'Normal')}${encore.tapMode ? ' · tap mode' : ''}</span>` : '';
-      return `<div class="page"><section class="hero"><div><div class="eyebrow">Guest remote · Room ${escapeHtml(room.code)}</div><h1>What do you<br><span style="color:var(--pink)">want to sing?</span></h1><p>${escapeHtml(state.name || 'Singer')}, request a track from the host library or choose a demo lyric fixture while the room is being tested.</p></div><div class="hero-aside">${room.settings?.approvalRequired ? 'Host approves requests' : 'Requests enter the queue'}${encoreStatus}<br><button class="ghost-button section-gap" data-action="leave">Leave room</button>${serverCapabilityMarkup()}</div></section><div class="layout"><section class="panel"><div class="panel-header"><div><div class="eyebrow">Song browser</div><h2>${state.favoriteOnly ? 'Your favorites' : 'Available to request'}</h2></div><button class="ghost-button" data-action="favorite-filter">${state.favoriteOnly ? 'Show all songs' : 'Favorites only'}</button></div>${songBrowserControls()}<label class="field-label section-gap">Dedication (optional)<input data-queue-dedication maxlength="120" value="${escapeHtml(state.dedication)}" placeholder="Give the room a shout-out" /></label><div class="small-note section-gap">Your dedication travels with the request and appears on the Host Stage queue.</div><div class="section-gap"><div class="eyebrow">Authorized media</div>${library.length ? songGrid(library, 'Request local track') : '<div class="muted-box">The host has not added local tracks yet. Choose a demo lyric fixture to test the room flow.</div>'}</div><div class="section-gap"><div class="eyebrow">Demo content · clearly labeled fixtures</div>${songGrid(browseCatalog(catalog), 'Request demo lyric')}</div></section><aside><section class="panel"><div class="panel-header"><div><div class="eyebrow">Queue</div><h2>Your room</h2></div><span class="pill">${room.queue?.length || 0} up next</span></div>${queueFairnessMarkup(room)}${room.nowPlaying ? `<div class="muted-box"><strong>Now singing:</strong><br>${escapeHtml(room.nowPlaying.title)}<br><span class="small-note">${escapeHtml(room.nowPlaying.singerName || 'Singer')}</span></div>` : '<div class="queue-empty">The stage is ready.</div>'}<div class="section-gap">${room.queue?.length ? `<ul class="queue-list">${room.queue.map((item) => queueItem(item)).join('')}</ul>` : ''}</div></section>${phoneMicMarkup()}${vocalRangeMarkup()}<section class="panel section-gap"><div class="panel-header"><div><div class="eyebrow">Singer profile</div><h2>Make it yours</h2></div><span class="pill">${state.profile?.favorites?.length || 0} favorites</span></div>${profileMarkup()}</section><section class="panel section-gap"><div class="panel-header"><div><div class="eyebrow">Guests</div><h2>Room energy</h2></div></div>${peopleMarkup()}</section></aside></div></div>`;
+      return `<div class="page"><section class="hero"><div><div class="eyebrow">Guest remote · Room ${escapeHtml(room.code)}</div><h1>What do you<br><span style="color:var(--pink)">want to sing?</span></h1><p>${escapeHtml(state.name || 'Singer')}, request a track from the host library or choose a demo lyric fixture while the room is being tested.</p></div><div class="hero-aside">${room.settings?.approvalRequired ? 'Host approves requests' : 'Requests enter the queue'}${encoreStatus}<br><button class="ghost-button section-gap" data-action="leave">Leave room</button>${serverCapabilityMarkup()}</div></section>${room.nowPlaying ? `<section class="panel guest-stage" aria-label="Now singing">${currentStage()}</section>` : ''}<div class="layout"><section class="panel"><div class="panel-header"><div><div class="eyebrow">Song browser</div><h2>${state.favoriteOnly ? 'Your favorites' : 'Available to request'}</h2></div><button class="ghost-button" data-action="favorite-filter">${state.favoriteOnly ? 'Show all songs' : 'Favorites only'}</button></div>${songBrowserControls()}<label class="field-label section-gap">Dedication (optional)<input data-queue-dedication maxlength="120" value="${escapeHtml(state.dedication)}" placeholder="Give the room a shout-out" /></label><div class="small-note section-gap">Your dedication travels with the request and appears on the Host Stage queue.</div><div class="section-gap"><div class="eyebrow">Authorized media</div>${library.length ? songGrid(library, 'Request local track') : '<div class="muted-box">The host has not added local tracks yet. Choose a demo lyric fixture to test the room flow.</div>'}</div><div class="section-gap"><div class="eyebrow">Demo content · clearly labeled fixtures</div>${songGrid(browseCatalog(catalog), 'Request demo lyric')}</div></section><aside><section class="panel"><div class="panel-header"><div><div class="eyebrow">Queue</div><h2>Your room</h2></div><span class="pill">${room.queue?.length || 0} up next</span></div>${queueFairnessMarkup(room)}${!room.nowPlaying ? '<div class="queue-empty">The stage is ready.</div>' : ''}<div class="section-gap">${room.queue?.length ? `<ul class="queue-list">${room.queue.map((item) => queueItem(item)).join('')}</ul>` : ''}</div></section>${phoneMicMarkup()}${vocalRangeMarkup()}<section class="panel section-gap"><div class="panel-header"><div><div class="eyebrow">Singer profile</div><h2>Make it yours</h2></div><span class="pill">${state.profile?.favorites?.length || 0} favorites</span></div>${profileMarkup()}</section><section class="panel section-gap"><div class="panel-header"><div><div class="eyebrow">Guests</div><h2>Room energy</h2></div></div>${peopleMarkup()}</section></aside></div></div>`;
   }
 
   function giftWelcomeMarkup(room) {
@@ -1248,6 +1256,8 @@
     const playback = state.room?.playback;
     const payload = { type: 'PLAYBACK_UPDATE', isPlaying, positionSec };
     if (Number.isInteger(playback?.revision)) payload.revision = playback.revision;
+    const duration = document.getElementById('stageAudio')?.duration;
+    if (Number.isFinite(duration) && duration > 0 && duration <= 86400) payload.durationSec = duration;
     send(payload);
   }
 
@@ -1542,6 +1552,11 @@
     if (peer.outputEnabled) showToast('Phone audio enabled on the Host Stage. Keep Sonos/network output muted.');
   }
 
+  function stagePlaybackStatus(isPlaying) {
+    if (state.mode === 'guest') return isPlaying ? 'Host Stage is playing.' : 'Host Stage is paused.';
+    return state.playback.mediaError || `${isPlaying ? 'Playback clock live.' : 'Playback paused.'} Scoring is disabled until a real melody reference and measured mic samples are available.`;
+  }
+
   function updateStageControls() {
     const button = document.querySelector('[data-action="toggle-stage"]');
     const status = document.querySelector('[data-playback-status]');
@@ -1550,7 +1565,7 @@
     if (button) button.textContent = isPlaying
       ? 'Pause stage'
       : (isLocalTrack(current) ? (isVideoTrack(current) ? 'Play local video' : 'Play local track') : 'Start demo lyric clock');
-    if (status) status.textContent = state.playback.mediaError || `${isPlaying ? 'Playback clock live.' : 'Playback paused.'} Scoring is disabled until a real melody reference and measured mic samples are available.`;
+    if (status) status.textContent = stagePlaybackStatus(isPlaying);
   }
 
   function handleAction(event) {
@@ -1767,34 +1782,42 @@
     let duration = Number(current.durationSec || 60);
     if (audio && state.playback.mediaId === current.id && state.playback.queueId === current.queueId && !state.playback.demo) {
       position = Number(audio.currentTime || 0);
-      duration = Number(audio.duration) || duration;
+      if (Number.isFinite(audio.duration) && audio.duration > 0) duration = audio.duration;
     } else if (state.room?.playback?.queueId === current.queueId) {
       position = Number(state.room.playback.positionSec || 0);
       if (state.room.playback.isPlaying) {
-        position += Math.max(0, (Date.now() - Number(state.room.playback.updatedAt || Date.now())) / 1000);
+        position += Math.max(0, (performance.now() - playbackReceivedAt) / 1000);
       }
       duration = Number(state.room.playback.durationSec || duration);
     }
+    position = Math.min(position, duration);
     progress.style.width = `${Math.min(100, (position / Math.max(duration, 1)) * 100)}%`;
+    const playbackTime = document.querySelector('[data-playback-time]');
+    if (playbackTime) {
+      const time = `${formatPlaybackTime(position)} / ${formatPlaybackTime(duration)}`;
+      if (playbackTime.textContent !== time) playbackTime.textContent = time;
+    }
     const seek = document.querySelector('[data-stage-seek]');
     if (seek && document.activeElement !== seek) {
       seek.max = String(Math.max(1, duration));
       seek.value = String(Math.min(duration, position));
     }
-    const lyricPosition = Math.max(0, position - state.stageOffsetMs / 1000);
+    const lyricPosition = Math.max(0, position - (state.mode === 'host' ? state.stageOffsetMs / 1000 : 0));
     const lyricElements = Array.from(document.querySelectorAll('[data-lyric-index]'));
     const activeLyricIndex = lyricElements.reduce((activeIndex, line, index) => {
       return lyricPosition >= Number(line.dataset.time || 0) ? index : activeIndex;
     }, -1);
     lyricElements.forEach((line, index) => {
       const time = Number(line.dataset.time || 0);
-      const nextTime = Number(line.dataset.lineEnd || lyricElements[index + 1]?.dataset.time || duration);
-      line.classList.toggle('active', lyricPosition >= time && lyricPosition < nextTime);
-      line.classList.toggle('next', lyricPosition < time && index === lyricElements.findIndex((candidate) => Number(candidate.dataset.time || 0) > lyricPosition));
-      if (index === activeLyricIndex && state.room?.nowPlaying?.lines?.[index]) {
+      const nextTime = Number(line.dataset.lineEnd || Math.max(time + 0.8, duration));
+      const wasActive = line.classList.contains('active');
+      const isActive = index === activeLyricIndex;
+      line.classList.toggle('active', isActive);
+      line.classList.toggle('next', index === activeLyricIndex + 1);
+      if ((isActive || wasActive) && current.lines?.[index]) {
         const primary = line.querySelector('.lyric-primary');
-      if (primary && window.KaraokeLyrics?.renderWordFillHtml) {
-          const nextHtml = window.KaraokeLyrics.renderWordFillHtml(state.room.nowPlaying.lines[index], lyricPosition, nextTime, state.room?.madLibs || []);
+        if (primary && window.KaraokeLyrics?.renderWordFillHtml) {
+          const nextHtml = window.KaraokeLyrics.renderWordFillHtml(current.lines[index], lyricPosition, nextTime, state.room?.madLibs || []);
           if (primary.innerHTML !== nextHtml) primary.innerHTML = nextHtml;
         }
       }
@@ -1804,6 +1827,11 @@
       state.playback.lastSyncAt = Date.now();
       sendPlaybackUpdate(true, position);
     }
+  }
+
+  function formatPlaybackTime(seconds) {
+    const wholeSeconds = Math.floor(seconds);
+    return `${Math.floor(wholeSeconds / 60)}:${String(wholeSeconds % 60).padStart(2, '0')}`;
   }
 
   document.querySelectorAll('[data-mode]').forEach((button) => button.addEventListener('click', () => {

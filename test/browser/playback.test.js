@@ -1,0 +1,94 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const test = require('node:test');
+const { chromium } = require('playwright');
+const { createServerInstance } = require('../../server');
+
+function silentWav(seconds) {
+  const sampleRate = 8000;
+  const sampleBytes = sampleRate * seconds * 2;
+  const wav = Buffer.alloc(44 + sampleBytes);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(wav.length - 8, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(sampleRate, 24);
+  wav.writeUInt32LE(sampleRate * 2, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(sampleBytes, 40);
+  return wav;
+}
+
+test('guests follow the Host Stage WAV clock and lyrics through pause, seek, and refresh', { timeout: 45000 }, async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'sundayroom-playback-'));
+  const songsDir = path.join(root, 'songs');
+  await fs.mkdir(songsDir);
+  await Promise.all([
+    fs.writeFile(path.join(songsDir, 'Fixture.wav'), silentWav(30)),
+    fs.writeFile(path.join(songsDir, 'Fixture.lrc'), '[ti:Playback Fixture]\n[00:00.00]First line\n[00:06.00]Second line\n[00:16.00]Third line\n')
+  ]);
+  const instance = createServerInstance({ dataDir: path.join(root, 'data'), songsDir, guestOrigin: '' });
+  t.after(async () => {
+    await instance.close();
+    await fs.rm(root, { recursive: true, force: true });
+  });
+  await new Promise((resolve) => instance.server.listen(0, '127.0.0.1', resolve));
+  const origin = `http://127.0.0.1:${instance.server.address().port}`;
+  const browser = await chromium.launch({
+    executablePath: process.env.SUNDAYROOM_TEST_CHROMIUM || undefined,
+    args: ['--no-proxy-server']
+  });
+
+  try {
+    const host = await browser.newPage();
+    const guest = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const errors = [];
+    for (const page of [host, guest]) {
+      page.setDefaultTimeout(8000);
+      page.on('pageerror', (error) => errors.push(error.message));
+    }
+
+    await host.goto(`${origin}/sing.html?mode=host`, { waitUntil: 'domcontentloaded' });
+    const link = host.getByRole('link', { name: 'open the guest link' });
+    const room = new URL(await link.getAttribute('href')).searchParams.get('room');
+    await guest.goto(`${origin}/sing.html?mode=guest&room=${room}`, { waitUntil: 'domcontentloaded' });
+    await guest.getByText(`Guest remote · Room ${room}`, { exact: true }).waitFor();
+    await guest.getByRole('button', { name: 'Request local track', exact: true }).click();
+
+    const guestStage = guest.getByRole('region', { name: 'Now singing' });
+    await guestStage.getByRole('heading', { name: 'Playback Fixture' }).waitFor();
+    assert.equal(await guestStage.locator('audio, video, [data-stage-seek]').count(), 0);
+    await guestStage.locator('.lyric-line.active').filter({ hasText: 'First line' }).waitFor();
+
+    await host.getByRole('button', { name: 'Play local track' }).click();
+    await host.waitForFunction(() => document.getElementById('stageAudio')?.currentTime > 0.1);
+    await guestStage.getByText('Host Stage is playing.', { exact: true }).waitFor();
+    await guestStage.getByText(/0:\d\d \/ 0:30/).waitFor();
+
+    await host.getByRole('button', { name: 'Pause stage' }).click();
+    await guestStage.getByText('Host Stage is paused.', { exact: true }).waitFor();
+    await host.getByRole('slider', { name: 'Seek current track' }).fill('10');
+    await guestStage.locator('.lyric-line.active').filter({ hasText: 'Second line' }).waitFor();
+    await guestStage.getByText('0:10 / 0:30', { exact: true }).waitFor();
+    assert.equal(await host.locator('#stageAudio').evaluate((audio) => audio.currentTime), 10);
+
+    await guest.reload({ waitUntil: 'domcontentloaded' });
+    await guestStage.getByText('0:10 / 0:30', { exact: true }).waitFor();
+    await guestStage.locator('.lyric-line.active').filter({ hasText: 'Second line' }).waitFor();
+
+    await host.getByRole('button', { name: 'Play local track' }).click();
+    await guestStage.getByText('Host Stage is playing.', { exact: true }).waitFor();
+    await guestStage.getByText('0:11 / 0:30', { exact: true }).waitFor();
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});

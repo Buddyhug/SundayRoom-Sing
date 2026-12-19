@@ -111,6 +111,10 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--blue); outl
 .lyric-line { color: #6f7898; font-size: clamp(1rem, 2vw, 1.55rem); line-height: 1.2; transition: color .2s ease, transform .2s ease; }
 .lyric-line.active { color: var(--ink); transform: translateX(8px); }
 .lyric-line.next { color: var(--violet); }
+.guest-stage { margin-bottom: 18px; }
+.guest-stage .lyrics { margin: 16px 0; }
+.guest-stage .lyric-line:not(.active):not(.next) { display: none; }
+.guest-stage .lyric-line.active { transform: none; }
 .lyric-primary { display: block; }
 .k-word { background: linear-gradient(90deg, var(--ink) var(--fill), currentColor var(--fill)); background-clip: text; -webkit-background-clip: text; color: transparent; transition: background .12s linear; }
 .lyric-part { color: var(--pink); display: inline-block; font-size: .65em; font-weight: 800; letter-spacing: .08em; margin-right: 8px; text-transform: uppercase; vertical-align: middle; }

@@ -90,7 +90,7 @@ Build the Android TV debug APK from the repository root with `npm run androidtv:
 
 Run the focused roadmap checks with `npm run test:milestone1` and `npm run test:milestone2`; both commands print the active hierarchical checkpoint before testing. Labels may use as many numeric dot-separated levels as the implementation needs. Milestone 2's focused suite covers the Sing stage, local media, Enhanced LRC, and CD+G paths.
 
-Run `npx playwright install chromium` once, then `npm run test:browser` to check Host Stage guest links over HTTP and HTTPS, room joins, and Encore updates and refresh recovery in both Guest Remotes. The tests start their own servers and use temporary room data.
+Run `npx playwright install chromium` once, then `npm run test:browser` to check guest links over HTTP and HTTPS, Encore updates, and refresh recovery. The suite also uses a generated WAV and timed lyrics to verify that the Sing Guest Remote follows the Host Stage through playback, pause, and seek. The tests start their own servers and use temporary room data.
 
 Build both native debug artifacts and verify their expected output paths with `npm run native:build`. This confirms compilation and packaging only; device, LAN, signing, and hardware acceptance remain separate gates.
 
