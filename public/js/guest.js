@@ -62,6 +62,7 @@
     hdrCode: document.getElementById('hdr-room-code'),
     hdrName: document.getElementById('hdr-guest-name'),
     hdrNowPlaying: document.getElementById('hdr-now-playing'),
+    hdrEncoreStatus: document.getElementById('hdr-encore-status'),
     hdrPoints: document.getElementById('hdr-points'),
     cozyBanner: document.getElementById('cozy-mode-banner'),
     catalogSearch: document.getElementById('catalog-search'),
@@ -156,6 +157,9 @@
     const myAvatar = me?.avatar || profile.avatar || '🎤';
     els.hdrName.textContent = `${myAvatar} ${me ? me.name : profile.displayName || 'Guest'}`;
     els.hdrPoints.textContent = `${me ? me.points : 0} pts`;
+    const encore = roomState.settings?.encore;
+    const encoreStatus = encore?.enabled ? `Encore is on · ${encore.difficulty || 'Normal'}${encore.tapMode ? ' · tap mode' : ''}` : '';
+    if (els.hdrEncoreStatus.textContent !== encoreStatus) els.hdrEncoreStatus.textContent = encoreStatus;
 
     if (roomState.nowPlaying) {
       els.hdrNowPlaying.textContent = `Now: ${roomState.nowPlaying.title} (${roomState.nowPlaying.singerAvatar || '🎤'} ${roomState.nowPlaying.singerName})`;
