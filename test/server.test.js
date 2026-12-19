@@ -1614,9 +1614,12 @@ test('Milestone-one sessions isolate rooms and reject guest privilege escalation
     aliceWs.send(JSON.stringify({ type: 'SET_ENCORE_SETTINGS', enabled: true, difficulty: 'Expert', tapMode: true }));
     assert.match((await guestEncoreErrorP).message, /host/i);
     const encoreStateP = waitForMessage(hostWs, (m) => m.type === 'ROOM_STATE' && m.room.settings?.encore?.enabled === true);
+    const guestEncoreStateP = waitForMessage(aliceWs, (m) => m.type === 'ROOM_STATE' && m.room.settings?.encore?.enabled === true);
     hostWs.send(JSON.stringify({ type: 'SET_ENCORE_SETTINGS', enabled: true, difficulty: 'Expert', tapMode: true }));
     const encoreState = await encoreStateP;
+    const guestEncoreState = await guestEncoreStateP;
     assert.deepEqual(encoreState.room.settings.encore, { enabled: true, difficulty: 'Expert', tapMode: true });
+    assert.deepEqual(guestEncoreState.room.settings.encore, encoreState.room.settings.encore);
 
     const stageWs = new WebSocket(wsUrl);
     sockets.push(stageWs);
