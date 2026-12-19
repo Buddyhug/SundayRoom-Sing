@@ -741,9 +741,16 @@
           ctx.fillRect(0, 0, width, height);
           ctx.strokeStyle = 'rgba(78, 205, 196, .22)';
           for (let row = 1; row < 4; row++) { ctx.beginPath(); ctx.moveTo(0, row * height / 4); ctx.lineTo(width, row * height / 4); ctx.stroke(); }
-          const targetY = Math.max(12, Math.min(height - 12, height - ((targetHz - 150) / 550) * height));
-          ctx.fillStyle = 'rgba(231, 184, 92, .9)';
-          ctx.fillRect(width * .58, targetY - 5, width * .25, 10);
+          const upcoming = (roomState?.nowPlaying?.lines || [])
+            .filter((line) => Number.isFinite(line.time) && line.time >= elapsedSec)
+            .slice(0, 5);
+          upcoming.forEach((line, index) => {
+            const noteHz = line.targetHz || targetHz;
+            const noteY = Math.max(12, Math.min(height - 12, height - ((noteHz - 150) / 550) * height));
+            const noteX = width * (.58 + index * .08);
+            ctx.fillStyle = index === 0 ? 'rgba(231, 184, 92, .95)' : 'rgba(231, 184, 92, .42)';
+            ctx.fillRect(noteX, noteY - 5, width * .06, 10);
+          });
           const singerY = Math.max(12, Math.min(height - 12, height - ((pitch.hz - 150) / 550) * height));
           ctx.fillStyle = hit ? '#4ecdc4' : '#ff6b6b';
           ctx.beginPath(); ctx.arc(width * .58, singerY, 8, 0, Math.PI * 2); ctx.fill();
