@@ -22,10 +22,27 @@ const {
   toPublicTrack
 } = require('../lib/library');
 const { isSafeHttpUrl, isPathInside, isPrivateIp } = require('../lib/downloader');
+const encore = require('../lib/encore');
 
 // Load offline QR module in Node context
 require('../public/js/qr.js');
 const vocalRange = require('../public/js/vocal-range.js');
+
+test('Encore scores measured pitch with difficulty, streak, multiplier, and gold notes', () => {
+  let session = encore.createEncoreSession({ difficulty: 'Expert' });
+  for (let index = 0; index < 12; index++) {
+    const update = encore.applySample(session, { actualHz: 440, targetHz: 440, gold: index === 11 });
+    session = update.session;
+    if (index === 11) assert.equal(update.result.multiplier, 2);
+  }
+  const summary = encore.summarizeEncore(session);
+  assert.equal(summary.accuracy, 100);
+  assert.equal(summary.streak, 12);
+  assert.equal(summary.goldHits, 1);
+  assert.equal(summary.scoringStatus, 'measured');
+  assert.equal(encore.scorePitchSample({ actualHz: 440, targetHz: 440, difficulty: 'Expert' }).hit, true);
+  assert.equal(encore.scorePitchSample({ actualHz: 500, targetHz: 440, difficulty: 'Expert' }).hit, false);
+});
 
 test('vocal range accepts clear pitch samples and labels the result as observed', () => {
   let range = vocalRange.empty();
