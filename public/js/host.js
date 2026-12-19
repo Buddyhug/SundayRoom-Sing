@@ -728,7 +728,7 @@
         const ratio = Math.abs(Math.log2(pitch.hz / targetHz));
         const hit = ratio < 0.22;
         els.pitchTargetZone.classList.toggle('locked', hit);
-        if (encoreSettings.enabled && !encoreSettings.tapMode && window.SundayRoomEncore && playing && (Date.now() - lastEncoreSampleAt >= 150)) {
+        if (encoreSettings.enabled && !encoreSettings.tapMode && window.SundayRoomEncore && playing && activeLine && (Date.now() - lastEncoreSampleAt >= 150)) {
           lastEncoreSampleAt = Date.now();
           encoreSession = window.SundayRoomEncore.sample(encoreSession, pitch.hz, targetHz, Boolean(activeLine?.gold || activeLine?.goldNote || activeLine?.doublePoints));
           const encoreLive = document.getElementById('encore-live-score');
@@ -1741,6 +1741,7 @@
   document.getElementById('encore-note-lane')?.addEventListener('click', () => {
     if (!encoreSettings.enabled || !encoreSettings.tapMode || !playing || !window.SundayRoomEncore) return;
     const activeLine = roomState?.nowPlaying?.lines?.[lastActiveLineIdx];
+    if (!activeLine) return;
     const targetHz = activeLine?.targetHz || 392;
     encoreSession = window.SundayRoomEncore.sample(encoreSession, targetHz, targetHz, Boolean(activeLine?.gold || activeLine?.goldNote || activeLine?.doublePoints));
     const live = document.getElementById('encore-live-score');
