@@ -267,6 +267,15 @@
 
   function renderRoomState() {
     if (!roomState) return;
+    if (roomState.settings?.encore && window.SundayRoomEncore) {
+      encoreSettings = window.SundayRoomEncore.save({
+        ...encoreSettings,
+        enabled: roomState.settings.encore.enabled === true,
+        difficulty: roomState.settings.encore.difficulty || 'Normal',
+        tapMode: roomState.settings.encore.tapMode === true
+      });
+      renderEncoreControls();
+    }
     document.documentElement.setAttribute('data-vibe', roomState.vibe || 'gold');
     els.vibeSelect.value = roomState.vibe || 'gold';
     updateQr(roomState.code);
