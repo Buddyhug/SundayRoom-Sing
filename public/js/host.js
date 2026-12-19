@@ -10,7 +10,7 @@
   let giftState = { enabled: false, revealed: false, honoreeName: '', welcome: '', dedication: '', secretQueue: [] };
   let catalog = [];
   let localLibrary = [];
-  let lanIp = window.location.hostname;
+  let guestLinkConfig = {};
   let loadedBackingFile = null;
   let activeLocalLibraryId = null;
 
@@ -211,12 +211,7 @@
   let serverHttpsPort = 3443;
 
   function updateQr(code) {
-    const isHttps = window.location.protocol === 'https:';
-    const guestPort = isHttps ? ':3000' : (window.location.port ? `:${window.location.port}` : '');
-    const hostForQr = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') && lanIp
-      ? lanIp
-      : window.location.hostname;
-    const joinUrl = `http://${hostForQr}${guestPort}/guest.html?room=${encodeURIComponent(code)}`;
+    const joinUrl = window.SundayRoomGuestLink(code, guestLinkConfig);
     els.roomCode.textContent = code;
     els.qrCodeText.textContent = code;
     els.qrUrl.textContent = joinUrl;
@@ -2190,7 +2185,7 @@
   // Bootstrap LAN IP + HTTPS port + yt-dlp status + Hall of Fame + WS + render loop
   loadAudioTimingSettings();
   fetch('/api/health').then((r) => r.json()).then((d) => {
-    if (d.lanIp) lanIp = d.lanIp;
+    guestLinkConfig = { lanIp: d.lanIp, guestOrigin: d.guestOrigin };
     if (d.httpsPort) serverHttpsPort = d.httpsPort;
     updateSecureContextBanner();
     if (roomState) updateQr(roomState.code);

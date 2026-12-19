@@ -15,27 +15,24 @@ if ([string]::IsNullOrWhiteSpace($RoomCode)) {
   throw 'Pass the active SundayRoom room code as -RoomCode.'
 }
 
+$Serial = @($Serial | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ } | Select-Object -Unique)
+if ($Serial.Count -ne 2) {
+  throw 'Select two distinct devices with -Serial PHONE_SERIAL,SHIELD_SERIAL.'
+}
+
 $adb = Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe'
 if (-not (Test-Path -LiteralPath $adb)) {
   throw "ADB was not found at $adb. Install Android platform-tools first."
 }
 
-$Serial = @($Serial | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ } | Select-Object -Unique)
 $inventory = & $adb devices -l
 if ($LASTEXITCODE -ne 0) { throw 'ADB could not list connected devices.' }
 $connected = @($inventory | ForEach-Object {
   if ($_ -match '^(\S+)\s+device(?:\s|$)') { $Matches[1] }
 })
-$devices = $connected
-if ($Serial.Count -gt 0) {
-  $missing = @($Serial | Where-Object { $connected -cnotcontains $_ })
-  if ($missing.Count -gt 0) {
-    throw "Requested Android target(s) are not connected and authorized: $($missing -join ', ')."
-  }
-  $devices = $Serial
-}
-if ($devices.Count -lt 2) {
-  throw "LAN acceptance needs at least two distinct Android targets. Found $($devices.Count)."
+$missing = @($Serial | Where-Object { $connected -cnotcontains $_ })
+if ($missing.Count -gt 0) {
+  throw "Requested Android target(s) are not connected and authorized: $($missing -join ', ')."
 }
 
 function Get-TargetKind([string]$device) {
@@ -43,14 +40,15 @@ function Get-TargetKind([string]$device) {
 
   $properties = & $adb -s $device shell getprop
   if ($LASTEXITCODE -ne 0) { return 'unidentified' }
-  if ($properties -match '^\[ro\.(kernel|boot)\.qemu\]: \[1\]') { return 'emulator' }
+  if ($properties -match '^\[ro\.(kernel|boot)\.qemu\]: \[1\]' -or
+      $properties -match '^\[ro\.hardware\]: \[(goldfish|ranchu|cutf[^\]]*)\]') { return 'emulator' }
   if (-not ($properties -match '^\[ro\.product\.model\]: \[[^\]]+\]')) { return 'unidentified' }
 
   $features = & $adb -s $device shell pm list features
   if ($LASTEXITCODE -ne 0) { return 'unidentified' }
   if ($features -match '^feature:android\.(software\.leanback(?:_only)?|hardware\.type\.television)\s*$' -or
       $properties -match '^\[ro\.product\.(model|device)\]: \[[^\]]*(SHIELD|mdarcy)') {
-    return 'shield-or-tv'
+    return 'physical-shield-or-tv'
   }
   if ($features -match '^feature:android\.hardware\.type\.(watch|automotive|embedded|pc|vr)\s*$') {
     return 'other-android'
@@ -59,7 +57,7 @@ function Get-TargetKind([string]$device) {
   return 'unidentified'
 }
 
-$targets = @($devices | ForEach-Object {
+$targets = @($Serial | ForEach-Object {
   [pscustomobject]@{ Serial = $_; Kind = Get-TargetKind $_ }
 })
 Write-Output 'Selected Android targets:'
@@ -69,6 +67,9 @@ foreach ($target in $targets) {
 
 if ($targets.Kind -notcontains 'physical-phone-or-tablet') {
   throw 'LAN acceptance needs a separate physical phone or tablet. Connect a phone/tablet with USB debugging enabled, accept its RSA prompt, then rerun with -Serial PHONE_SERIAL,SHIELD_SERIAL.'
+}
+if ($targets.Kind -notcontains 'physical-shield-or-tv') {
+  throw 'LAN acceptance needs a physical Shield or Android TV. Connect the TV target with ADB enabled, then rerun with -Serial PHONE_SERIAL,SHIELD_SERIAL.'
 }
 
 & node (Join-Path $PSScriptRoot 'check-sundayroom-health.mjs') $BaseUrl $RoomCode

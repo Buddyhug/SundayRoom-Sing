@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test test/*.test.js",
+    "test:browser": "node --test test/browser/*.test.js",
     "test:milestone1": "node --test --test-name-pattern=Milestone-one test/*.test.js",
     "test:milestone2": "node --test --test-name-pattern=\"Sing Stage|Enhanced LRC|Classic karaoke|Local songs\" test/*.test.js",
     "roadmap:checkpoint": "node scripts/roadmap-checkpoint.mjs",
@@ -34,5 +35,8 @@
   "dependencies": {
     "express": "^4.21.1",
     "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1"
   }
 }

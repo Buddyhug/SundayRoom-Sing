@@ -1518,6 +1518,15 @@ function privateGiftState(room) {
 }
 
 function createServerInstance(options = {}) {
+  const configuredGuestOrigin = options.guestOrigin ?? process.env.SUNDAYROOM_GUEST_ORIGIN;
+  let guestOrigin = null;
+  if (configuredGuestOrigin) {
+    const url = URL.canParse(configuredGuestOrigin) ? new URL(configuredGuestOrigin) : null;
+    if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.href !== `${url.origin}/`) {
+      throw new Error('SUNDAYROOM_GUEST_ORIGIN must be an HTTP or HTTPS origin, for example http://192.168.1.234:3100');
+    }
+    guestOrigin = url.origin;
+  }
   const dataDir = options.dataDir || path.join(__dirname, 'data');
   const roomsFile = path.join(dataDir, 'rooms.json');
   const profilesFile = path.join(dataDir, 'profiles.json');
@@ -1775,6 +1784,7 @@ function createServerInstance(options = {}) {
       activeRooms: state.rooms.size,
       uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
       lanIp: getLanIp(),
+      guestOrigin,
       hostname: os.hostname(),
       mdnsHost: 'karaoke.local',
       httpsPort: activeHttpsPort,

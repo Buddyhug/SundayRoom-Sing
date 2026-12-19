@@ -55,6 +55,7 @@
   let toastTimer = null;
   let syncTestContext = null;
   let connectionAttempt = 0;
+  let guestLinkConfig = {};
   const phoneAudioPeers = new Map();
   let stageCdgPlayer = null;
   let stageCdgCanvas = null;
@@ -498,7 +499,16 @@
   function roomCodeCard() {
     const code = state.room?.code || state.code;
     if (!code) return `<div class="muted-box">Create a room to reveal the join code and QR.</div>`;
-    return `<div class="room-card"><div><div class="eyebrow">Join this room</div><div class="room-code">${escapeHtml(code)}</div><div class="room-note">Scan the QR or enter the code at <strong>${escapeHtml(window.location.host)}/sing.html?mode=guest</strong>. Room codes discover rooms; signed sessions control them.</div><div class="stage-controls"><button class="ghost-button" data-action="copy-link">Copy guest link</button><a class="ghost-button" href="/music.html">Music Server</a><button class="ghost-button" data-action="reset-host">New room</button></div></div><div class="qr-wrap"><canvas id="qrCanvas" width="150" height="150" aria-label="Guest join QR code"></canvas></div></div>`;
+    const joinUrl = escapeHtml(window.SundayRoomGuestLink(code, guestLinkConfig, true));
+    return `<div class="room-card"><div><div class="eyebrow">Join this room</div><div class="room-code">${escapeHtml(code)}</div><div class="room-note">Scan the QR or <a data-guest-join-link href="${joinUrl}">open the guest link</a>.</div><div class="stage-controls"><button class="ghost-button" data-action="copy-link">Copy guest link</button><a class="ghost-button" href="/music.html">Music Server</a><button class="ghost-button" data-action="reset-host">New room</button></div></div><div class="qr-wrap"><canvas id="qrCanvas" width="150" height="150" aria-label="Guest join QR code"></canvas></div></div>`;
+  }
+
+  function updateGuestJoinLink() {
+    const link = document.querySelector('[data-guest-join-link]');
+    if (!link) return;
+    link.href = window.SundayRoomGuestLink(state.room?.code || state.code, guestLinkConfig, true);
+    const canvas = document.getElementById('qrCanvas');
+    if (canvas) window.KaraokeQR?.renderQRCode(canvas, link.href, { pixelSize: 150 });
   }
 
   function phoneMicMarkup() {
@@ -689,10 +699,7 @@
       soundcheckDevicesLoaded = true;
       refreshHostSoundcheckDevices();
     }
-    if (state.mode === 'host' && state.room?.code && window.KaraokeQR) {
-      const canvas = document.getElementById('qrCanvas');
-      if (canvas) window.KaraokeQR.renderQRCode(canvas, `${window.location.origin}/sing.html?mode=guest&room=${encodeURIComponent(state.room.code)}`, { pixelSize: 150 });
-    }
+    if (state.mode === 'host' && state.room?.code) updateGuestJoinLink();
     screen.querySelectorAll('[data-action]').forEach((element) => element.addEventListener('click', handleAction));
     screen.querySelectorAll('[data-form="join"]').forEach((form) => form.addEventListener('submit', handleJoin));
     screen.querySelectorAll('[data-form="profile"]').forEach((form) => form.addEventListener('submit', handleProfileSave));
@@ -1628,8 +1635,9 @@
     if (action === 'toggle-crowd') send({ type: 'TOGGLE_CROWD_EVENTS', enabled: state.room?.settings?.crowdEventsEnabled === false });
     if (action === 'rescan') fetch('/api/library/rescan', { method: 'POST', headers: { 'X-SundayRoom-Session': state.token } }).then((response) => { if (!response.ok) throw new Error('rescan failed'); return response.json(); }).then(() => showToast('Host library rescanned.')).catch(() => showToast('Library rescan failed.'));
     if (action === 'copy-link') {
-      const link = `${window.location.origin}/sing.html?mode=guest&room=${encodeURIComponent(state.room?.code || state.code)}`;
-      navigator.clipboard?.writeText(link).then(() => showToast('Guest link copied.')).catch(() => showToast(link));
+      const link = document.querySelector('[data-guest-join-link]')?.href;
+      if (link && navigator.clipboard) navigator.clipboard.writeText(link).then(() => showToast('Guest link copied.')).catch(() => showToast(link));
+      else if (link) showToast(link);
     }
     if (action === 'reset-host') {
       localStorage.removeItem(`${storageKey}host.token`);
@@ -1810,6 +1818,12 @@
   window.addEventListener('pagehide', () => stopHostSoundcheck(true));
   window.setInterval(updateStageClock, 250);
   loadServerCapabilities();
+  if (state.mode === 'host') {
+    fetch('/api/health').then((response) => response.json()).then(({ lanIp, guestOrigin }) => {
+      guestLinkConfig = { lanIp, guestOrigin };
+      updateGuestJoinLink();
+    }).catch(() => {});
+  }
   render();
   connect();
 })();
