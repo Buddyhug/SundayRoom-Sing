@@ -246,6 +246,7 @@
     pitchSamplesHit = 0;
     pitchBins = new Array(8).fill(0);
     pitchBinCounts = new Array(8).fill(0);
+    encoreSession = { score: 0, streak: 0, maxStreak: 0, samples: 0, hits: 0, lastPoints: 0, multiplier: 1, difficulty: encoreSettings.difficulty };
     practiceLoopActive = false;
     document.getElementById('btn-practice-loop').classList.remove('active-toggle');
   }
@@ -954,6 +955,16 @@
     document.getElementById('wrapup-pitch').textContent = hasPitch ? `${wrapup.pitchAccuracy}%` : '—';
     document.getElementById('wrapup-vocal-score').textContent = hasMeasuredVocalScore ? `${wrapup.measuredVocalScore}` : '—';
     document.getElementById('wrapup-hype').textContent = `${wrapup.hype}%`;
+    const encoreResult = document.getElementById('wrapup-encore-result');
+    if (encoreResult) {
+      if (encoreSettings.enabled && encoreSession.samples) {
+        const bestKey = `sundayroom.encore.best.${wrapup.title || 'song'}`;
+        const previous = Number(localStorage.getItem(bestKey) || 0);
+        const best = Math.max(previous, encoreSession.score);
+        localStorage.setItem(bestKey, String(best));
+        encoreResult.textContent = `${encoreSession.score} pts · x${encoreSession.multiplier}${best > previous ? ' · NEW BEST' : ''}`;
+      } else encoreResult.textContent = 'Off';
+    }
     document.getElementById('wrapup-twin-name').textContent = wrapup.vocalTwin?.name || 'Not measured';
     document.getElementById('wrapup-twin-pct').textContent = wrapup.vocalTwin?.matchPct
       ? `${wrapup.vocalTwin.matchPct}% vocal match`
