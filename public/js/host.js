@@ -1747,16 +1747,19 @@
   }
   encoreButton?.addEventListener('click', () => {
     encoreSettings = window.SundayRoomEncore.save({ ...encoreSettings, enabled: !encoreSettings.enabled });
+    sendWs({ type: 'SET_ENCORE_SETTINGS', ...encoreSettings });
     renderEncoreControls();
     toast(encoreSettings.enabled ? `Encore enabled · ${encoreSettings.difficulty}` : 'Traditional karaoke restored');
   });
   encoreDifficulty?.addEventListener('change', (event) => {
     encoreSettings = window.SundayRoomEncore.save({ ...encoreSettings, difficulty: event.target.value });
+    sendWs({ type: 'SET_ENCORE_SETTINGS', ...encoreSettings });
     encoreSession = { score: 0, streak: 0, maxStreak: 0, samples: 0, hits: 0, lastPoints: 0, multiplier: 1, difficulty: encoreSettings.difficulty };
     renderEncoreControls();
   });
   encoreTapMode?.addEventListener('change', (event) => {
     encoreSettings = window.SundayRoomEncore.save({ ...encoreSettings, tapMode: event.target.checked });
+    sendWs({ type: 'SET_ENCORE_SETTINGS', ...encoreSettings });
     renderEncoreControls();
     toast(event.target.checked ? 'Encore tap-to-play enabled' : 'Encore microphone scoring enabled');
   });

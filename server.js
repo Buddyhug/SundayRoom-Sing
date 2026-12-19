@@ -74,7 +74,7 @@ const HOST_ONLY_COMMANDS = new Set([
   'TOGGLE_APPROVAL', 'APPROVE_SONG', 'REJECT_SONG', 'TOGGLE_MC_STYLE',
   'TOGGLE_BLIND_AUDITION', 'SPIN_HOT_POTATO', 'TOGGLE_HOT_POTATO',
   'TOGGLE_ACAPPELLA', 'TOGGLE_SIP', 'TOGGLE_BILINGUAL', 'CLEAR_MADLIBS',
-  'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'SET_GIFT_MODE', 'REVEAL_GIFT', 'ADD_GIFT_SONG', 'CLEAR_GIFT_QUEUE', 'REVEAL_GIFT_QUEUE', 'CALLOUT_PROMPT', 'PLAYBACK_UPDATE'
+  'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'SET_ENCORE_SETTINGS', 'SET_GIFT_MODE', 'REVEAL_GIFT', 'ADD_GIFT_SONG', 'CLEAR_GIFT_QUEUE', 'REVEAL_GIFT_QUEUE', 'CALLOUT_PROMPT', 'PLAYBACK_UPDATE'
 ]);
 
 const WS_MESSAGE_TYPES = new Set([
@@ -84,7 +84,7 @@ const WS_MESSAGE_TYPES = new Set([
   'ADVANCE_SONG', 'SONG_WRAPUP', 'REACTION_BURST', 'SET_VIBE', 'TOGGLE_APPROVAL',
   'APPROVE_SONG', 'REJECT_SONG', 'VOTE_SKIP', 'TOGGLE_MC_STYLE',
   'TOGGLE_BLIND_AUDITION', 'TURN_CHAIR', 'TOGGLE_HOT_POTATO', 'SPIN_HOT_POTATO',
-  'TOGGLE_ACAPPELLA', 'TOGGLE_SIP', 'TOGGLE_BILINGUAL', 'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'SET_GIFT_MODE', 'REVEAL_GIFT', 'ADD_GIFT_SONG', 'CLEAR_GIFT_QUEUE', 'REVEAL_GIFT_QUEUE', 'CROWD_EVENT', 'ROLE_SWAP',
+  'TOGGLE_ACAPPELLA', 'TOGGLE_SIP', 'TOGGLE_BILINGUAL', 'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'SET_ENCORE_SETTINGS', 'SET_GIFT_MODE', 'REVEAL_GIFT', 'ADD_GIFT_SONG', 'CLEAR_GIFT_QUEUE', 'REVEAL_GIFT_QUEUE', 'CROWD_EVENT', 'ROLE_SWAP',
   'BATTLE_VOTE', 'RHYTHM_HIT', 'CHOIR_SWELL', 'SEND_DEDICATION', 'ADD_MADLIB',
   'CLEAR_MADLIBS', 'CALLOUT_PROMPT'
 ]);
@@ -121,6 +121,7 @@ const WS_ACTION_FIELDS = Object.freeze({
   TOGGLE_BILINGUAL: ['enabled'],
   TOGGLE_CROWD_EVENTS: ['enabled'],
   TOGGLE_COZY_MODE: ['enabled'],
+  SET_ENCORE_SETTINGS: ['enabled', 'difficulty', 'tapMode'],
   SET_GIFT_MODE: ['enabled', 'honoreeName', 'welcome', 'dedication'],
   REVEAL_GIFT: [],
   ADD_GIFT_SONG: ['songId', 'libraryId'],
@@ -1276,7 +1277,8 @@ function createRoomState(code) {
       sipCue: false,
       bilingual: true,
       crowdEventsEnabled: true,
-      cozyMode: false
+      cozyMode: false,
+      encore: { enabled: false, difficulty: 'Normal', tapMode: false }
     },
     gift: {
       enabled: false,
@@ -3365,6 +3367,18 @@ function createServerInstance(options = {}) {
             room.hotPotatoHolder = null;
             room.battleVotes = { teamA: 0, teamB: 0 };
           }
+          persistRooms();
+          broadcastRoomState(code);
+          break;
+        }
+
+        case 'SET_ENCORE_SETTINGS': {
+          const difficulty = ['Easy', 'Normal', 'Expert'].includes(msg.difficulty) ? msg.difficulty : 'Normal';
+          room.settings.encore = {
+            enabled: msg.enabled === true,
+            difficulty,
+            tapMode: msg.tapMode === true
+          };
           persistRooms();
           broadcastRoomState(code);
           break;
