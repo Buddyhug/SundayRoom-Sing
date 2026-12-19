@@ -1434,7 +1434,12 @@ function publicRoomState(room) {
       sipCue: settings.sipCue === true,
       bilingual: settings.bilingual !== false,
       crowdEventsEnabled: settings.crowdEventsEnabled !== false,
-      cozyMode: settings.cozyMode === true
+      cozyMode: settings.cozyMode === true,
+      encore: {
+        enabled: settings.encore?.enabled === true,
+        difficulty: ['Easy', 'Normal', 'Expert'].includes(settings.encore?.difficulty) ? settings.encore.difficulty : 'Normal',
+        tapMode: settings.encore?.tapMode === true
+      }
     },
     guests,
     queue: (Array.isArray(room?.queue) ? room.queue : []).slice(0, 500).map(publicQueueItem).filter(Boolean),
