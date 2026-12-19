@@ -965,6 +965,23 @@
           <div class="text-xs text-muted">ACTIVE MAD LIBS SWAPS</div>
           <div id="host-madlibs-list" class="text-xs text-dim mt-sm">None active yet. Guests can submit swaps from their phones.</div>
         </div>
+
+        <div class="panel-sm mt-sm" id="encore-controls">
+          <div class="flex justify-between items-center">
+            <span class="text-xs text-muted">ENCORE · OPTIONAL SCORING</span>
+            <span class="badge" id="encore-status">Traditional</span>
+          </div>
+          <div class="flex gap-xs mt-sm">
+            <select id="encore-difficulty" aria-label="Encore difficulty" style="flex:1;">
+              <option value="Easy">Easy</option>
+              <option value="Normal" selected>Normal</option>
+              <option value="Expert">Expert</option>
+            </select>
+            <button id="btn-toggle-encore" class="btn btn-sm btn-gold">Enable Encore</button>
+          </div>
+          <label class="text-xs text-dim mt-sm" style="display:block;"><input type="checkbox" id="encore-tap-mode" /> Tap-to-play (no microphone)</label>
+          <div class="text-xs text-dim mt-sm" id="encore-help">Encore is opt-in; traditional karaoke remains the default.</div>
+        </div>
       </div>
 
       <!-- TAB: BATTLE & HALL OF FAME -->
@@ -1059,6 +1076,7 @@
   <script src="/js/lyrics-utils.js"></script>
   <script src="/js/cdg-player.js"></script>
   <script src="/js/audio-engine.js"></script>
+  <script src="/js/encore.js"></script>
   <script src="/js/host.js"></script>
 </body>
 </html>

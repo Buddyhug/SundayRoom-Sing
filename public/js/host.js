@@ -35,6 +35,7 @@
   let autoDjEnabled = localStorage.getItem('karaoke_auto_dj_enabled') === 'true';
   let sessionToken = localStorage.getItem('sundayroom.sing.host.token') || '';
   let reconnectEnabled = true;
+  let encoreSettings = window.SundayRoomEncore?.load() || { enabled: false, difficulty: 'Normal', tapMode: false };
 
   // Pitch metrics per song
   let pitchSamplesTotal = 0;
@@ -1654,6 +1655,34 @@
       toast('Webcam unavailable for AR Camera Backdrop');
     }
   });
+
+  const encoreButton = document.getElementById('btn-toggle-encore');
+  const encoreStatus = document.getElementById('encore-status');
+  const encoreDifficulty = document.getElementById('encore-difficulty');
+  const encoreTapMode = document.getElementById('encore-tap-mode');
+  function renderEncoreControls() {
+    if (!encoreButton) return;
+    encoreButton.textContent = encoreSettings.enabled ? 'Disable Encore' : 'Enable Encore';
+    encoreStatus.textContent = encoreSettings.enabled ? `Encore · ${encoreSettings.difficulty}` : 'Traditional';
+    encoreStatus.classList.toggle('badge-gold', encoreSettings.enabled);
+    encoreDifficulty.value = encoreSettings.difficulty;
+    encoreTapMode.checked = encoreSettings.tapMode;
+  }
+  encoreButton?.addEventListener('click', () => {
+    encoreSettings = window.SundayRoomEncore.save({ ...encoreSettings, enabled: !encoreSettings.enabled });
+    renderEncoreControls();
+    toast(encoreSettings.enabled ? `Encore enabled · ${encoreSettings.difficulty}` : 'Traditional karaoke restored');
+  });
+  encoreDifficulty?.addEventListener('change', (event) => {
+    encoreSettings = window.SundayRoomEncore.save({ ...encoreSettings, difficulty: event.target.value });
+    renderEncoreControls();
+  });
+  encoreTapMode?.addEventListener('change', (event) => {
+    encoreSettings = window.SundayRoomEncore.save({ ...encoreSettings, tapMode: event.target.checked });
+    renderEncoreControls();
+    toast(event.target.checked ? 'Encore tap-to-play enabled' : 'Encore microphone scoring enabled');
+  });
+  renderEncoreControls();
 
   // Queue & File Import actions
   document.getElementById('btn-host-add-song').addEventListener('click', () => {
