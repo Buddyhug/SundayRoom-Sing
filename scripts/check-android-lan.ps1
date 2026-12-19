@@ -1,7 +1,8 @@
 param(
   [string]$BaseUrl = '',
   [string]$RoomCode = '',
-  [string[]]$Serial = @()
+  [string[]]$Serial = @(),
+  [string]$AdbPath = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -20,10 +21,11 @@ if ($Serial.Count -ne 2) {
   throw 'Select two distinct devices with -Serial PHONE_SERIAL,SHIELD_SERIAL.'
 }
 
-$adb = Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe'
+$adb = if ($AdbPath) { $AdbPath } else { Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe' }
 if (-not (Test-Path -LiteralPath $adb)) {
-  throw "ADB was not found at $adb. Install Android platform-tools first."
+  throw "ADB was not found at $adb. Install Android platform-tools or pass -AdbPath C:\path\to\adb.exe."
 }
+$adb = (Resolve-Path -LiteralPath $adb).Path
 
 $inventory = & $adb devices -l
 if ($LASTEXITCODE -ne 0) { throw 'ADB could not list connected devices.' }
@@ -64,6 +66,8 @@ Write-Output 'Selected Android targets:'
 foreach ($target in $targets) {
   Write-Output "  $($target.Serial) [$($target.Kind)]"
 }
+
+Write-Output "Using ADB: $adb"
 
 if ($targets.Kind -notcontains 'physical-phone-or-tablet') {
   throw 'LAN acceptance needs a separate physical phone or tablet. Connect a phone/tablet with USB debugging enabled, accept its RSA prompt, then rerun with -Serial PHONE_SERIAL,SHIELD_SERIAL.'
