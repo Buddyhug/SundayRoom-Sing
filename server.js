@@ -22,6 +22,7 @@ const {
 const { extractZipEntry } = require('./lib/zip-read');
 const { createDownloadManager } = require('./lib/downloader');
 const { createSessionManager } = require('./lib/session-auth');
+const { createLyricsSearch } = require('./lib/lyrics-search');
 
 const VERSION = '10.0.0';
 const PERSISTENCE_VERSION = 1;
@@ -102,7 +103,7 @@ const WS_ACTION_FIELDS = Object.freeze({
   START_MEDLEY: ['teamA', 'teamB'],
   IMPORT_PLAYLIST: ['songs'],
   REMOVE_QUEUED_SONG: ['queueId'],
-  PLAYBACK_UPDATE: ['revision', 'isPlaying', 'positionSec'],
+  PLAYBACK_UPDATE: ['revision', 'isPlaying', 'positionSec', 'durationSec'],
   ADVANCE_SONG: ['skipRecord'],
   SONG_WRAPUP: ['score', 'hype', 'pitchAccuracy', 'pitchSamplesTotal', 'pitchSamplesHit', 'heatmap', 'vocalTwin'],
   REACTION_BURST: ['emoji', 'from'],
@@ -239,6 +240,7 @@ function validateWsMessage(msg) {
     ['level', 0, 1, false],
     ['pitchHz', 0, 1400, false],
     ['positionSec', 0, 86400, false],
+    ['durationSec', 0.01, 86400, false],
     ['revision', 0, Number.MAX_SAFE_INTEGER, true],
     ['score', 0, 100, true],
     ['hype', 0, 100, true],
@@ -1518,6 +1520,7 @@ function createServerInstance(options = {}) {
   const enableExperimentalFeatures = options.enableExperimentalFeatures === true;
   const allowUnverifiedScoring = options.allowUnverifiedScoring === true;
   const sessions = createSessionManager({ dataDir });
+  const lyricsSearch = createLyricsSearch({ parseLrc, sanitizeText, fetchImpl: options.lyricsFetch });
   const startedAt = Date.now();
 
   fs.mkdirSync(dataDir, { recursive: true });
@@ -1965,6 +1968,58 @@ function createServerInstance(options = {}) {
       count: localLibrary.tracks.length,
       tracks: getPublicLibraryTracks()
     });
+  });
+
+  function requireLyricsHost(req, res, next) {
+    const session = sessions.verify(req.get('x-sundayroom-session'));
+    const room = session?.role === 'host' && state.rooms.get(session.roomCode);
+    if (!room) return res.status(401).json({ error: 'A host session is required to manage lyrics.' });
+    const track = localLibrary.byId.get(req.params.id);
+    if (!track) return res.status(404).json({ error: 'This song is no longer in the library.' });
+    if (track.hasLrc || track.hasCdg) return res.status(409).json({ error: 'This song already has local lyrics.' });
+    res.set('Cache-Control', 'no-store');
+    res.locals.room = room;
+    next();
+  }
+
+  app.post('/api/library/:id/lyrics/search', requireLyricsHost, async (req, res) => {
+    const { title, artist = '', language = '' } = req.body || {};
+    if (typeof title !== 'string' || !title.trim() || title.length > 120
+      || typeof artist !== 'string' || artist.length > 80 || !['', 'en', 'es', 'fil'].includes(language)) {
+      return res.status(400).json({ error: 'Enter a song title and choose a supported language.' });
+    }
+    try {
+      const results = await lyricsSearch.search(res.locals.room.code, req.params.id, {
+        title: title.trim(), artist: artist.trim(), language
+      });
+      if (!results) return res.status(429).json({ error: 'A search is running. Try again in a moment.' });
+      res.json({ results });
+    } catch {
+      res.status(502).json({ error: 'Could not reach LRCLIB. Check your connection and try again.' });
+    }
+  });
+
+  app.put('/api/library/:id/lyrics', requireLyricsHost, (req, res) => {
+    const room = res.locals.room;
+    const id = req.params.id;
+    const lyrics = lyricsSearch.getSelection(req.body?.key, room.code, id);
+    if (!lyrics) return res.status(400).json({ error: 'This match is unavailable. Search again.' });
+    room.lyricsByTrack ||= {};
+    if (!room.lyricsByTrack[id] && Object.keys(room.lyricsByTrack).length >= 100) {
+      return res.status(409).json({ error: 'This room has 100 saved lyrics. Remove a match before adding another.' });
+    }
+    room.lyricsByTrack[id] = lyrics;
+    persistRooms();
+    broadcastRoomState(room.code);
+    res.sendStatus(204);
+  });
+
+  app.delete('/api/library/:id/lyrics', requireLyricsHost, (req, res) => {
+    const room = res.locals.room;
+    if (room.lyricsByTrack) delete room.lyricsByTrack[req.params.id];
+    persistRooms();
+    broadcastRoomState(room.code);
+    res.sendStatus(204);
   });
 
   // Stream local audio/video (or MP3 extracted from a .zip karaoke bundle) with HTTP Range support
@@ -2433,16 +2488,35 @@ function createServerInstance(options = {}) {
     }
   }
 
+  function roomStateMessage(room) {
+    normalizePlaybackState(room);
+    const snapshot = publicRoomState(room);
+    const library = getPublicLibraryTracks();
+    // Keep matches private to the room. Only send the full text for the
+    // current song, and let a new local sidecar take precedence after a scan.
+    for (const track of [snapshot.nowPlaying, ...snapshot.queue, ...snapshot.pendingQueue, ...library]) {
+      if (!track || track.hasLrc || track.hasCdg) continue;
+      const local = localLibrary.byId.get(track.id);
+      if (!local) continue;
+      const current = track === snapshot.nowPlaying;
+      if (local.hasLrc || local.hasCdg) {
+        Object.assign(track, toPublicTrack(local));
+        continue;
+      }
+      const lyrics = room.lyricsByTrack?.[track.id];
+      if (!Array.isArray(lyrics?.lines)) continue;
+      track.lyricsSource = 'LRCLIB';
+      track.hasLrc = lyrics.lines.length > 0;
+      track.lines = current ? toPublicTrack({ lines: lyrics.lines }).lines : [];
+      if (current && typeof lyrics.plainLyrics === 'string' && lyrics.plainLyrics) track.plainLyrics = lyrics.plainLyrics.slice(0, 32768);
+      if (lyrics.language) track.language = publicText(lyrics.language, 40);
+    }
+    return { type: 'ROOM_STATE', room: snapshot, catalog: CATALOG, library };
+  }
+
   function broadcastRoomState(code) {
     const room = state.rooms.get(code);
-    if (!room) return;
-    normalizePlaybackState(room);
-    broadcastRoom(code, {
-      type: 'ROOM_STATE',
-      room: publicRoomState(room),
-      catalog: CATALOG,
-      library: getPublicLibraryTracks()
-    });
+    if (room) broadcastRoom(code, roomStateMessage(room));
   }
 
   function getOrCreateProfile(guestId, displayName = 'Guest') {
@@ -2756,7 +2830,7 @@ function createServerInstance(options = {}) {
         ws._session = sessions.verify(ws._sessionToken);
         addSocketToRoom(code, ws);
         sendJson(ws, { type: 'SESSION', token: ws._sessionToken, role: 'stage', roomCode: code });
-        sendJson(ws, { type: 'ROOM_STATE', room: publicRoomState(room), catalog: CATALOG, library: getPublicLibraryTracks() });
+        sendJson(ws, roomStateMessage(room));
         return;
       }
 
@@ -3009,6 +3083,9 @@ function createServerInstance(options = {}) {
           if (Number.isInteger(requestedRevision) && requestedRevision !== playback.revision) {
             return sendJson(ws, { type: 'ERROR', message: 'Stale playback revision. Request the latest room state.' });
           }
+          // A file without an LRC starts with an estimated library duration.
+          // Keep the guest lyric clock running past that estimate on long songs.
+          if (room.nowPlaying.isLocalMedia && msg.durationSec) room.nowPlaying.durationSec = msg.durationSec;
           const durationSec = Math.max(0, Number(room.nowPlaying.durationSec || playback.durationSec || 0));
           const requestedPosition = Number(msg.positionSec);
           const positionSec = Number.isFinite(requestedPosition)

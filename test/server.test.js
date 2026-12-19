@@ -1294,6 +1294,155 @@ test('Local songs/ library scanner pairs .lrc, streams Range requests, queues vi
   }
 });
 
+test('Sing Stage lyric search filters English, Spanish and Filipino and limits provider data', async () => {
+  const { createLyricsSearch } = require('../lib/lyrics-search');
+  const requests = [];
+  const search = createLyricsSearch({
+    parseLrc, sanitizeText,
+    fetchImpl: async (url, options) => {
+      requests.push({ url, options });
+      return Response.json([
+        { trackName: 'Morning', artistName: 'Band', plainLyrics: 'We sing in the morning\nWith you and me' },
+        { trackName: 'Mañana', syncedLyrics: '[00:01]Con la luz de la mañana\n[00:09]El día es para ti' },
+        { trackName: 'Umaga', syncedLyrics: '[00:02.20]<b>Ikaw</b> ang aking mahal\n[00:07]Sa puso ko' },
+        { trackName: 'Short', plainLyrics: 'Oh' },
+        { trackName: 'Instrumental', instrumental: true, plainLyrics: 'The sound of the band' },
+        { trackName: 'No lyrics', syncedLyrics: '[ti:Missing]' },
+        { trackName: 'Oversized', plainLyrics: 'x'.repeat(33000) }
+      ]);
+    }
+  });
+  const query = { title: 'Mañana & Umaga?', artist: 'A + B' };
+  const results = await search.search('SONG', 'track1', query);
+  assert.equal(results.length, 4);
+  assert.equal(results[0].timed, true);
+  const { url, options } = requests[0];
+  assert.equal(url.origin, 'https://lrclib.net');
+  assert.deepEqual(Object.fromEntries(url.searchParams), { track_name: query.title, artist_name: query.artist });
+  assert.equal(options.redirect, 'error');
+  assert.equal(options.headers['X-SundayRoom-Session'], undefined);
+  for (const language of ['en', 'es', 'fil']) {
+    const [first, uncertain, ...other] = await search.search('SONG', 'track1', { ...query, language });
+    assert.equal(first.detected, language);
+    assert.equal(uncertain.detected, '');
+    assert.equal(other.length, 0);
+    assert.equal(first.lyrics, undefined);
+    assert.equal(search.getSelection(first.key, 'DIFF', 'track1'), null);
+    assert.equal(search.getSelection(first.key, 'SONG', 'track2'), null);
+    const saved = search.getSelection(first.key, 'SONG', 'track1');
+    if (language === 'en') {
+      assert.equal(saved.lines.length, 0);
+      assert.match(saved.plainLyrics, /morning\nWith/);
+    } else if (language === 'fil') {
+      assert.deepEqual(saved.lines[0], { time: 2.2, part: 'ALL', text: 'Ikaw ang aking mahal' });
+    } else {
+      assert.match(saved.lines[0].text, /mañana/);
+    }
+  }
+});
+
+test('Sing Stage saves missing lyrics for one room without changing playback or local LRC files', async (t) => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sing-lyrics-'));
+  const songsDir = path.join(dataDir, 'songs');
+  fs.mkdirSync(songsDir);
+  for (const name of ['Sunrise', 'Local', 'Other']) {
+    fs.writeFileSync(path.join(songsDir, name + '.wav'), buildTestStereoWav());
+  }
+  fs.writeFileSync(path.join(songsDir, 'Local.lrc'), '[00:01]Local lyrics');
+  let calls = 0;
+  const inst = createServerInstance({
+    dataDir, songsDir,
+    lyricsFetch: async (url) => {
+      calls++;
+      if (url.searchParams.get('track_name') === 'Offline') throw new Error('fixture offline');
+      if (url.searchParams.get('track_name') === 'Missing') return Response.json([]);
+      return Response.json([
+        { trackName: 'Umaga', syncedLyrics: '[00:01]Sa puso ko, ikaw ang mahal\n[03:10]Ikaw ang aking araw' },
+        { trackName: 'Sunrise', plainLyrics: 'A song for you and me' }
+      ]);
+    }
+  });
+  await new Promise((resolve) => inst.server.listen(0, '127.0.0.1', resolve));
+  const origin = '127.0.0.1:' + inst.server.address().port;
+  const clients = [];
+  t.after(async () => {
+    for (const ws of clients) ws.terminate();
+    await inst.close();
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  });
+  async function join(type, code) {
+    const ws = new WebSocket('ws://' + origin);
+    clients.push(ws);
+    await new Promise((resolve) => ws.once('open', resolve));
+    const session = waitForMessage(ws, (m) => m.type === 'SESSION');
+    const snapshot = waitForMessage(ws, (m) => m.type === 'ROOM_STATE');
+    ws.send(JSON.stringify({ type, code }));
+    return { ws, token: (await session).token, snapshot: await snapshot };
+  }
+  const host = await join('HOST_CREATE_ROOM', 'SING');
+  const guest = await join('GUEST_JOIN', 'SING');
+  const other = await join('HOST_CREATE_ROOM', 'ELSE');
+  const id = (title) => host.snapshot.library.find((track) => track.title === title).id;
+  const api = (who, method, body, title = 'Sunrise') => fetch(
+    'http://' + origin + '/api/library/' + id(title) + '/lyrics' + (method === 'POST' ? '/search' : ''),
+    { method, headers: { 'X-SundayRoom-Session': who.token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+  );
+  const query = { title: 'Sunrise', language: 'fil' };
+  assert.equal((await api(guest, 'POST', query)).status, 401);
+  assert.equal((await api(host, 'POST', query, 'Local')).status, 409);
+  assert.equal((await api(host, 'POST', { title: 'Sunrise', language: 'unknown' })).status, 400);
+  assert.equal(calls, 0);
+  assert.equal((await api(host, 'POST', { title: 'Offline' })).status, 502);
+  assert.deepEqual(await (await api(host, 'POST', { title: 'Missing' })).json(), { results: [] });
+  const { results } = await (await api(host, 'POST', query)).json();
+  const choice = { key: results[0].key };
+  assert.equal((await api(guest, 'PUT', choice)).status, 401);
+  assert.equal((await api(other, 'PUT', choice)).status, 400);
+  assert.equal((await api(host, 'PUT', choice, 'Other')).status, 400);
+  const queue = waitForMessage(host.ws, (m) => m.room?.nowPlaying?.id === id('Sunrise'));
+  host.ws.send(JSON.stringify({ type: 'QUEUE_SONG', libraryId: id('Sunrise') }));
+  const queued = await queue;
+  const playing = waitForMessage(host.ws, (m) => m.type === 'PLAYBACK_STATE');
+  host.ws.send(JSON.stringify({ type: 'PLAYBACK_UPDATE', positionSec: 190, durationSec: 225, isPlaying: true }));
+  const { playback } = await playing;
+  assert.equal(playback.isPlaying, true);
+  assert.equal(playback.positionSec, 190);
+
+  const updated = waitForMessage(guest.ws, (m) => m.room?.nowPlaying?.lyricsSource === 'LRCLIB');
+  assert.equal((await api(host, 'PUT', choice)).status, 204);
+  const { room, library } = await updated;
+  assert.deepEqual(room.playback, playback);
+  assert.equal(room.nowPlaying.queueId, queued.room.nowPlaying.queueId);
+  assert.equal(room.nowPlaying.lines[1].time, 190);
+  assert.equal(room.nowPlaying.language, 'Filipino');
+  assert.equal(library.find((song) => song.id === id('Sunrise')).hasLrc, true);
+  assert.equal(room.lyricsByTrack, undefined);
+  const stage = await join('STAGE_JOIN', 'SING');
+  assert.deepEqual(stage.snapshot.room.nowPlaying.lines, room.nowPlaying.lines);
+  const elsewhere = await join('GUEST_JOIN', 'ELSE');
+  assert.ok(elsewhere.snapshot.library.every((track) => !track.lyricsSource));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dataDir, 'rooms.json'))).data.SING.lyricsByTrack[id('Sunrise')].language, 'Filipino');
+  assert.equal(fs.existsSync(path.join(songsDir, 'Sunrise.lrc')), false);
+
+  const english = await (await api(host, 'POST', { ...query, language: 'en' })).json();
+  const plain = waitForMessage(guest.ws, (m) => m.room?.nowPlaying?.plainLyrics);
+  assert.equal((await api(host, 'PUT', { key: english.results[0].key })).status, 204);
+  const song = (await plain).room.nowPlaying;
+  assert.equal(song.hasLrc, false);
+  assert.deepEqual(song.lines, []);
+  assert.equal(song.plainLyrics, 'A song for you and me');
+  assert.equal((await api(guest, 'DELETE')).status, 401);
+  const cleared = waitForMessage(guest.ws, (m) => m.room?.nowPlaying && !m.room.nowPlaying.lyricsSource);
+  assert.equal((await api(host, 'DELETE')).status, 204);
+  assert.equal((await cleared).room.nowPlaying.plainLyrics, undefined);
+  assert.equal((await api(host, 'PUT', choice)).status, 204);
+  fs.writeFileSync(path.join(songsDir, 'Sunrise.lrc'), '[00:01]New local lyrics');
+  const rescan = waitForMessage(guest.ws, (m) => m.room?.nowPlaying?.lines?.[0]?.text === 'New local lyrics');
+  await fetch('http://' + origin + '/api/library/rescan', { method: 'POST', headers: { 'X-SundayRoom-Session': host.token } });
+  assert.equal((await rescan).room.nowPlaying.lyricsSource, undefined);
+  assert.equal((await api(host, 'PUT', choice)).status, 409);
+});
+
 test('Enhanced LRC word timestamps and renderWordFillHtml sweep words smoothly with Mad Libs', () => {
   const sample = fs.readFileSync(path.join(__dirname, '..', 'sample-lyrics', 'party-anthem.lrc'), 'utf8');
   const parsed = parseLrc(sample);

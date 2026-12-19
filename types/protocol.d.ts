@@ -87,7 +87,7 @@ export type ClientMessage =
   | (ClientMessageBase & { type: 'START_MEDLEY'; teamA?: string; teamB?: string })
   | (ClientMessageBase & { type: 'IMPORT_PLAYLIST'; songs: PlaylistSongRequest[] })
   | (ClientMessageBase & { type: 'REMOVE_QUEUED_SONG'; queueId: string })
-  | (ClientMessageBase & { type: 'PLAYBACK_UPDATE'; revision?: number; isPlaying?: boolean; positionSec?: number })
+  | (ClientMessageBase & { type: 'PLAYBACK_UPDATE'; revision?: number; isPlaying?: boolean; positionSec?: number; durationSec?: number })
   | (ClientMessageBase & { type: 'ADVANCE_SONG'; skipRecord?: boolean })
   | (ClientMessageBase & { type: 'SONG_WRAPUP'; score?: number; hype?: number; pitchAccuracy?: number; pitchSamplesTotal?: number; pitchSamplesHit?: number; heatmap?: Array<number | null>; vocalTwin?: { name?: string; matchPct?: number } | null })
   | (ClientMessageBase & { type: 'REACTION_BURST'; emoji?: string; from?: string })
@@ -137,7 +137,7 @@ export type CrowdEventType =
 export interface LyricLine {
   time: number;
   part: DuetPart;
-  targetHz: number;
+  targetHz?: number;
   text: string;
   words?: LyricWord[];
   phonetic?: string;
@@ -155,6 +155,8 @@ export interface CatalogSong {
   duetFriendly: boolean;
   bilingual: boolean;
   language?: string;
+  lyricsSource?: 'LRCLIB';
+  plainLyrics?: string;
   difficulty?: string;
   lines: LyricLine[];
 }

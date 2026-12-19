@@ -33,7 +33,7 @@
     remoteMic: null,
     stageOutputProfile: localStorage.getItem('karaoke_audio_output_profile') === 'network' ? 'network' : 'direct',
     stageOffsetMs: Number.isFinite(Number(localStorage.getItem('karaoke_lyric_offset_ms'))) ? Math.max(-1500, Math.min(1500, Number(localStorage.getItem('karaoke_lyric_offset_ms')))) : 0,
-    stageTempo: Number.isFinite(Number(localStorage.getItem('karaoke_stage_tempo'))) ? Math.max(0.75, Math.min(1.25, Number(localStorage.getItem('karaoke_stage_tempo')))) : 1,
+    stageTempo: Math.max(0.75, Math.min(1.25, Number(localStorage.getItem('karaoke_stage_tempo')) || 1)),
     soundcheck: {
       active: false,
       status: 'Mic monitoring is muted by default.',
@@ -62,6 +62,9 @@
   let stageCdgBuffer = null;
   let stageCdgBufferKey = '';
   let hostAudioEngine = null;
+  let vocalMix = null;
+  const savedLevel = Number(localStorage.getItem(storageKey + 'host.vocalLevel') ?? 100);
+  let vocalLevel = Number.isFinite(savedLevel) ? Math.min(150, Math.max(0, savedLevel)) : 100;
   let hostSoundcheckTimer = null;
   let soundcheckDevicesLoaded = false;
   let soundcheckDeviceListenerBound = false;
@@ -309,12 +312,18 @@
     connect();
   });
 
+  function lyricsButton(song) {
+    if (state.mode !== 'host' || !isLocalTrack(song) || song.hasCdg || (song.hasLrc && !song.lyricsSource)) return '';
+    return `<button type="button" class="ghost-button" data-action="find-lyrics" data-song-id="${escapeHtml(song.id)}">${song.lyricsSource ? 'Manage lyrics' : 'Find lyrics'}</button>`;
+  }
+
   function songCard(song, actionLabel = 'Request song') {
     const isLibrary = Boolean(song.isLocalMedia || String(song.id || '').startsWith('lib_'));
     const id = escapeHtml(song.id || '');
     const favorite = state.profile?.favorites?.includes(song.id);
     const capabilities = [formatLabel(trackFormat(song))];
     if (song.hasLrc || (!isLibrary && Array.isArray(song.lines) && song.lines.length)) capabilities.push('Timed lyrics');
+    if (song.lyricsSource && !song.hasLrc) capabilities.push('Plain lyrics');
     if (song.duetFriendly) capabilities.push('Duet-ready');
     if (song.bilingual) capabilities.push('Bilingual');
     const capabilityMarkup = capabilities.map((capability) => `<span class="song-capability">${escapeHtml(capability)}</span>`).join('');
@@ -332,6 +341,7 @@
       <div class="song-meta">${isLibrary ? 'Authorized local media' : 'Demo lyric fixture'} · ${escapeHtml(song.language || song.genre || 'Sing')}</div>
       <div class="song-capabilities" aria-label="Track capabilities">${capabilityMarkup}</div>
       ${queueControls}
+      ${lyricsButton(song)}
     </article>`;
   }
 
@@ -574,10 +584,67 @@
     return `<div class="sync-controls"><label class="field-label">Output path<select data-stage-output-profile><option value="direct" ${!networkPath ? 'selected' : ''}>Direct / wired / HDMI</option><option value="network" ${networkPath ? 'selected' : ''}>Sonos / network speaker</option></select></label><label class="field-label">Lyric offset <span class="range-value" data-stage-offset-value>${state.stageOffsetMs >= 0 ? '+' : ''}${state.stageOffsetMs}ms</span><input data-stage-offset type="range" min="-1500" max="1500" step="50" value="${state.stageOffsetMs}" /></label><label class="field-label">Playback speed <span class="range-value" data-stage-tempo-value>${state.stageTempo.toFixed(2)}×</span><input data-stage-tempo type="range" min="0.75" max="1.25" step="0.05" value="${state.stageTempo}" /></label><div class="sync-test-row"><button class="ghost-button" data-action="sync-test" type="button">Play 4-beat sync test</button><span class="small-note" data-sync-test-status>Listen on the actual output, then tune the offset manually.</span></div><div class="small-note">Positive values delay lyrics relative to the room clock. Network speaker buffering is variable, so use the 4-beat test and tune this manually. Keep live mic monitoring local or off on Sonos.</div><div class="small-note">Playback speed affects authorized local media only. This browser path does not claim imported-track pitch shifting.</div></div>`;
   }
 
+  function vocalControls(current) {
+    const allowStems = state.serverCapabilities?.capabilities?.stemSeparation && !current.hasCdg;
+    return `<div class="vocal-controls">
+      <label class="field-label" for="vocalLevel">Recorded vocals</label>
+      <input id="vocalLevel" type="range" min="0" max="150" step="1" value="${vocalLevel}" aria-describedby="vocalHint" />
+      <output for="vocalLevel" class="range-value">${vocalLevel}%</output>
+      <button type="button" class="ghost-button" data-action="reset-vocals">Reset</button>
+      <div class="small-note" id="vocalHint" role="status"></div>
+      ${allowStems ? '<button type="button" class="ghost-button" data-action="separate-vocals">Separate stems</button>' : ''}
+    </div>`;
+  }
+
+  function updateVocalControls() {
+    const slider = screen.querySelector('#vocalLevel');
+    if (!slider) return;
+    const enabled = Boolean((window.AudioContext || window.webkitAudioContext) && window.StageVocalMix);
+    slider.disabled = !enabled;
+    slider.value = String(vocalLevel);
+    slider.setAttribute('aria-valuetext', vocalLevel + '%');
+    screen.querySelector('output[for="vocalLevel"]').textContent = vocalLevel + '%';
+    screen.querySelector('[data-action="reset-vocals"]').disabled = !enabled;
+    const button = screen.querySelector('[data-action="separate-vocals"]');
+    if (button) {
+      button.disabled = !enabled;
+      button.textContent = vocalMix?.job ? 'Cancel separation' : vocalMix?.stems ? 'Use original track' : 'Separate stems';
+    }
+    let hint = 'Stereo mix · Adjusts centered vocals and may affect other instruments. 100% restores the original mix.';
+    if (!enabled) hint = 'Vocal adjustment requires Web Audio in this browser.';
+    else if (vocalMix?.error) hint = vocalMix.error;
+    else if (vocalMix?.job) hint = 'Separating vocals locally… You can keep playing.';
+    else if (vocalMix?.stems) hint = vocalMix.stems.engine === 'demucs'
+      ? 'Demucs · Only the vocal track changes. Set to 0% for instrumental playback.'
+      : 'Mid-side separation · Centered instruments may also change.';
+    screen.querySelector('#vocalHint').textContent = hint;
+  }
+
+  function enableVocalMix() {
+    try {
+      const context = getHostAudioEngine().ensureContext();
+      if (!vocalMix) vocalMix = new window.StageVocalMix(document.getElementById('stageAudio'), context);
+      vocalMix.setLevel(vocalLevel);
+      return true;
+    } catch {
+      vocalLevel = 100;
+      updateVocalControls();
+      showToast('Vocal adjustment is unavailable. Playing the original mix.');
+      return false;
+    }
+  }
+
+  function changeVocalLevel(percent) {
+    vocalLevel = Math.min(150, Math.max(0, percent));
+    if (enableVocalMix()) localStorage.setItem(storageKey + 'host.vocalLevel', String(vocalLevel));
+    updateVocalControls();
+  }
+
   function currentStage() {
     const current = state.room?.nowPlaying;
     if (!current) return `<div class="stage-content"><div class="eyebrow">Stage ready</div><h2 class="stage-title">Choose a song and make the room yours.</h2><p class="stage-artist">The host stage is the only playback authority in this first build.</p><div class="muted-box section-gap">No song is playing. Local media plays from the host PC; catalog cards are clearly marked demo lyric fixtures.</div></div>`;
-    const lines = Array.isArray(current.lines) ? current.lines : [];
+    const missingLyrics = isLocalTrack(current) && !current.hasLrc && !current.hasCdg && !current.plainLyrics;
+    const lines = !missingLyrics && Array.isArray(current.lines) ? current.lines : [];
     const showBilingual = state.room?.settings?.bilingual !== false;
     const lyricMarkup = lines.length ? lines.map((line, index) => {
       const lineStart = Number(line.time) || 0;
@@ -589,7 +656,13 @@
       const phonetic = showBilingual && line.phonetic ? `<span class="lyric-annotation lyric-phonetic">${escapeHtml(line.phonetic)}</span>` : '';
       const translation = showBilingual && line.translation ? `<span class="lyric-annotation lyric-translation">${escapeHtml(line.translation)}</span>` : '';
       return `<div class="lyric-line ${index === 0 ? 'active' : index === 1 ? 'next' : ''}" data-lyric-index="${index}" data-time="${lineStart}" data-line-end="${lineEnd}">${part}<span class="lyric-primary">${lyricText}</span>${phonetic}${translation}</div>`;
-    }).join('') : '<div class="muted-box">This track has no synchronized lyrics yet.</div>';
+    }).join('') : current.plainLyrics
+      ? `<div class="plain-lyrics" tabindex="0">${escapeHtml(current.plainLyrics)}</div>`
+      : '<div class="muted-box">No lyrics for this song yet.</div>';
+    const findLyrics = lyricsButton(current);
+    const lyricTools = current.lyricsSource || findLyrics
+      ? `<div class="lyric-tools"><span class="small-note">${current.lyricsSource ? 'LRCLIB · ' + (current.hasLrc ? 'Synced lyrics' : 'Plain text · Scroll to follow along') : 'English · Español · Filipino'}</span>${findLyrics}</div>`
+      : '';
     const isHostStage = state.mode === 'host';
     const isLocal = isLocalTrack(current);
     const isVideo = isVideoTrack(current);
@@ -611,9 +684,9 @@
       ? `<label class="field-label stage-seek-label">Seek track <input data-stage-seek type="range" min="0" max="${Math.max(1, Number(current.durationSec || 1))}" step="0.1" value="${Math.max(0, Number(state.room?.playback?.positionSec || 0))}" aria-label="Seek current track" /></label>`
       : '';
     const stageControls = isHostStage
-      ? `<div class="stage-controls"><button class="primary-button" data-action="toggle-stage">${isPlaying ? 'Pause stage' : (isLocal ? (isVideo ? 'Play local video' : 'Play local track') : 'Start demo lyric clock')}</button><button class="ghost-button" data-action="finish-stage">End song</button><span class="small-note" data-playback-status>${escapeHtml(playbackStatus)}</span></div>${seekControl}${stageSyncMarkup()}`
-      : `<div class="stage-controls"><span class="small-note" data-playback-status>${escapeHtml(playbackStatus)}</span></div><div class="small-note">Playback controls and output calibration stay on the Host Stage.</div>`;
-    return `<div class="stage-content"><div class="eyebrow">Now singing · ${mediaLabel}</div><h2 class="stage-title">${escapeHtml(current.title)}</h2><div class="stage-artist">${escapeHtml(current.artist || 'SundayRoom Sing')} · ${escapeHtml(current.singerName || 'Singer')}${performanceMode}</div>${stageGraphics}${mediaElement}<div class="lyrics" id="lyrics">${lyricMarkup}</div><div class="progress"><span id="stageProgress"></span></div>${stageControls}<div class="stage-media-note">Authorized media stays on the Host Stage; guests receive the synchronized room clock.</div></div>`;
+      ? `<div class="stage-controls"><button class="primary-button" data-action="toggle-stage">${isPlaying ? 'Pause stage' : (isLocal ? (isVideo ? 'Play local video' : 'Play local track') : 'Start demo lyric clock')}</button><button class="ghost-button" data-action="finish-stage">End song</button><span class="small-note" data-playback-status>${escapeHtml(playbackStatus)}</span></div>${seekControl}${isLocal ? vocalControls(current) : ''}${stageSyncMarkup()}`
+      : `<div class="stage-controls"><span class="small-note" data-playback-status>${escapeHtml(playbackStatus)}</span></div>`;
+    return `<div class="stage-content"><div class="eyebrow">Now singing · ${mediaLabel}</div><h2 class="stage-title">${escapeHtml(current.title)}</h2><div class="stage-artist">${escapeHtml(current.artist || 'SundayRoom Sing')} · ${escapeHtml(current.singerName || 'Singer')}${performanceMode}</div>${stageGraphics}${mediaElement}<div class="lyrics" id="lyrics">${lyricMarkup}</div>${lyricTools}<div class="progress"><span id="stageProgress"></span></div>${stageControls}${isHostStage ? '<div class="stage-media-note">Guests follow the lyrics on the room clock.</div>' : ''}</div>`;
   }
 
   function peopleMarkup() {
@@ -659,7 +732,21 @@
     document.querySelectorAll('[data-mode]').forEach((button) => {
       button.setAttribute('aria-selected', button.dataset.mode === state.mode ? 'true' : 'false');
     });
+    // Reuse the bound player and its audio graph on same-song room updates.
+    const current = state.room?.nowPlaying;
+    const keepPlayer = current && state.playback.queueId === current.queueId && state.playback.mediaId === current.id;
+    const player = keepPlayer && document.getElementById('stageAudio');
+    const plainLyrics = screen.querySelector('.plain-lyrics');
+    const plainScroll = plainLyrics?.scrollTop;
     screen.innerHTML = state.mode === 'host' ? hostView() : guestView();
+    if (player) document.getElementById('stageAudio')?.replaceWith(player);
+    if (state.mode === 'guest' && isLocalTrack(current) && (current.hasLrc || current.plainLyrics)) {
+      screen.querySelector('.layout')?.insertAdjacentHTML('beforebegin', `<section class="panel stage guest-stage">${currentStage()}</section>`);
+    }
+    const nextPlainLyrics = screen.querySelector('.plain-lyrics');
+    if (plainScroll && nextPlainLyrics && plainLyrics.textContent === nextPlainLyrics.textContent) {
+      nextPlainLyrics.scrollTop = plainScroll;
+    }
     if (state.room) {
       const targetColumn = state.mode === 'guest'
         ? screen.querySelector('.layout > section')
@@ -718,6 +805,8 @@
       const output = screen.querySelector('[data-stage-offset-value]');
       if (output) output.textContent = `${state.stageOffsetMs >= 0 ? '+' : ''}${state.stageOffsetMs}ms`;
     }));
+    screen.querySelector('#vocalLevel')?.addEventListener('input', (event) => changeVocalLevel(Number(event.target.value)));
+    updateVocalControls();
     screen.querySelectorAll('[data-stage-tempo]').forEach((range) => range.addEventListener('input', () => {
       state.stageTempo = Math.max(0.75, Math.min(1.25, Number(range.value)));
       localStorage.setItem('karaoke_stage_tempo', String(state.stageTempo));
@@ -1136,6 +1225,9 @@
     if (!audio || audio.dataset.bound === 'true') return;
     audio.dataset.bound = 'true';
     audio.playbackRate = state.stageTempo;
+    audio.addEventListener('playing', () => {
+      if (audio.isConnected && vocalLevel !== 100 && !vocalMix) enableVocalMix();
+    });
     audio.addEventListener('loadedmetadata', () => {
       state.playback.mediaError = '';
       updateStageControls();
@@ -1168,6 +1260,8 @@
   }
 
   function resetStageMedia() {
+    vocalMix?.dispose();
+    vocalMix = null;
     const audio = document.getElementById('stageAudio');
     if (audio) {
       audio.pause();
@@ -1238,6 +1332,8 @@
   function sendPlaybackUpdate(isPlaying, positionSec) {
     const playback = state.room?.playback;
     const payload = { type: 'PLAYBACK_UPDATE', isPlaying, positionSec };
+    const duration = document.getElementById('stageAudio')?.duration;
+    if (isLocalTrack(state.room?.nowPlaying) && duration >= 0.01 && duration <= 86400) payload.durationSec = duration;
     if (Number.isInteger(playback?.revision)) payload.revision = playback.revision;
     send(payload);
   }
@@ -1541,7 +1637,9 @@
     if (button) button.textContent = isPlaying
       ? 'Pause stage'
       : (isLocalTrack(current) ? (isVideoTrack(current) ? 'Play local video' : 'Play local track') : 'Start demo lyric clock');
-    if (status) status.textContent = state.playback.mediaError || `${isPlaying ? 'Playback clock live.' : 'Playback paused.'} Scoring is disabled until a real melody reference and measured mic samples are available.`;
+    if (status) status.textContent = state.mode === 'guest'
+      ? `${isPlaying ? 'Playing' : 'Paused'} · Audio and media stay on the Host Stage.`
+      : state.playback.mediaError || `${isPlaying ? 'Playback clock live.' : 'Playback paused.'} Scoring is disabled until a real melody reference and measured mic samples are available.`;
   }
 
   function handleAction(event) {
@@ -1550,6 +1648,20 @@
     const library = event.currentTarget.dataset.library === 'true';
     const requestMode = ['single', 'duet'].includes(event.currentTarget.dataset.mode) ? event.currentTarget.dataset.mode : 'single';
     const singerName = state.mode === 'guest' ? (state.name || 'Singer') : 'Host Stage';
+    if (action === 'find-lyrics' && state.mode === 'host') {
+      const track = state.library.find((item) => item.id === songId);
+      if (track) window.openLyricsSearch(track, state.token, showToast);
+      else showToast('Rescan the library to find this song.');
+      return;
+    }
+    if (action === 'reset-vocals') return changeVocalLevel(100);
+    if (action === 'separate-vocals' && enableVocalMix()) {
+      if (vocalMix.job) vocalMix.cancelJob();
+      else if (vocalMix.stems) vocalMix.clearStems();
+      else vocalMix.separate(state.room.nowPlaying.id, state.token, updateVocalControls);
+      updateVocalControls();
+      return;
+    }
     if (action === 'youtube-search') { searchModernYouTube(); return; }
     if (action === 'youtube-download') { downloadModernYouTube(event.currentTarget.dataset.youtubeUrl); return; }
     if (action.startsWith('gift-')) {
@@ -1630,6 +1742,7 @@
       navigator.clipboard?.writeText(link).then(() => showToast('Guest link copied.')).catch(() => showToast(link));
     }
     if (action === 'reset-host') {
+      resetStageMedia();
       localStorage.removeItem(`${storageKey}host.token`);
       localStorage.removeItem(`${storageKey}host.code`);
       state.token = '';
@@ -1716,6 +1829,7 @@
         state.playback.demo = false;
         state.playback.mediaError = '';
         if (nextPlaying) {
+          if (vocalLevel !== 100 || vocalMix) enableVocalMix();
           const playPromise = audio.play();
           if (playPromise && typeof playPromise.then === 'function') {
             playPromise.then(() => {
@@ -1776,14 +1890,19 @@
     const activeLyricIndex = lyricElements.reduce((activeIndex, line, index) => {
       return lyricPosition >= Number(line.dataset.time || 0) ? index : activeIndex;
     }, -1);
+    const container = document.getElementById('lyrics');
+    if (container && container.dataset.active !== String(activeLyricIndex)) {
+      container.dataset.active = String(activeLyricIndex);
+      const line = lyricElements[activeLyricIndex];
+      container.scrollTop = line ? line.offsetTop - container.clientHeight / 3 : 0;
+    }
     lyricElements.forEach((line, index) => {
-      const time = Number(line.dataset.time || 0);
-      const nextTime = Number(line.dataset.lineEnd || lyricElements[index + 1]?.dataset.time || duration);
-      line.classList.toggle('active', lyricPosition >= time && lyricPosition < nextTime);
-      line.classList.toggle('next', lyricPosition < time && index === lyricElements.findIndex((candidate) => Number(candidate.dataset.time || 0) > lyricPosition));
+      const nextTime = index === lyricElements.length - 1 ? duration : Number(line.dataset.lineEnd);
+      line.classList.toggle('active', index === activeLyricIndex && lyricPosition < nextTime);
+      line.classList.toggle('next', index === activeLyricIndex + 1);
       if (index === activeLyricIndex && state.room?.nowPlaying?.lines?.[index]) {
         const primary = line.querySelector('.lyric-primary');
-      if (primary && window.KaraokeLyrics?.renderWordFillHtml) {
+        if (primary && window.KaraokeLyrics?.renderWordFillHtml) {
           const nextHtml = window.KaraokeLyrics.renderWordFillHtml(state.room.nowPlaying.lines[index], lyricPosition, nextTime, state.room?.madLibs || []);
           if (primary.innerHTML !== nextHtml) primary.innerHTML = nextHtml;
         }
@@ -1805,6 +1924,7 @@
     if (document.visibilityState === 'hidden' && state.phoneMic.active) stopPhoneMic();
   });
   window.addEventListener('pagehide', () => stopPhoneMic());
+  window.addEventListener('pagehide', () => vocalMix?.cancelJob());
   window.addEventListener('pagehide', () => stopHostSoundcheck(true));
   window.setInterval(updateStageClock, 250);
   loadServerCapabilities();
