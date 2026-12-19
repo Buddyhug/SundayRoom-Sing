@@ -136,6 +136,27 @@ test('both Host Stages use the explicit guest-facing origin when configured', { 
   });
 });
 
+test('Party Ready guides the host without claiming audio hardware was verified', { timeout: 30000 }, async (t) => {
+  const { httpPort } = await setup(t);
+  await withBrowser(async (browser) => {
+    const host = await browser.newPage();
+    await host.goto(`http://localhost:${httpPort}/sing.html?mode=host`);
+    const guide = host.locator('.party-ready');
+    await guide.getByRole('heading', { name: 'Check the speaker' }).waitFor();
+    await guide.getByRole('button', { name: 'Continue' }).click();
+    await guide.getByRole('heading', { name: 'Check the microphones' }).waitFor();
+    await guide.getByText(/confirm separately/i).waitFor();
+    await host.getByRole('button', { name: 'Require approval' }).click();
+    await guide.getByRole('heading', { name: 'Check the microphones' }).waitFor();
+    await guide.getByRole('button', { name: 'Continue' }).click();
+    await guide.getByRole('heading', { name: 'Check lyrics during a song' }).waitFor();
+    await guide.getByRole('button', { name: 'Finish checklist' }).click();
+    await guide.getByText(/does not automatically verify/i).waitFor();
+    await guide.getByRole('button', { name: 'Start again' }).click();
+    await guide.getByRole('heading', { name: 'Check the speaker' }).waitFor();
+  });
+});
+
 test('mobile guests recover from an invalid code and follow requests from search to approval', { timeout: 45000 }, async (t) => {
   const { httpPort } = await setup(t);
   const origin = `http://localhost:${httpPort}`;

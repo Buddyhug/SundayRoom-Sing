@@ -46,6 +46,7 @@
     stageTempo: Number.isFinite(Number(localStorage.getItem('karaoke_stage_tempo'))) ? Math.max(0.75, Math.min(1.25, Number(localStorage.getItem('karaoke_stage_tempo')))) : 1,
     soundcheck: {
       active: false,
+      setupStep: 0,
       status: 'Mic monitoring is muted by default.',
       latency: 'Browser latency not measured.',
       micId: localStorage.getItem('karaoke_soundcheck_mic') || '',
@@ -936,6 +937,10 @@
     panel.className = 'panel section-gap';
     panel.id = 'soundcheckPanel';
     panel.innerHTML = '<div class="panel-header"><div><div class="eyebrow">Soundcheck</div><h2>Host audio</h2></div><span class="pill" data-soundcheck-badge>Muted / idle</span></div><div class="small-note">Measured microphone level and pitch only. Monitoring stays muted to prevent feedback.</div><div class="sync-controls section-gap"><label class="field-label">Mic 1 input<select data-soundcheck-mic1 aria-label="Soundcheck microphone 1"></select></label><label class="field-label">Mic 2 input<select data-soundcheck-mic2 aria-label="Soundcheck microphone 2"></select></label><label class="field-label">Output device<select data-soundcheck-output aria-label="Soundcheck output"></select></label></div><div class="stage-controls"><button class="primary-button" data-action="toggle-soundcheck" type="button">Start mic check</button><button class="ghost-button" data-action="refresh-soundcheck-devices" type="button">Refresh devices</button><button class="ghost-button" data-action="measure-latency" type="button">Measure browser latency</button></div><div class="soundcheck-channels section-gap"><div><div class="small-note">Mic 1 level</div><div class="phone-mic-meter"><span data-soundcheck-level></span></div><div class="small-note" data-soundcheck-pitch>Pitch guide waits for a clear note.</div></div><div><div class="small-note">Mic 2 level</div><div class="phone-mic-meter"><span data-soundcheck-level-2></span></div><div class="small-note" data-soundcheck-pitch-2>Mic 2 is optional.</div></div></div><div class="small-note section-gap" data-soundcheck-latency role="status" aria-live="polite">Browser latency not measured.</div><div class="small-note section-gap" data-soundcheck-status role="status" aria-live="polite">Mic monitoring is muted by default.</div><div class="small-note section-gap">Use direct / wired / HDMI for any deliberate monitoring. Network speakers add variable buffering.</div>';
+    const guide = document.createElement('div');
+    guide.className = 'party-ready section-gap';
+    guide.innerHTML = partyReadyMarkup();
+    panel.querySelector('.panel-header')?.after(guide);
     const range1 = document.createElement('div');
     range1.className = 'small-note';
     range1.dataset.soundcheckRange = 'true';
@@ -953,6 +958,18 @@
     resetRangeButton.textContent = 'Reset range snapshots';
     panel.querySelector('[data-action="measure-latency"]')?.after(resetRangeButton);
     aside.appendChild(panel);
+  }
+
+  function partyReadyMarkup() {
+    const step = state.soundcheck.setupStep;
+    const pages = [
+      ['Check the speaker', 'Play four test beats and listen on your actual speaker. The test uses this browser’s default audio output; check your system sound settings if you hear nothing.', '<button class="ghost-button" type="button" data-action="sync-test">Play test beats</button><p class="small-note" data-sync-test-status role="status">Test not played yet.</p>'],
+      ['Check the microphones', 'Choose your inputs below and start the mic check. Speak or sing and look for the level meters to move. Mic 2 is optional.', '<p class="small-note">The meters show input only. Confirm separately that the audience can hear microphones through your mixer or speakers.</p>'],
+      ['Check lyrics during a song', 'Play a song with timed lyrics. If the words are early or late, adjust Lyric offset in the stage controls while listening on your actual speakers.', '<p class="small-note">Network speakers may add variable delay. The beat test alone does not measure lyric synchronization.</p>'],
+      ['Setup checklist complete', 'You can return to any step if something changes. The checklist does not automatically verify your speaker, microphones, or lyric timing.', '<p class="small-note">Ready to continue when you are.</p>']
+    ];
+    const [title, description, extra] = pages[step];
+    return `<div class="eyebrow">Party Ready · ${Math.min(step + 1, 3)} of 3</div><h3 tabindex="-1">${title}</h3><p>${description}</p>${extra}<div class="stage-controls">${step > 0 ? '<button class="ghost-button" type="button" data-action="party-ready-back">Back</button>' : ''}${step < 3 ? `<button class="primary-button" type="button" data-action="party-ready-next">${step === 2 ? 'Finish checklist' : 'Continue'}</button>` : '<button class="ghost-button" type="button" data-action="party-ready-restart">Start again</button>'}</div>`;
   }
 
   function getHostAudioEngine() {
@@ -1416,7 +1433,7 @@
   }
 
   function runSyncTest() {
-    const output = document.querySelector('[data-sync-test-status]');
+    const output = { set textContent(value) { document.querySelectorAll('[data-sync-test-status]').forEach((node) => { node.textContent = value; }); } };
     const AudioContext = window.AudioContext || window.webkitAudioContext;
     if (!AudioContext) {
       if (output) output.textContent = 'Web Audio is unavailable in this browser.';
@@ -1443,9 +1460,9 @@
         oscillator.start(beatAt);
         oscillator.stop(beatAt + 0.22);
       }
-      if (output) output.textContent = 'Test playing. Listen on the actual speaker, then adjust Lyric Offset until the beat and screen agree.';
+      if (output) output.textContent = 'Test playing. Listen on the actual speaker.';
       window.setTimeout(() => {
-        if (output) output.textContent = 'Test complete. Repeat after changing the output path or lyric offset.';
+        if (output) output.textContent = 'Test complete. Adjust lyric timing during a song with timed lyrics.';
       }, 2300);
     }).catch(() => {
       if (output) output.textContent = 'Tap the test again to allow audio playback in this browser.';
@@ -1871,6 +1888,12 @@
     if (action === 'toggle-soundcheck' && state.mode === 'host') {
       if (state.soundcheck.active) stopHostSoundcheck();
       else startHostSoundcheck();
+    }
+    if (state.mode === 'host' && ['party-ready-next', 'party-ready-back', 'party-ready-restart'].includes(action)) {
+      state.soundcheck.setupStep = action === 'party-ready-restart' ? 0 : Math.max(0, Math.min(3, state.soundcheck.setupStep + (action === 'party-ready-next' ? 1 : -1)));
+      render();
+      screen.querySelector('.party-ready h3')?.focus();
+      return;
     }
     if (action === 'refresh-soundcheck-devices' && state.mode === 'host') {
       refreshHostSoundcheckDevices();
