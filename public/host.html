@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/stage.css" />
+  <link rel="stylesheet" href="/css/lyrics-search.css" />
   <style>
     body {
       overflow-x: hidden;
@@ -646,6 +647,7 @@
         <div class="flex items-center justify-between flex-wrap gap-sm">
           <div class="flex items-center gap-xs flex-wrap">
             <button id="btn-play-pause" class="btn btn-gold" title="Shortcut: Space">Play (Space)</button>
+            <button id="btn-find-lyrics" class="btn btn-sm btn-teal hidden">Find lyrics</button>
             <button id="btn-replay-5" class="btn btn-sm">-5s Replay</button>
             <button id="btn-practice-loop" class="btn btn-sm">Practice Loop (6s)</button>
             <button id="btn-next-song" class="btn btn-sm" title="Shortcut: N">Next Song (N)</button>
@@ -914,8 +916,10 @@
             <div class="text-xs text-dim mt-xs">Applies to the built-in synthesized test beat only; imported tracks and stem playback remain unchanged.</div>
           </div>
           <div class="mt-sm">
-            <label for="vocal-assist-slider">Vocal Assist: <span class="mono" id="vocal-assist-label">75%</span></label>
-            <input type="range" id="vocal-assist-slider" min="0" max="100" step="5" value="75" />
+            <label for="vocal-assist-slider">Recorded vocals <span class="mono" id="vocal-assist-label">100%</span></label>
+            <input type="range" id="vocal-assist-slider" min="0" max="150" step="1" value="100" aria-describedby="vocal-assist-hint" />
+            <div class="text-xs text-muted" id="vocal-assist-hint">Affects the vocal stem when available. Stereo adjustment can also change centered instruments.</div>
+            <button type="button" class="btn btn-sm mt-xs" id="btn-reset-vocals">Reset to 100%</button>
           </div>
         </div>
 
@@ -1080,6 +1084,8 @@
 
   <script src="/js/qr.js"></script>
   <script src="/js/lyrics-utils.js"></script>
+  <script src="/js/lyrics-search.js"></script>
+  <script src="/js/vocal-mix.js"></script>
   <script src="/js/cdg-player.js"></script>
   <script src="/js/audio-engine.js"></script>
   <script src="/js/encore.js"></script>

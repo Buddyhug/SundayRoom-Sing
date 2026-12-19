@@ -4,11 +4,12 @@
   // The original element remains the clock for video, lyrics, CD+G and seeking.
   // Never route microphones or master output through the vocal adjustment.
   class StageVocalMix {
-    constructor(media, context) {
+    constructor(media, context, destination = context.destination) {
       this.media = media;
       this.ctx = context;
+      this.destination = destination;
       this.original = context.createGain();
-      this.original.connect(context.destination);
+      this.original.connect(destination);
       this.adjustment = context.createGain();
       this.adjustment.gain.value = 0;
 
@@ -90,7 +91,7 @@
       this.clearStems();
       const output = this.ctx.createGain();
       output.gain.value = 0;
-      output.connect(this.ctx.destination);
+      output.connect(this.destination);
       const vocals = this.ctx.createGain();
       vocals.gain.value = this.level;
       vocals.connect(output);

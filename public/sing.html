@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#080a12" />
   <title>SundayRoom Sing</title>
   <link rel="stylesheet" href="/css/sing.css" />
+  <link rel="stylesheet" href="/css/lyrics-search.css" />
 </head>
 <body>
   <div class="app-shell">
@@ -35,36 +36,7 @@
     </div>
   </section>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <dialog id="lyricsSearch" class="lyrics-search panel" aria-labelledby="lyricsSearchHeading">
-    <div class="panel-header">
-      <div>
-        <div class="eyebrow">LRCLIB</div>
-        <h2 id="lyricsSearchHeading">Find lyrics</h2>
-      </div>
-      <button type="button" class="ghost-button" data-close>Close</button>
-    </div>
-    <form class="form-stack">
-      <div class="lyrics-fields">
-        <label class="field-label">Song title<input name="title" required maxlength="120" autofocus /></label>
-        <label class="field-label">Artist (optional)<input name="artist" maxlength="80" /></label>
-        <label class="field-label">Lyrics language
-          <select name="language">
-            <option value="">All languages</option>
-            <option value="en">English</option>
-            <option value="es">Spanish · Español</option>
-            <option value="fil">Filipino · Tagalog</option>
-          </select>
-        </label>
-      </div>
-      <div class="small-note">Search sends the title and artist to LRCLIB. Check the preview and duration before saving lyrics to this room.</div>
-      <div class="form-row">
-        <button type="submit" class="primary-button">Search lyrics</button>
-        <button type="button" class="danger-button" data-remove hidden>Remove saved lyrics</button>
-      </div>
-    </form>
-    <p class="small-note" role="status"></p>
-    <div class="form-stack" data-results></div>
-  </dialog>
+
   <script src="/js/qr.js"></script>
   <script src="/js/lyrics-utils.js"></script>
   <script src="/js/lyrics-search.js"></script>

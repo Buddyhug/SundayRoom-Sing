@@ -30,6 +30,9 @@
   let practiceLoopStart = 0;
   let lastSongQueueId = null;
   let lastActiveLineIdx = -2;
+  let videoMix = null;
+  let lastLyricSync = 0;
+  let sentPlaying = false;
   let cdgPlayer = null;
   let cdgLoaded = false;
   let autoDjEnabled = localStorage.getItem('karaoke_auto_dj_enabled') === 'true';
@@ -305,6 +308,13 @@
 
     // Now Playing changes
     const np = roomState.nowPlaying;
+    const findLyrics = document.getElementById('btn-find-lyrics');
+    findLyrics.classList.toggle('hidden', !np?.isLocalMedia || np.hasCdg || (np.hasLrc && !np.lyricsSource));
+    findLyrics.textContent = np?.lyricsSource ? 'Manage lyrics' : 'Find lyrics';
+    els.lyricActive.classList.toggle('plain-lyrics', Boolean(np?.plainLyrics));
+    document.getElementById('encore-note-lane')?.classList.toggle('hidden', !encoreSettings.enabled || Boolean(np?.lyricsSource));
+    if (np?.plainLyrics) els.lyricActive.tabIndex = 0;
+    else els.lyricActive.removeAttribute('tabindex');
     if (np && np.queueId !== lastSongQueueId) {
       lastSongQueueId = np.queueId;
       lastActiveLineIdx = -2;
@@ -321,6 +331,7 @@
         stageVideoEl.src = np.mediaUrl;
         stageVideoEl.currentTime = 0;
         stageVideoEl.classList.remove('hidden');
+        updateVideoMix();
         activeLocalLibraryId = null;
         if (playing) stageVideoEl.play().catch(() => {});
       } else {
@@ -642,6 +653,13 @@
         }
       }
 
+      if (np.isLocalMedia && (np.hasLrc || np.plainLyrics) &&
+          (playing !== sentPlaying || (playing && ts - lastLyricSync >= 1000))) {
+        lastLyricSync = ts;
+        sentPlaying = playing;
+        sendWs({ type: 'PLAYBACK_UPDATE', isPlaying: playing, positionSec: elapsedSec, durationSec: duration });
+      }
+
       if (cdgLoaded && cdgPlayer) {
         cdgPlayer.renderToTime(elapsedSec);
       }
@@ -710,6 +728,13 @@
           els.lyricPhonetic.classList.add('hidden');
           els.lyricTranslation.classList.add('hidden');
         }
+      } else if (np.plainLyrics) {
+        lastActiveLineIdx = -1;
+        els.lyricPart.textContent = 'PLAIN LYRICS · SCROLL TO FOLLOW';
+        if (els.lyricActive.textContent !== np.plainLyrics) els.lyricActive.textContent = np.plainLyrics;
+        if (sweepEl) sweepEl.style.width = '0%';
+        els.lyricPhonetic.classList.add('hidden');
+        els.lyricTranslation.classList.add('hidden');
       } else if (lines[0]) {
         lastActiveLineIdx = -1;
         els.lyricPart.className = 'lyric-part-tag part-ALL';
@@ -720,11 +745,12 @@
         els.lyricTranslation.classList.add('hidden');
       }
 
-      els.lyricNext.textContent = nextLine ? `Next: ${nextLine.text}` : 'Final chorus — bring it home!';
+      els.lyricNext.textContent = np.plainLyrics ? '' : nextLine ? `Next: ${nextLine.text}` : 'Final chorus — bring it home!';
 
       // Pitch Guide & Live Pitch Detection with in-tune lock glow
       const targetHz = activeLine?.targetHz || 392;
-      els.pitchTarget.textContent = `${Math.round(targetHz)} Hz`;
+      els.pitchTarget.textContent = np.lyricsSource ? 'No pitch data' : `${Math.round(targetHz)} Hz`;
+      els.pitchTargetZone.classList.toggle('hidden', Boolean(np.lyricsSource));
       const targetPct = Math.max(8, Math.min(80, ((targetHz - 150) / 550) * 100));
       els.pitchTargetZone.style.left = `${targetPct}%`;
 
@@ -740,7 +766,7 @@
         const ratio = Math.abs(Math.log2(pitch.hz / targetHz));
         const hit = ratio < 0.22;
         els.pitchTargetZone.classList.toggle('locked', hit);
-        if (encoreSettings.enabled && !encoreSettings.tapMode && window.SundayRoomEncore && playing && activeLine && (Date.now() - lastEncoreSampleAt >= 150)) {
+        if (!np.lyricsSource && encoreSettings.enabled && !encoreSettings.tapMode && window.SundayRoomEncore && playing && activeLine && (Date.now() - lastEncoreSampleAt >= 150)) {
           lastEncoreSampleAt = Date.now();
           encoreSession = window.SundayRoomEncore.sample(encoreSession, pitch.hz, targetHz, Boolean(activeLine?.gold || activeLine?.goldNote || activeLine?.doublePoints));
           persistEncoreSession();
@@ -750,7 +776,7 @@
           if (liveStatus) liveStatus.textContent = `Encore score ${encoreSession.score}, ${encoreSession.streak} streak, ${encoreSession.multiplier} times multiplier.`;
         }
         const lane = document.getElementById('encore-note-lane');
-        if (lane && encoreSettings.enabled) {
+        if (lane && encoreSettings.enabled && !np.lyricsSource) {
           const ctx = lane.getContext('2d');
           const width = lane.width;
           const height = lane.height;
@@ -789,7 +815,7 @@
           }
         }
 
-        if (playing) {
+        if (playing && !np.lyricsSource) {
           pitchSamplesTotal++;
           if (hit) pitchSamplesHit++;
           const binIdx = Math.min(7, Math.floor((elapsedSec / duration) * 8));
@@ -1286,7 +1312,10 @@
           <strong>${escapeHtml(t.title)}</strong>
           <div class="text-xs text-muted">${escapeHtml(t.artist)} · ${t.mediaType.toUpperCase()}${t.hasCdg ? ' + CD+G' : ''}${t.hasLrc ? ' + LRC' : ''}</div>
         </div>
-        <button class="btn btn-sm btn-gold" data-lib-queue="${t.id}">Add</button>
+        <div class="flex gap-xs flex-wrap">
+          ${!t.hasCdg && (!t.hasLrc || t.lyricsSource) ? `<button class="btn btn-sm" data-lib-lyrics="${t.id}">${t.lyricsSource ? 'Manage lyrics' : 'Find lyrics'}</button>` : ''}
+          <button class="btn btn-sm btn-gold" data-lib-queue="${t.id}">Add</button>
+        </div>
       </div>
     `).join('');
   }
@@ -1618,9 +1647,33 @@
     audio.setKey(e.target.value);
     document.getElementById('key-label').textContent = `${e.target.value > 0 ? '+' : ''}${e.target.value} st`;
   });
-  document.getElementById('vocal-assist-slider').addEventListener('input', (e) => {
-    audio.setVocalAssist(Number(e.target.value) / 100);
-    document.getElementById('vocal-assist-label').textContent = `${e.target.value}%`;
+  const vocalSlider = document.getElementById('vocal-assist-slider');
+  const vocalKey = 'sundayroom.sing.host.vocalLevel';
+  function updateVideoMix() {
+    const video = document.getElementById('stage-video');
+    if (video.classList.contains('hidden')) return;
+    if (!videoMix && audio.vocalAssist !== 1) {
+      try {
+        videoMix = new window.StageVocalMix(video, audio.ensureContext());
+      } catch {
+        toast('Video vocal adjustment is unavailable in this browser.');
+      }
+    }
+    videoMix?.setLevel(audio.vocalAssist * 100);
+  }
+
+  function applyVocalLevel() {
+    audio.setVocalAssist(Number(vocalSlider.value) / 100);
+    updateVideoMix();
+    document.getElementById('vocal-assist-label').textContent = vocalSlider.value + '%';
+    localStorage.setItem(vocalKey, vocalSlider.value);
+  }
+  vocalSlider.value = localStorage.getItem(vocalKey) ?? '100';
+  applyVocalLevel();
+  vocalSlider.addEventListener('input', applyVocalLevel);
+  document.getElementById('btn-reset-vocals').addEventListener('click', () => {
+    vocalSlider.value = '100';
+    applyVocalLevel();
   });
 
   // Lag calibration
@@ -1743,7 +1796,7 @@
     encoreDifficulty.value = encoreSettings.difficulty;
     encoreTapMode.checked = encoreSettings.tapMode;
     document.getElementById('encore-live-score')?.classList.toggle('hidden', !encoreSettings.enabled);
-    document.getElementById('encore-note-lane')?.classList.toggle('hidden', !encoreSettings.enabled);
+    document.getElementById('encore-note-lane')?.classList.toggle('hidden', !encoreSettings.enabled || Boolean(roomState?.nowPlaying?.lyricsSource));
   }
   encoreButton?.addEventListener('click', () => {
     encoreSettings = window.SundayRoomEncore.save({ ...encoreSettings, enabled: !encoreSettings.enabled });
@@ -1962,14 +2015,19 @@
     try {
       const res = await fetch('/api/library/rescan', { method: 'POST', headers: { 'X-SundayRoom-Session': sessionToken } });
       const data = await res.json();
-      localLibrary = data.tracks || [];
-      renderLocalLibrary();
-      toast(`Scanned songs/: found ${localLibrary.length} track${localLibrary.length === 1 ? '' : 's'}`);
+      if (!res.ok) throw new Error();
+      // The room broadcast includes saved lyrics, the global scan does not.
+      toast(`Scanned songs/: found ${data.count} track${data.count === 1 ? '' : 's'}`);
     } catch {
       toast('Could not rescan local songs/ folder');
     }
   });
+  document.getElementById('btn-find-lyrics').addEventListener('click', () => {
+    if (roomState?.nowPlaying) window.openLyricsSearch(roomState.nowPlaying, sessionToken, toast);
+  });
   document.getElementById('host-library-list')?.addEventListener('click', (e) => {
+    const track = localLibrary.find((item) => item.id === e.target.dataset.libLyrics);
+    if (track) window.openLyricsSearch(track, sessionToken, toast);
     const libId = e.target.getAttribute('data-lib-queue');
     if (libId) sendWs({ type: 'QUEUE_SONG', libraryId: libId, singerName: 'TV Stage' });
   });
@@ -1987,6 +2045,8 @@
 
   stemBtn.addEventListener('click', async () => {
     if (!loadedBackingFile && !activeLocalLibraryId) return;
+    const source = loadedBackingFile || activeLocalLibraryId;
+    const queueId = lastSongQueueId;
     stemBtn.disabled = true;
     setStemCancelVisible(false);
     stemCancelRequested = false;
@@ -2021,12 +2081,16 @@
         const stRes = await fetch(`/api/stems/${encodeURIComponent(jobId)}`, { headers: { 'X-SundayRoom-Session': sessionToken } });
         const job = await stRes.json();
         if (job.status === 'ready') {
+          if (queueId !== lastSongQueueId || source !== (loadedBackingFile || activeLocalLibraryId)) return;
+          const position = audio.backingAudioEl?.currentTime ?? elapsedSec;
           audio.loadSeparatedStems(job.vocalsUrl, job.instrumentalUrl);
+          audio.seekBackingDelta(position);
+          if (playing) audio.playBacking();
           audio.beatEnabled = false;
           document.getElementById('btn-beat-toggle').classList.remove('active-toggle');
           document.getElementById('btn-beat-toggle').textContent = 'Test Beat: OFF';
           stemStatus.textContent = `Stems live (${job.engine})`;
-          toast(`Separated vocals + instrumental via ${job.engine}! Use Vocal Assist slider.`);
+          toast(`Separated vocals + instrumental via ${job.engine}! Use the Recorded vocals slider.`);
           stemBtn.disabled = false;
           return;
         }

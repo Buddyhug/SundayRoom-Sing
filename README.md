@@ -13,10 +13,10 @@ Or on Windows LANs, double-click **`start-karaoke.bat`** or run **`start-karaoke
 
 ## Recorded vocals and missing lyrics
 
-Open **Sing Host Stage** (`/sing.html?mode=host`) and queue a local song.
+Open **Sing Host Stage** (`/sing.html?mode=host`) and queue a local song. On the **TV Host Stage** (`/host.html`), look under **Audio FX** for vocal volume and **Queue** for lyrics search.
 
 - **Recorded vocals** adjusts the recorded singer from 0% to 150%. **Reset** returns to 100%. The browser remembers the level and leaves microphone gain alone. On regular stereo tracks, this control adjusts centered sound above the bass range. Centered instruments can change too, and some vocals may remain at 0%. Mono recordings offer little separation.
-- **Separate stems** is available for local audio and video when the host enables experimental media jobs (`ENABLE_EXPERIMENTAL_FEATURES=true`). The existing Python worker uses Demucs when installed and falls back to mid-side processing. Use FFmpeg for compressed tracks. Once ready, the slider changes only the vocal stem. **Use original track** switches back to the stereo mix. You can cancel a job while it runs.
+- **Separate stems** on Sing Host Stage is available for local audio and video when the host enables experimental media jobs (`ENABLE_EXPERIMENTAL_FEATURES=true`). The existing Python worker uses Demucs when installed and falls back to mid-side processing. Use FFmpeg for compressed tracks. Once ready, the slider changes only the vocal stem. **Use original track** switches back to the stereo mix. You can cancel a job while it runs.
 - **Find lyrics** appears on library cards and on stage for local songs without timed LRC or CD+G. Check the song title and artist, choose **English**, **Spanish**, **Filipino (Tagalog)** or **All languages**, then select **Search lyrics**. This sends the entered title and artist to [LRCLIB](https://lrclib.net/) over the internet. The recording stays on the host. Language is estimated from existing lyrics, so check the preview for mixed-language songs. No translation is generated.
 - Choose **Use lyrics** to save a match for this room. Synced matches follow playback on the Host Stage and Guest Remote. Plain text scrolls manually. **Manage lyrics** lets the host replace or remove a match. Up to 100 selections per room are stored in the host's room data for offline reuse. A matching local `.lrc` or `.cdg` takes priority after a rescan. Song files stay untouched.
 

@@ -1,0 +1,12 @@
+.lyrics-search { position: fixed; inset: 0; margin: auto; width: min(620px, 94vw); max-height: 85vh; color: var(--ink); }
+.lyrics-search::backdrop { background: rgba(3,5,14,.8); }
+.lyrics-search button:disabled { opacity: .55; cursor: default; }
+.lyrics-fields { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+.lyrics-fields label { min-width: 0; }
+.lyrics-match { border: 1px solid var(--border); border-radius: 14px; padding: 16px; background: var(--surface-2); overflow-wrap: anywhere; }
+.lyrics-match p { white-space: pre-line; font-size: .94rem; line-height: 1.5; margin: 10px 0; }
+.lyrics-match button { font-size: .9rem; }
+@media (max-width: 560px) {
+  .lyrics-fields { grid-template-columns: minmax(0, 1fr); }
+  .lyrics-search .form-row { flex-direction: column; }
+}

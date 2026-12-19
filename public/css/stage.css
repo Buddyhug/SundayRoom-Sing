@@ -555,3 +555,16 @@ label {
 .text-sm { font-size: 0.84rem; }
 .text-xs { font-size: 0.74rem; }
 .hidden { display: none !important; }
+
+.lyric-active.plain-lyrics { white-space: pre-wrap; overflow: auto; max-height: 28vh; font-size: clamp(1.3rem, 2vw, 2rem); line-height: 1.45; }
+.lyrics-search { --ink: var(--text-primary); --border: var(--border-strong); --surface-2: var(--bg-elevated); }
+.lyrics-search .panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+.lyrics-search .eyebrow { color: var(--teal); font-size: .75rem; letter-spacing: .1em; font-weight: bold; }
+.lyrics-search .form-stack, .lyrics-search .field-label { display: grid; gap: 10px; }
+.lyrics-search .form-row { display: flex; gap: 10px; }
+.lyrics-search .field-label, .lyrics-search .small-note { color: var(--text-secondary); font-size: .8rem; }
+.lyrics-search input, .lyrics-search select { min-width: 0; }
+.lyrics-search [role="status"] { margin: 12px 0; }
+.lyrics-search button { border: 1px solid var(--border-strong); font: inherit; background: var(--bg-elevated); color: var(--text-primary); padding: 8px 14px; border-radius: var(--radius-pill); cursor: pointer; }
+.lyrics-search .primary-button { background: var(--gold); color: var(--bg-canvas); font-weight: bold; }
+.lyrics-search .danger-button { color: var(--coral-bright); }

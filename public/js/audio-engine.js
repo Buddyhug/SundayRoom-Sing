@@ -116,7 +116,7 @@
       this.feedbackGuard = true;
       this.highNoteSafety = true;
       this.autoDucking = true;
-      this.vocalAssist = 0.75;
+      this.vocalAssist = 1;
 
       // Tempo & Key
       this.tempo = 1.0;
@@ -576,8 +576,9 @@
     }
 
     setVocalAssist(val) {
-      this.vocalAssist = Math.max(0, Math.min(1, Number(val)));
-      if (this.vocalsStemGain && this.ctx) {
+      this.vocalAssist = Math.max(0, Math.min(1.5, Number(val)));
+      this.backingMix?.setLevel(this.vocalAssist * 100);
+      if (this.stemsLoaded && this.vocalsStemGain && this.ctx) {
         this.vocalsStemGain.gain.setTargetAtTime(this.vocalAssist, this.ctx.currentTime, 0.04);
       }
     }
@@ -616,6 +617,10 @@
 
     _clearBacking() {
       this._stopStemSync();
+      this.backingMix?.dispose();
+      this.backingMix = null;
+      this.backingNode?.disconnect();
+      this.backingNode = null;
       [this.backingAudioEl, this.vocalsStemEl, this.instrumentalStemEl].forEach((el) => {
         if (el) {
           try { el.pause(); } catch {}
@@ -644,16 +649,25 @@
       this.stemSyncTimer = null;
     }
 
+    _connectBacking() {
+      if (global.StageVocalMix && this.ctx.createIIRFilter) {
+        this.backingMix = new global.StageVocalMix(this.backingAudioEl, this.ctx, this.musicGain);
+        this.backingMix.setLevel(this.vocalAssist * 100);
+      } else {
+        this.backingNode = this.ctx.createMediaElementSource(this.backingAudioEl);
+        this.backingNode.connect(this.musicGain);
+      }
+      this._applyPlaybackRate();
+      return this.backingAudioEl;
+    }
+
     loadBackingTrack(file) {
       this.ensureContext();
       this._clearBacking();
       const url = URL.createObjectURL(file);
       this.backingAudioEl = new Audio(url);
       this.backingAudioEl.crossOrigin = 'anonymous';
-      this.backingNode = this.ctx.createMediaElementSource(this.backingAudioEl);
-      this.backingNode.connect(this.musicGain);
-      this._applyPlaybackRate();
-      return this.backingAudioEl;
+      return this._connectBacking();
     }
 
     loadMediaUrl(url) {
@@ -661,10 +675,7 @@
       this._clearBacking();
       this.backingAudioEl = new Audio(url);
       this.backingAudioEl.crossOrigin = 'anonymous';
-      this.backingNode = this.ctx.createMediaElementSource(this.backingAudioEl);
-      this.backingNode.connect(this.musicGain);
-      this._applyPlaybackRate();
-      return this.backingAudioEl;
+      return this._connectBacking();
     }
 
     loadSeparatedStems(vocalsUrl, instrumentalUrl) {

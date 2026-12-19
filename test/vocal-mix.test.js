@@ -100,3 +100,24 @@ test('Sing Stage cancels a stem job if the song changes before the job ID arrive
     ['/api/stems/stem_1', 'DELETE', 'token']
   ]);
 });
+
+test('TV Host Stage uses the recorded vocal level for local tracks and separated stems', (t) => {
+  require('../public/js/audio-engine');
+  const oldAudio = globalThis.Audio;
+  t.after(() => { globalThis.Audio = oldAudio; });
+  globalThis.Audio = Media;
+  const audio = new globalThis.KaraokeAudioEngine();
+  audio.ctx = { createGain: node, createMediaElementSource: node, createIIRFilter: node, currentTime: 0, sampleRate: 48000 };
+  audio.musicGain = node();
+  audio.loadMediaUrl('/media/lib_1');
+  const mix = audio.backingMix;
+  assert.equal(mix.original.outputs[0], audio.musicGain);
+  audio.setVocalAssist(1.25);
+  assert.equal(mix.adjustment.gain.value, 0.25);
+  audio.loadSeparatedStems('vocals', 'instrumental');
+  assert.deepEqual(mix.original.outputs, []);
+  assert.equal(audio.vocalsStemGain.gain.value, 1.25);
+  audio.setVocalAssist(0);
+  assert.equal(audio.vocalsStemGain.gain.value, 0);
+  assert.equal(audio.instrumentalStemGain.gain.value, 1);
+});

@@ -3,7 +3,41 @@
 // The dialog lives outside the room view so a queue update won't discard
 // an edited query or associate a search with the next song on stage.
 window.openLyricsSearch = function openLyricsSearch(track, token, showToast) {
-  const dialog = document.getElementById('lyricsSearch');
+  const dialog = document.createElement('dialog');
+  dialog.className = 'lyrics-search panel';
+  dialog.setAttribute('aria-labelledby', 'lyricsSearchHeading');
+  dialog.innerHTML = `
+    <div class="panel-header">
+      <div>
+        <div class="eyebrow">LRCLIB</div>
+        <h2 id="lyricsSearchHeading">Find lyrics</h2>
+      </div>
+      <button type="button" class="ghost-button" data-close>Close</button>
+    </div>
+    <form class="form-stack">
+      <div class="lyrics-fields">
+        <label class="field-label">Song title<input type="text" name="title" required maxlength="120" autofocus /></label>
+        <label class="field-label">Artist (optional)<input type="text" name="artist" maxlength="80" /></label>
+        <label class="field-label">Lyrics language
+          <select name="language">
+            <option value="">All languages</option>
+            <option value="en">English</option>
+            <option value="es">Spanish · Español</option>
+            <option value="fil">Filipino · Tagalog</option>
+          </select>
+        </label>
+      </div>
+      <div class="small-note">Search sends the title and artist to LRCLIB. Check the preview and duration before saving lyrics to this room.</div>
+      <div class="form-row">
+        <button type="submit" class="primary-button">Search lyrics</button>
+        <button type="button" class="danger-button" data-remove hidden>Remove saved lyrics</button>
+      </div>
+    </form>
+    <p class="small-note" role="status"></p>
+    <div class="form-stack" data-results></div>
+  `;
+  document.body.append(dialog);
+  dialog.addEventListener('keydown', (event) => event.stopPropagation());
   const form = dialog.querySelector('form');
   const status = dialog.querySelector('[role="status"]');
   const results = dialog.querySelector('[data-results]');
@@ -78,7 +112,10 @@ window.openLyricsSearch = function openLyricsSearch(track, token, showToast) {
   }
 
   dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close(), { signal });
-  dialog.addEventListener('close', () => controller.abort(), { once: true });
+  dialog.addEventListener('close', () => {
+    controller.abort();
+    dialog.remove();
+  }, { once: true });
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     request('POST', Object.fromEntries(new FormData(form)));
