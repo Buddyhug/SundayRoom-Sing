@@ -33,7 +33,7 @@ test('guests follow the Host Stage WAV clock and lyrics through pause, seek, and
   await fs.mkdir(songsDir);
   await Promise.all([
     fs.writeFile(path.join(songsDir, 'Fixture.wav'), silentWav(30)),
-    fs.writeFile(path.join(songsDir, 'Fixture.lrc'), '[ti:Playback Fixture]\n[00:00.00]First line\n[00:06.00]Second line\n[00:16.00]Third line\n')
+    fs.writeFile(path.join(songsDir, 'Fixture.lrc'), '[ti:Playback Corazón]\n[00:00.00]First line\n[00:06.00]Second line\n[00:16.00]Third line\n')
   ]);
   const instance = createServerInstance({ dataDir: path.join(root, 'data'), songsDir, guestOrigin: '' });
   t.after(async () => {
@@ -61,10 +61,13 @@ test('guests follow the Host Stage WAV clock and lyrics through pause, seek, and
     const room = new URL(await link.getAttribute('href')).searchParams.get('room');
     await guest.goto(`${origin}/sing.html?mode=guest&room=${room}`, { waitUntil: 'domcontentloaded' });
     await guest.getByText(`Guest remote · Room ${room}`, { exact: true }).waitFor();
+    await guest.getByRole('searchbox', { name: 'Search songs' }).fill('corazon');
+    await guest.getByRole('searchbox', { name: 'Search songs' }).press('Enter');
+    await guest.getByRole('heading', { name: 'Playback Corazón' }).waitFor();
     await guest.getByRole('button', { name: 'Request local track', exact: true }).click();
 
     const guestStage = guest.getByRole('region', { name: 'Now singing' });
-    await guestStage.getByRole('heading', { name: 'Playback Fixture' }).waitFor();
+    await guestStage.getByRole('heading', { name: 'Playback Corazón' }).waitFor();
     assert.equal(await guestStage.locator('audio, video, [data-stage-seek]').count(), 0);
     await guestStage.locator('.lyric-line.active').filter({ hasText: 'First line' }).waitFor();
 

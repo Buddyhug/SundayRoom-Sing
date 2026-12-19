@@ -400,10 +400,14 @@
     return `/media/${encodeURIComponent(track.id)}`;
   }
 
+  function normalizeSongSearch(value) {
+    return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase().trim();
+  }
+
   function filteredSongs(songs) {
-    const query = state.search.trim().toLowerCase();
+    const query = normalizeSongSearch(state.search);
     return songs.filter((song) => {
-      const matchesQuery = !query || [song.title, song.artist, song.genre, song.language].some((value) => String(value || '').toLowerCase().includes(query));
+      const matchesQuery = !query || [song.title, song.artist, song.genre, song.language].some((value) => normalizeSongSearch(value).includes(query));
       const matchesGenre = !state.genre || song.genre === state.genre;
       const matchesLanguage = !state.language || song.language === state.language;
       const matchesDifficulty = !state.difficulty || song.difficulty === state.difficulty;
