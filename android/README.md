@@ -53,5 +53,5 @@ YouTube search is an approved-media import helper, not an embedded YouTube feed 
 
 The development manifest permits cleartext HTTP for private-LAN URLs such as `http://192.168.1.234:3100`. Enter the current Windows LAN address in the phone setup field; fresh installs intentionally do not assume a stale address. Use HTTPS for any deployment outside the trusted home network.
 
-Before the two-device gate, run `npm run android:lan-check -- http://192.168.1.234:3100 KVCV`. It requires a separate phone or tablet alongside the Shield and verifies the server contract and active room.
-When multiple Android targets are connected, pass explicit serials to avoid selecting another TV or IPTV device: `powershell -ExecutionPolicy Bypass -File scripts/check-android-lan.ps1 -BaseUrl http://192.168.1.234:3100 -RoomCode KVCV -Serial 192.168.1.114:5555,PHONE_SERIAL`.
+Before the two-device gate, run `npm run android:lan-check -- http://192.168.1.234:3100 KVCV`. It checks for a physical phone or tablet among at least two Android targets and verifies the server contract and active room from the host PC.
+To select specific targets, run `./scripts/check-android-lan.ps1 -BaseUrl http://192.168.1.234:3100 -RoomCode KVCV -Serial PHONE_SERIAL,SHIELD_SERIAL` in PowerShell from the repository root. Use the [physical LAN checklist](../androidtv/VALIDATION-CHECKLIST.md#308-physical-lan-and-shield-acceptance) to exercise the devices.

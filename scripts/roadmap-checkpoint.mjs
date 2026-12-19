@@ -14,7 +14,7 @@ console.log('');
 console.log('=== SundayRoom Roadmap Checkpoint ===');
 console.log(`Current: ${checkpoint.current}`);
 console.log(`Completed gate: ${checkpoint.completed}`);
-console.log(`Next acceptance: ${checkpoint.next} LAN acceptance`);
+console.log(`Next acceptance: ${checkpoint.next} physical LAN and Shield/hardware acceptance`);
 console.log(`Remaining milestones: ${checkpoint.remaining.join(', ')}`);
 console.log('=====================================');
 console.log('');

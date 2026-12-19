@@ -92,13 +92,13 @@ Build both native debug artifacts and verify their expected output paths with `n
 
 Run `npm run native:contract` in any environment to verify that Android, Android TV, Apple, and tvOS clients retain the shared health, capability, session, and stage protocol entry points. CI runs this check even when platform SDKs are unavailable.
 
-Run `npm run release:preflight -- http://localhost:3000` before a handoff to combine the active roadmap checkpoint, native protocol contract, and live server health checks. Add a room code as a second argument when validating an active room.
+Run `npm run release:preflight -- http://localhost:3000` before a handoff to check the active roadmap checkpoint, native protocol contracts, live server and Docker Compose configuration. Use the URL printed by the SundayRoom server and add the active room code as a second argument. If another service uses port `3000`, start SundayRoom on a free port (for example, `$env:PORT = '3100'; npm start` in PowerShell) and run `npm run release:preflight -- http://localhost:3100 ROOM_CODE` in a second terminal. For Docker, use the published host port.
 
 After joining two Android clients to the same room, verify their live state with `npm run android:acceptance -- -RoomCode DSTA -SongTitle "Bohemian Rhapsody"`. Pass `-Serial emulator-5554,emulator-5556` when other Android devices, such as a Shield, are connected.
 
 For an Android TV stage target, verify the visible room and playback state with `npm run androidtv:acceptance -- -RoomCode DSTA -SongTitle "Bohemian Rhapsody" -Serial emulator-5556`. The TV verifier is read-only and does not send queue or playback commands.
 
-The `3.0.8` physical LAN gate requires two selected Android devices, including at least one physical phone or tablet; emulator-only and Shield-only selections are rejected. Keep the Shield or IPTV app undisturbed, connect the separate phone/tablet with USB debugging enabled, then run `npm run android:lan-check -- http://192.168.1.234:3000 KVCV -Serial <phone-serial>,<shield-serial>` before launching the native clients. If the host was intentionally started on another port, replace `3000` with that port.
+The `3.0.8` physical LAN gate requires a physical Android phone or tablet and a separate Shield/Android TV stage. See the [physical LAN checklist](androidtv/VALIDATION-CHECKLIST.md#308-physical-lan-and-shield-acceptance) for the host preflight, on-device checks, and evidence to record.
 
 To turn a Windows PC into an always-ready home LAN karaoke server:
 

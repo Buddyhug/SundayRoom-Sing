@@ -835,7 +835,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   const releasePreflight = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'release-preflight.mjs'), 'utf8');
   const packageSource = fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8');
   const ciWorkflow = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'ci.yml'), 'utf8');
-  assert.match(healthScript, /AbortController/);
+  assert.match(healthScript, /AbortSignal\.timeout\(8000\)/);
   assert.match(healthScript, /timed out after 8 seconds/);
   assert.match(healthScript, /'\/sing\.html'/);
   assert.match(healthScript, /'\/guest\.html'/);

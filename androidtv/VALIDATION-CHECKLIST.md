@@ -50,4 +50,14 @@ Run this after the Shield stage is connected. Use two separate phone browser ses
 - [ ] A guest cannot advance playback, delete another singer's queue item, or create a duplicate stage.
 - [ ] Stop/restart the server, reconnect the host, and confirm persisted room/profile data remains available.
 
-**Acceptance result:** `PASS` only when every item above is verified on the private LAN. Until then, the roadmap remains at `1.7.0`.
+**Acceptance result:** `PASS` only when every item above is verified on the private LAN.
+
+## 3.0.8 physical LAN and Shield acceptance
+
+Use the current build on a physical Android phone or tablet and the Shield. Connect the devices and host to the same private LAN. Use the host LAN address directly on the devices.
+
+1. On the Host Stage, open a room and note the LAN URL and room code. From the repository root in PowerShell, run `./scripts/check-android-lan.ps1 -BaseUrl http://192.168.1.234:3100 -RoomCode KVCV -Serial PHONE_SERIAL,SHIELD_SERIAL` with the actual address, room and serials. The command checks ADB targets and reaches the server from the host PC.
+2. On the phone or tablet, enter that LAN URL and room in the native Android client. Join as a guest, request an authorized local track, and verify host approval and queue order. Reopen the app and verify that it resumes the same guest session.
+3. On the Shield, follow the connection and playback checks above using the same room and track. Confirm audible playback, clock and lyric updates after pause, resume and seek, and control with the physical remote.
+4. On the Host Stage, use the intended microphone and audio output. Confirm that granting microphone permission produces input feedback, and that the state recovers when the input device is unplugged and reconnected.
+5. Record the tested revision, app versions, device models, host URL, room, media fixture, and result for each check. Mark the gate passed after the on-device checks pass.
