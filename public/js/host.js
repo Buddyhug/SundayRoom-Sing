@@ -733,6 +733,8 @@
           encoreSession = window.SundayRoomEncore.sample(encoreSession, pitch.hz, targetHz, Boolean(activeLine?.gold || activeLine?.goldNote || activeLine?.doublePoints));
           const encoreLive = document.getElementById('encore-live-score');
           if (encoreLive) encoreLive.textContent = `Encore ${encoreSession.score} · x${encoreSession.multiplier} · ${encoreSession.streak} streak`;
+          const liveStatus = document.getElementById('encore-live-status');
+          if (liveStatus) liveStatus.textContent = `Encore score ${encoreSession.score}, ${encoreSession.streak} streak, ${encoreSession.multiplier} times multiplier.`;
         }
         const lane = document.getElementById('encore-note-lane');
         if (lane && encoreSettings.enabled) {
@@ -1754,6 +1756,8 @@
     encoreSession = window.SundayRoomEncore.sample(encoreSession, targetHz, targetHz, Boolean(activeLine?.gold || activeLine?.goldNote || activeLine?.doublePoints));
     const live = document.getElementById('encore-live-score');
     if (live) live.textContent = `Encore ${encoreSession.score} · x${encoreSession.multiplier} · ${encoreSession.streak} streak`;
+    const liveStatus = document.getElementById('encore-live-status');
+    if (liveStatus) liveStatus.textContent = `Encore score ${encoreSession.score}, ${encoreSession.streak} streak, ${encoreSession.multiplier} times multiplier.`;
   });
   document.addEventListener('keydown', (event) => {
     if (event.code === 'Space' && encoreSettings.enabled && encoreSettings.tapMode && document.activeElement?.tagName !== 'INPUT') {
