@@ -748,13 +748,20 @@
             const noteHz = line.targetHz || targetHz;
             const noteY = Math.max(12, Math.min(height - 12, height - ((noteHz - 150) / 550) * height));
             const noteX = width * (.58 + index * .08);
-            ctx.fillStyle = index === 0 ? 'rgba(231, 184, 92, .95)' : 'rgba(231, 184, 92, .42)';
+            const goldNote = Boolean(line.gold || line.goldNote || line.doublePoints);
+            ctx.fillStyle = goldNote
+              ? (index === 0 ? '#ffd166' : 'rgba(255, 209, 102, .55)')
+              : (index === 0 ? 'rgba(231, 184, 92, .95)' : 'rgba(231, 184, 92, .42)');
             ctx.fillRect(noteX, noteY - 5, width * .06, 10);
+            if (goldNote) { ctx.fillStyle = '#fff3bf'; ctx.font = 'bold 10px sans-serif'; ctx.fillText('2×', noteX + 4, noteY - 9); }
           });
           const singerY = Math.max(12, Math.min(height - 12, height - ((pitch.hz - 150) / 550) * height));
           ctx.fillStyle = hit ? '#4ecdc4' : '#ff6b6b';
           ctx.beginPath(); ctx.arc(width * .58, singerY, 8, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = '#eef2ff'; ctx.font = 'bold 14px sans-serif'; ctx.fillText(`NEXT NOTE ${Math.round(targetHz)} Hz`, 14, 22);
+          if (encoreSession.streak >= 3) {
+            ctx.fillStyle = '#4ecdc4'; ctx.font = 'bold 16px sans-serif'; ctx.fillText(`${encoreSession.streak} STREAK  ·  x${encoreSession.multiplier}`, 14, height - 15);
+          }
         }
 
         if (playing) {
