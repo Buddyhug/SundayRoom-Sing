@@ -25,6 +25,7 @@
     serverCapabilities: null,
     search: '',
     guestSection: 'songs',
+    showGuestDemos: false,
     guestSearchDraft: '',
     guestJoinError: '',
     guestOpenDetails: new Set(),
@@ -343,6 +344,12 @@
     const id = escapeHtml(song.id || '');
     const favorite = state.profile?.favorites?.includes(song.id);
     const capabilities = [formatLabel(trackFormat(song))];
+    if (state.mode === 'guest') {
+      if (!isLibrary) capabilities.push('Demo lyrics only · no recording');
+      else if (song.hasCdg || song.cdgUrl || song.hasLrc) capabilities.push('Music and lyrics available');
+      else if (isVideoTrack(song)) capabilities.push('Video · check for lyrics');
+      else capabilities.push('Music available · no synced lyrics');
+    }
     if (song.hasLrc || (!isLibrary && Array.isArray(song.lines) && song.lines.length)) capabilities.push('Timed lyrics');
     if (song.duetFriendly) capabilities.push('Duet-ready');
     if (song.bilingual) capabilities.push('Bilingual');
@@ -703,7 +710,7 @@
     const { library, catalog, guestOpenDetails } = state;
     const songs = [...library, ...catalog];
     const localMatches = filteredSongs(library);
-    const demoMatches = filteredSongs(browseCatalog(catalog));
+    const demoMatches = state.showGuestDemos ? filteredSongs(browseCatalog(catalog)) : [];
     return `<section class="panel guest-browser" aria-labelledby="guest-songs-title">
       <div class="panel-header"><h2 id="guest-songs-title">Find a song</h2><button class="ghost-button" type="button" data-action="favorite-filter" aria-pressed="${state.favoriteOnly}">Favorites</button></div>
       <form class="guest-search" data-form="search">
@@ -728,10 +735,28 @@
         <div class="guest-request-fields"><label class="field-label">Dedication <input id="guest-dedication" data-queue-dedication maxlength="120" value="${escapeHtml(state.dedication)}" placeholder="Optional note for the stage" /></label></div>
       </details>
       ${localMatches.length ? `<div class="guest-results"><h3>Host library</h3>${songGrid(library, 'Request local track')}</div>` : ''}
+      <button class="guest-text-button" type="button" data-action="toggle-guest-demos" aria-expanded="${state.showGuestDemos}">${state.showGuestDemos ? 'Hide demo songs' : 'Show demo songs'}</button>
+      ${state.showGuestDemos ? '<p class="small-note">Demo songs are lyric fixtures for testing and do not include the commercial recordings.</p>' : ''}
       ${demoMatches.length ? `<div class="guest-results"><h3>Demo songs</h3>${songGrid(browseCatalog(catalog), 'Request demo lyric')}</div>` : ''}
-      ${!localMatches.length && !demoMatches.length ? '<p class="muted-box">No songs match. Try a different search or clear your filters.</p>' : ''}
+      ${!localMatches.length && !demoMatches.length ? '<p class="muted-box">No playable host songs match. Try another search or ask the host to add music.</p>' : ''}
       ${state.serverCapabilities?.capabilities?.downloaderAvailable ? youtubeSearchMarkup() : ''}
     </section>`;
+  }
+
+  function guestMyTurn(room) {
+    const guestId = state.profile?.guestId || localStorage.getItem(`${storageKey}guest.id`);
+    const queue = Array.isArray(room.queue) ? room.queue : [];
+    const pending = Array.isArray(room.pendingQueue) ? room.pendingQueue : [];
+    const now = room.nowPlaying?.guestId === guestId ? room.nowPlaying : null;
+    const index = queue.findIndex((item) => item.guestId === guestId);
+    const next = index >= 0 ? queue[index] : null;
+    const waiting = pending.find((item) => item.guestId === guestId);
+    let content;
+    if (now) content = `<p class="guest-turn-status">You're singing now</p><h3>${escapeHtml(now.title)}</h3>`;
+    else if (next) content = `<p class="guest-turn-status">${index === 0 ? 'You are next in the queue' : `${index} ${index === 1 ? 'turn' : 'turns'} ahead of you`}</p><h3>${escapeHtml(next.title)}</h3><p class="small-note">${room.nowPlaying ? 'The current performance is in progress.' : 'Waiting for the stage to start.'}</p>`;
+    else if (waiting) content = `<p class="guest-turn-status">Waiting for host approval</p><h3>${escapeHtml(waiting.title)}</h3><p class="small-note">Your request is not in the approved queue yet.</p>`;
+    else content = '<p>Pick a song and your turn will appear here.</p>';
+    return `<section class="panel guest-my-turn" aria-labelledby="guest-my-turn-title"><h2 id="guest-my-turn-title">My turn</h2>${content}<button type="button" class="ghost-button" data-action="guest-section" data-section="${now || next || waiting ? 'queue' : 'songs'}">${now || next || waiting ? 'View queue' : 'Find a song'}</button></section>`;
   }
 
   function guestQueue(room) {
@@ -762,6 +787,7 @@
           ${encore?.enabled ? `<span class="guest-encore">Encore is on · ${escapeHtml(encore.difficulty || 'Normal')}${encore.tapMode ? ' · tap mode' : ''}</span>` : ''}
         </div>
       </header>
+      ${guestMyTurn(room)}
       ${room.nowPlaying ? `<section class="panel guest-stage" aria-label="Now singing">${currentStage()}</section>` : ''}
       <nav class="guest-nav" aria-label="Guest Remote">
         ${sections.map(([id, label]) => `<button type="button" data-action="guest-section" data-section="${id}" aria-pressed="${state.guestSection === id}" aria-controls="guest-workspace">${label}${id === 'queue' && room.queue?.length ? ` <span>${room.queue.length}</span>` : ''}</button>`).join('')}
@@ -1698,6 +1724,12 @@
 
   function handleAction(event) {
     const action = event.currentTarget.dataset.action;
+    if (action === 'toggle-guest-demos') {
+      state.showGuestDemos = !state.showGuestDemos;
+      render();
+      screen.querySelector('[data-action="toggle-guest-demos"]')?.focus({ preventScroll: true });
+      return;
+    }
     if (action === 'guest-section') {
       state.guestSection = event.currentTarget.dataset.section;
       render();

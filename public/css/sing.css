@@ -247,6 +247,12 @@ select option { background: var(--surface); color: var(--ink); }
 .guest-room-meta { display: flex; flex-wrap: wrap; gap: 7px; color: var(--guest-muted); }
 .guest-room-meta span { border: 1px solid var(--guest-edge); border-radius: 999px; padding: 4px 10px; font-size: .78rem; overflow-wrap: anywhere; }
 .guest-room-meta .guest-encore { color: #f7d0ff; background: #3e214e; }
+.guest-my-turn { margin-bottom: 14px; }
+.guest-my-turn h2 { margin: 0 0 8px; font-size: 1rem; }
+.guest-my-turn h3 { margin: 4px 0; overflow-wrap: anywhere; }
+.guest-my-turn p { margin: 4px 0 10px; }
+.guest-turn-status { color: #d8c1ff; font-weight: 700; }
+.guest-my-turn button { min-height: 44px; }
 .sing-guest .guest-stage {
   background: radial-gradient(ellipse at 100% 0, #402759, transparent 74%), #21172f;
   padding: 20px 22px;

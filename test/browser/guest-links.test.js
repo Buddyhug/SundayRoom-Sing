@@ -169,12 +169,17 @@ test('mobile guests recover from an invalid code and follow requests from search
     assert.ok(await guest.getByLabel('Filter by genre').isVisible());
     await search.press('Enter');
 
+    assert.equal(await guest.getByRole('button', { name: 'Request demo lyric', exact: true }).count(), 0);
+    await guest.getByRole('button', { name: 'Show demo songs' }).click();
+    await guest.getByText('Demo lyrics only · no recording').first().waitFor();
     await guest.getByRole('button', { name: 'Request demo lyric', exact: true }).click();
+    await guest.getByRole('region', { name: 'My turn' }).getByText('Waiting for host approval').waitFor();
     const queue = guest.getByRole('button', { name: 'Queue', exact: true });
     await queue.click();
     await guest.getByRole('heading', { name: 'Waiting for host approval' }).waitFor();
     await guest.getByRole('button', { name: 'Cancel', exact: true }).waitFor();
     await host.getByRole('button', { name: 'Approve', exact: true }).click();
+    await guest.getByRole('region', { name: 'My turn' }).getByText("You're singing now").waitFor();
     await guest.getByRole('region', { name: 'Now singing' }).getByRole('heading', { name: 'Bohemian Rhapsody' }).waitFor();
     assert.equal(await queue.getAttribute('aria-pressed'), 'true');
 
