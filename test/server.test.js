@@ -528,6 +528,9 @@ test('Persistence recovers a room from the previous valid backup', async () => {
     const hostStateP = waitForMessage(hostWs, (message) => message.type === 'ROOM_STATE');
     hostWs.send(JSON.stringify({ type: 'HOST_CREATE_ROOM', code: 'RECV' }));
     await hostStateP;
+    const encoreStateP = waitForMessage(hostWs, (message) => message.type === 'ROOM_STATE' && message.room.settings?.encore?.enabled === true);
+    hostWs.send(JSON.stringify({ type: 'SET_ENCORE_SETTINGS', enabled: true, difficulty: 'Expert', tapMode: false }));
+    await encoreStateP;
 
     const guestStateP = waitForMessage(guestWs, (message) => message.type === 'ROOM_STATE');
     guestWs.send(JSON.stringify({ type: 'GUEST_JOIN', code: 'RECV', guestId: 'g_recovery', name: 'Recovery' }));
@@ -549,6 +552,7 @@ test('Persistence recovers a room from the previous valid backup', async () => {
     try {
       assert.ok(recovered.state.rooms.has('RECV'));
       assert.equal(recovered.state.rooms.get('RECV').code, 'RECV');
+      assert.deepEqual(recovered.state.rooms.get('RECV').settings.encore, { enabled: true, difficulty: 'Expert', tapMode: false });
     } finally {
       await recovered.close();
     }
