@@ -55,6 +55,14 @@ test('Encore remains opt-in and exposes tap controls without changing the stage 
   assert.doesNotMatch(hostScript, /payload\.encore/);
 });
 
+test('Encore room settings are host-authorized and persisted with safe defaults', () => {
+  const serverSource = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  assert.match(serverSource, /SET_ENCORE_SETTINGS/);
+  assert.match(serverSource, /encore: \{ enabled: false, difficulty: 'Normal', tapMode: false \}/);
+  assert.match(serverSource, /const difficulty = \['Easy', 'Normal', 'Expert'\]\.includes\(msg\.difficulty\)/);
+  assert.match(serverSource, /HOST_ONLY_COMMANDS = new Set\(\[\s*'START_MEDLEY'[\s\S]*'SET_ENCORE_SETTINGS'/);
+});
+
 test('vocal range accepts clear pitch samples and labels the result as observed', () => {
   let range = vocalRange.empty();
   const first = vocalRange.recordSample(range, 220, 0.35);
