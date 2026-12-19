@@ -13,6 +13,14 @@ async function checkEndpoint(path, mediaType) {
   return response;
 }
 
+async function checkPage(path, marker) {
+  const response = await checkEndpoint(path, 'text/html');
+  const body = await response.text();
+  if (!body.includes(marker)) {
+    throw new Error(`${response.url} did not contain the expected application marker`);
+  }
+}
+
 async function getJson(path) {
   const response = await checkEndpoint(path, 'application/json');
   return response.json().catch(() => {
@@ -37,8 +45,7 @@ try {
   }
 
   for (const page of ['/sing.html', '/host.html', '/guest.html']) {
-    const response = await checkEndpoint(page, 'text/html');
-    await response.body?.cancel();
+    await checkPage(page, 'SundayRoom');
   }
 
   if (expectedRoom && !health.roomCodes.some((room) => String(room).toUpperCase() === expectedRoom)) {
