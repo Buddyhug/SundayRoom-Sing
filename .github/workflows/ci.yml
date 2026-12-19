@@ -30,6 +30,9 @@ jobs:
           npm run test:milestone1
           npm run test:milestone2
       - run: npm run verify
+      - name: Install Chromium for browser checks
+        run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
       - name: Build default Docker image
         run: docker build --build-arg INSTALL_YTDLP=false --tag sundayroom-sing:ci .
       - name: Smoke test Docker image
