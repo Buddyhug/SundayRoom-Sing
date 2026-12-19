@@ -1710,6 +1710,20 @@
     toast(event.target.checked ? 'Encore tap-to-play enabled' : 'Encore microphone scoring enabled');
   });
   renderEncoreControls();
+  document.getElementById('encore-note-lane')?.addEventListener('click', () => {
+    if (!encoreSettings.enabled || !encoreSettings.tapMode || !playing || !window.SundayRoomEncore) return;
+    const activeLine = roomState?.nowPlaying?.lines?.[lastActiveLineIdx];
+    const targetHz = activeLine?.targetHz || 392;
+    encoreSession = window.SundayRoomEncore.sample(encoreSession, targetHz, targetHz, false);
+    const live = document.getElementById('encore-live-score');
+    if (live) live.textContent = `Encore ${encoreSession.score} · x${encoreSession.multiplier} · ${encoreSession.streak} streak`;
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.code === 'Space' && encoreSettings.enabled && encoreSettings.tapMode && document.activeElement?.tagName !== 'INPUT') {
+      event.preventDefault();
+      document.getElementById('encore-note-lane')?.click();
+    }
+  });
 
   // Queue & File Import actions
   document.getElementById('btn-host-add-song').addEventListener('click', () => {
