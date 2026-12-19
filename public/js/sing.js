@@ -1714,6 +1714,7 @@
       const fields = Object.fromEntries([...screen.querySelectorAll('[data-gift-field]')].map((field) => [field.dataset.giftField, field.value.trim()]));
       if (action === 'gift-save') send({ type: 'SET_GIFT_MODE', enabled: true, ...fields });
       if (action === 'gift-start') {
+        send({ type: 'SET_GIFT_MODE', enabled: true, ...fields });
         send({ type: 'SET_VIBE', vibe: 'christmas' });
         send({ type: 'TOGGLE_COZY_MODE', enabled: true });
         send({ type: 'TOGGLE_APPROVAL', enabled: true });
