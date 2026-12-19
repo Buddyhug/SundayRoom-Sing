@@ -38,6 +38,17 @@
   let encoreSettings = window.SundayRoomEncore?.load() || { enabled: false, difficulty: 'Normal', tapMode: false };
   let encoreSession = { score: 0, streak: 0, maxStreak: 0, samples: 0, hits: 0, lastPoints: 0, multiplier: 1, difficulty: encoreSettings.difficulty };
   let lastEncoreSampleAt = 0;
+  const encoreSessionKey = 'sundayroom.encore.active-session';
+  function restoreEncoreSession() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(encoreSessionKey) || 'null');
+      if (saved && saved.difficulty === encoreSettings.difficulty) encoreSession = { ...encoreSession, ...saved };
+    } catch { }
+  }
+  function persistEncoreSession() {
+    if (encoreSettings.enabled) localStorage.setItem(encoreSessionKey, JSON.stringify(encoreSession));
+  }
+  restoreEncoreSession();
 
   // Pitch metrics per song
   let pitchSamplesTotal = 0;
@@ -249,6 +260,7 @@
     pitchBinCounts = new Array(8).fill(0);
     encoreSession = { score: 0, streak: 0, maxStreak: 0, samples: 0, hits: 0, lastPoints: 0, multiplier: 1, difficulty: encoreSettings.difficulty };
     lastEncoreSampleAt = 0;
+    localStorage.removeItem(encoreSessionKey);
     practiceLoopActive = false;
     document.getElementById('btn-practice-loop').classList.remove('active-toggle');
   }
@@ -731,6 +743,7 @@
         if (encoreSettings.enabled && !encoreSettings.tapMode && window.SundayRoomEncore && playing && activeLine && (Date.now() - lastEncoreSampleAt >= 150)) {
           lastEncoreSampleAt = Date.now();
           encoreSession = window.SundayRoomEncore.sample(encoreSession, pitch.hz, targetHz, Boolean(activeLine?.gold || activeLine?.goldNote || activeLine?.doublePoints));
+          persistEncoreSession();
           const encoreLive = document.getElementById('encore-live-score');
           if (encoreLive) encoreLive.textContent = `Encore ${encoreSession.score} · x${encoreSession.multiplier} · ${encoreSession.streak} streak`;
           const liveStatus = document.getElementById('encore-live-status');
@@ -1754,6 +1767,7 @@
     if (!activeLine) return;
     const targetHz = activeLine?.targetHz || 392;
     encoreSession = window.SundayRoomEncore.sample(encoreSession, targetHz, targetHz, Boolean(activeLine?.gold || activeLine?.goldNote || activeLine?.doublePoints));
+    persistEncoreSession();
     const live = document.getElementById('encore-live-score');
     if (live) live.textContent = `Encore ${encoreSession.score} · x${encoreSession.multiplier} · ${encoreSession.streak} streak`;
     const liveStatus = document.getElementById('encore-live-status');
