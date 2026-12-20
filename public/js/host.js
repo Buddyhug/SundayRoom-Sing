@@ -1012,8 +1012,17 @@
   }
 
   let latestWrapup = null;
+  function updateFavoriteMomentButton(favorite) {
+    const button = document.getElementById('btn-favorite-moment');
+    if (!button) return;
+    button.textContent = favorite ? '★ Favorite Moment' : '☆ Mark Favorite Moment';
+    button.classList.toggle('active-toggle', favorite);
+    button.setAttribute('aria-pressed', String(favorite));
+  }
+
   function showWrapupModal(wrapup) {
     latestWrapup = wrapup;
+    updateFavoriteMomentButton(wrapup.favoriteMoment === true);
     document.getElementById('wrapup-title').textContent = `${wrapup.title} — ${wrapup.artist}`;
     document.getElementById('wrapup-singer').textContent =
       `Performed by ${wrapup.singerName}${wrapup.partnerName ? ` & ${wrapup.partnerName}` : ''}`;
@@ -1268,6 +1277,12 @@
       } else if (msg.type === 'SONG_WRAPUP') {
         showWrapupModal(msg.wrapup);
         refreshHallOfFame();
+      } else if (msg.type === 'FAVORITE_MOMENT') {
+        if (latestWrapup?.queueId === msg.queueId) {
+          latestWrapup.favoriteMoment = msg.favorite === true;
+          updateFavoriteMomentButton(latestWrapup.favoriteMoment);
+          toast(latestWrapup.favoriteMoment ? 'Saved as a favorite moment.' : 'Favorite moment removed.');
+        }
       } else if (msg.type === 'ERROR') {
         const errorText = msg.message || 'The room rejected that action.';
         const normalizedError = errorText.toLowerCase();
@@ -2217,6 +2232,14 @@
 
   document.getElementById('btn-close-wrapup').addEventListener('click', () => els.wrapupModal.classList.add('hidden'));
   document.getElementById('btn-download-cover').addEventListener('click', downloadSingleCoverPng);
+  document.getElementById('btn-favorite-moment').addEventListener('click', () => {
+    if (!latestWrapup?.queueId) return;
+    sendWs({
+      type: 'MARK_FAVORITE',
+      queueId: latestWrapup.queueId,
+      favorite: latestWrapup.favoriteMoment !== true
+    });
+  });
   document.getElementById('btn-wrapup-next').addEventListener('click', () => {
     els.wrapupModal.classList.add('hidden');
     sendWs({ type: 'ADVANCE_SONG', skipRecord: true });

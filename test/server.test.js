@@ -413,6 +413,14 @@ test('End-to-end REST API, WebSocket room lifecycle, cooldowns, and JSON persist
     assert.equal(wrapMsg.wrapup.autoEncore, true);
     assert.equal(wrapMsg.wrapup.score, 94);
 
+    const favoriteP = waitForMessage(hostWs, (m) => m.type === 'FAVORITE_MOMENT' && m.queueId === wrapMsg.wrapup.queueId);
+    hostWs.send(JSON.stringify({ type: 'MARK_FAVORITE', queueId: wrapMsg.wrapup.queueId, favorite: true }));
+    const favoriteMsg = await favoriteP;
+    assert.equal(favoriteMsg.favorite, true);
+    const guestFavoriteErrorP = waitForMessage(guestWs, (m) => m.type === 'ERROR' && /Only the host stage can perform this action/i.test(m.message));
+    guestWs.send(JSON.stringify({ type: 'MARK_FAVORITE', queueId: wrapMsg.wrapup.queueId, favorite: false }));
+    await guestFavoriteErrorP;
+
     // 7. /api/recap/GOLD and /api/battle
     const recapRes = await fetch(`${baseUrl}/api/recap/GOLD`);
     const recap = await recapRes.json();
@@ -420,6 +428,7 @@ test('End-to-end REST API, WebSocket room lifecycle, cooldowns, and JSON persist
     assert.equal(recap.totalSongs, 1);
     assert.ok(recap.superlatives.length >= 1);
     assert.deepEqual(recap.history[0].heatmap, [91, null]);
+    assert.equal(recap.history[0].favoriteMoment, true);
 
     const battleRes = await fetch(`${baseUrl}/api/battle`);
     const battle = await battleRes.json();
@@ -733,12 +742,16 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(hostHtml, /Unscored by design: this build records crowd hype without inventing pitch or vocal-match results\./);
   assert.match(hostHtml, /Speaker \/ HDMI output tested/);
   assert.match(hostHtml, /Gift Mode saved and previewed privately/);
+  assert.match(hostHtml, /btn-favorite-moment/);
   assert.match(hostJs, /outputPreflightTested === true/);
   assert.match(hostJs, /giftState\.enabled === true && giftState\.revealed === false && giftPreviewed/);
   assert.match(hostJs, /if \(beat >= total\)/);
   assert.match(hostJs, /renderGiftQueue\(\);\s*updatePreflightChecklist\(\);/);
   assert.match(hostHtml, /id="wrapup-vocal-score"/);
   assert.match(hostJs, /wrapup\.measuredVocalScore/);
+  assert.match(hostJs, /MARK_FAVORITE/);
+  assert.match(serverSource, /favoriteMoment/);
+  assert.match(recapHtml, /Favorite moment/);
   assert.match(hostHtml, /15s Highlight · Stage \+ Audio/);
   assert.match(hostHtml, /id="recording-consent"/);
   assert.match(hostHtml, /id="btn-toggle-crowd"/);

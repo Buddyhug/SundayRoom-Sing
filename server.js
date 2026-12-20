@@ -75,7 +75,7 @@ const HOST_ONLY_COMMANDS = new Set([
   'TOGGLE_APPROVAL', 'APPROVE_SONG', 'REJECT_SONG', 'TOGGLE_MC_STYLE',
   'TOGGLE_BLIND_AUDITION', 'SPIN_HOT_POTATO', 'TOGGLE_HOT_POTATO',
   'TOGGLE_ACAPPELLA', 'TOGGLE_SIP', 'TOGGLE_BILINGUAL', 'CLEAR_MADLIBS',
-  'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'SET_ENCORE_SETTINGS', 'SET_GIFT_MODE', 'REVEAL_GIFT', 'ADD_GIFT_SONG', 'CLEAR_GIFT_QUEUE', 'REVEAL_GIFT_QUEUE', 'CALLOUT_PROMPT', 'PLAYBACK_UPDATE'
+  'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'SET_ENCORE_SETTINGS', 'SET_GIFT_MODE', 'REVEAL_GIFT', 'ADD_GIFT_SONG', 'CLEAR_GIFT_QUEUE', 'REVEAL_GIFT_QUEUE', 'CALLOUT_PROMPT', 'PLAYBACK_UPDATE', 'MARK_FAVORITE'
 ]);
 
 const WS_MESSAGE_TYPES = new Set([
@@ -85,7 +85,7 @@ const WS_MESSAGE_TYPES = new Set([
   'ADVANCE_SONG', 'SONG_WRAPUP', 'REACTION_BURST', 'SET_VIBE', 'TOGGLE_APPROVAL',
   'APPROVE_SONG', 'REJECT_SONG', 'VOTE_SKIP', 'TOGGLE_MC_STYLE',
   'TOGGLE_BLIND_AUDITION', 'TURN_CHAIR', 'TOGGLE_HOT_POTATO', 'SPIN_HOT_POTATO',
-  'TOGGLE_ACAPPELLA', 'TOGGLE_SIP', 'TOGGLE_BILINGUAL', 'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'SET_ENCORE_SETTINGS', 'SET_GIFT_MODE', 'REVEAL_GIFT', 'ADD_GIFT_SONG', 'CLEAR_GIFT_QUEUE', 'REVEAL_GIFT_QUEUE', 'CROWD_EVENT', 'ROLE_SWAP',
+  'TOGGLE_ACAPPELLA', 'TOGGLE_SIP', 'TOGGLE_BILINGUAL', 'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'SET_ENCORE_SETTINGS', 'SET_GIFT_MODE', 'REVEAL_GIFT', 'ADD_GIFT_SONG', 'CLEAR_GIFT_QUEUE', 'REVEAL_GIFT_QUEUE', 'CROWD_EVENT', 'ROLE_SWAP', 'MARK_FAVORITE',
   'BATTLE_VOTE', 'RHYTHM_HIT', 'CHOIR_SWELL', 'SEND_DEDICATION', 'ADD_MADLIB',
   'CLEAR_MADLIBS', 'CALLOUT_PROMPT'
 ]);
@@ -104,6 +104,7 @@ const WS_ACTION_FIELDS = Object.freeze({
   IMPORT_PLAYLIST: ['songs'],
   REMOVE_QUEUED_SONG: ['queueId'],
   PLAYBACK_UPDATE: ['revision', 'isPlaying', 'positionSec', 'durationSec'],
+  MARK_FAVORITE: ['queueId', 'favorite'],
   ADVANCE_SONG: ['skipRecord'],
   SONG_WRAPUP: ['score', 'hype', 'pitchAccuracy', 'pitchSamplesTotal', 'pitchSamplesHit', 'heatmap', 'vocalTwin'],
   REACTION_BURST: ['emoji', 'from'],
@@ -237,7 +238,7 @@ function validateWsMessage(msg) {
     return null;
   };
 
-  for (const field of ['autoQueue', 'enabled', 'active', 'isPlaying', 'skipRecord']) {
+  for (const field of ['autoQueue', 'enabled', 'active', 'isPlaying', 'skipRecord', 'favorite']) {
     const error = optionalBoolean(field);
     if (error) return error;
   }
@@ -1397,6 +1398,7 @@ function publicHistoryEntry(entry) {
     vocalTwin,
     scoringStatus: publicText(entry.scoringStatus, 32),
     autoEncore: entry.autoEncore === true,
+    favoriteMoment: entry.favoriteMoment === true,
     completedAt: publicText(entry.completedAt, 64),
     mcLine: publicText(entry.mcLine, 300)
   };
@@ -3075,6 +3077,7 @@ function createServerInstance(options = {}) {
                 heatmap: [],
                 vocalTwin: null,
                 scoringStatus: 'unscored',
+                favoriteMoment: false,
                 completedAt: new Date().toISOString()
               };
               quickEntry.mcLine = generateMcLine(room.settings.mcStyle, quickEntry);
@@ -3133,6 +3136,7 @@ function createServerInstance(options = {}) {
             vocalTwin,
             scoringStatus: room.settings.cozyMode ? 'unscored-cozy' : (allowUnverifiedScoring ? 'legacy-unverified' : (measuredPitch ? 'measured' : 'unscored')),
             autoEncore: hype >= 90,
+            favoriteMoment: false,
             completedAt: new Date().toISOString()
           };
           wrapup.mcLine = generateMcLine(room.settings.mcStyle, wrapup);
@@ -3160,6 +3164,26 @@ function createServerInstance(options = {}) {
           }
 
           broadcastRoom(code, { type: 'SONG_WRAPUP', wrapup });
+          broadcastRoomState(code);
+          break;
+        }
+
+        case 'MARK_FAVORITE': {
+          const queueId = sanitizeText(msg.queueId, 64);
+          const entry = room.history.find((item) => item.queueId === queueId);
+          if (!entry) {
+            return sendJson(ws, { type: 'ERROR', message: 'That performance is not in the room recap.' });
+          }
+          entry.favoriteMoment = msg.favorite !== false;
+          if (room.lastWrapup && room.lastWrapup.queueId === queueId) {
+            room.lastWrapup.favoriteMoment = entry.favoriteMoment;
+          }
+          persistRooms();
+          broadcastRoom(code, {
+            type: 'FAVORITE_MOMENT',
+            queueId,
+            favorite: entry.favoriteMoment
+          });
           broadcastRoomState(code);
           break;
         }
