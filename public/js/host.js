@@ -528,7 +528,23 @@
     setToggleBtn('btn-toggle-bilingual', roomState.settings.bilingual, 'Bilingual Lyrics');
     setToggleBtn('btn-toggle-sip', roomState.settings.sipCue, 'Party Sip Cues');
     if (els.crowdToggle) els.crowdToggle.textContent = `Crowd: ${roomState.settings.crowdEventsEnabled === false ? 'Off' : 'On'}`;
-    document.getElementById('btn-toggle-mc').textContent = `MC: ${roomState.settings.mcStyle.toUpperCase()}`;
+    const cozyMode = roomState.settings.cozyMode === true;
+    const mcButton = document.getElementById('btn-toggle-mc');
+    if (mcButton) {
+      mcButton.disabled = cozyMode;
+      mcButton.textContent = cozyMode ? 'MC: TOAST (Cozy)' : `MC: ${roomState.settings.mcStyle.toUpperCase()}`;
+      mcButton.title = cozyMode ? 'Roast and competitive MC styles are disabled in Cozy mode.' : '';
+    }
+    document.querySelectorAll('[data-cozy-competitive]').forEach((control) => {
+      if (control.id === 'btn-toggle-mc') return;
+      control.disabled = cozyMode;
+      control.title = cozyMode ? 'Competitive and disruptive controls are disabled in Cozy mode.' : '';
+      control.setAttribute('aria-disabled', String(cozyMode));
+    });
+    const battleTab = document.querySelector('.deck-tab[data-tab="battle"]');
+    if (battleTab && cozyMode && battleTab.classList.contains('active')) {
+      document.querySelector('.deck-tab[data-tab="queue"]')?.click();
+    }
     const cozyButton = document.getElementById('btn-toggle-cozy');
     const cozyBadge = document.getElementById('cozy-mode-badge');
     if (cozyButton) {

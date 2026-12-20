@@ -476,6 +476,15 @@ test('End-to-end REST API, WebSocket room lifecycle, cooldowns, and JSON persist
     const cozyRoleSwapErrorP = waitForMessage(guestWs, (m) => m.type === 'ERROR' && /Role swapping is disabled in Cozy mode/.test(m.message));
     guestWs.send(JSON.stringify({ type: 'ROLE_SWAP' }));
     await cozyRoleSwapErrorP;
+    const cozyChairErrorP = waitForMessage(guestWs, (m) => m.type === 'ERROR' && /Blind Audition is disabled in Cozy mode/.test(m.message));
+    guestWs.send(JSON.stringify({ type: 'TURN_CHAIR' }));
+    await cozyChairErrorP;
+    const cozyBlindStateP = waitForMessage(hostWs, (m) => m.type === 'ROOM_STATE' && m.room.settings.cozyMode === true && m.room.settings.blindAudition === false);
+    hostWs.send(JSON.stringify({ type: 'TOGGLE_BLIND_AUDITION', enabled: true }));
+    await cozyBlindStateP;
+    const cozyBattleErrorP = waitForMessage(guestWs, (m) => m.type === 'ERROR' && /Battle voting is disabled in Cozy mode/.test(m.message));
+    guestWs.send(JSON.stringify({ type: 'BATTLE_VOTE', team: 'A' }));
+    await cozyBattleErrorP;
     const cozyOffP = waitForMessage(hostWs, (m) => m.type === 'ROOM_STATE' && m.room.settings.cozyMode === false);
     hostWs.send(JSON.stringify({ type: 'TOGGLE_COZY_MODE', enabled: false }));
     await cozyOffP;
@@ -903,8 +912,12 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(guestJs, /Fair rotation/);
   assert.match(guestJs, /blockedByCozy/);
   assert.match(guestJs, /Christmas Cozy mode keeps the room supportive/);
+  assert.match(guestJs, /data-cozy-competitive/);
   assert.match(guestHtml, /id="cozy-mode-banner"/);
+  assert.match(guestHtml, /data-cozy-competitive/);
   assert.match(serverSource, /TOGGLE_COZY_MODE/);
+  assert.match(serverSource, /Blind Audition is disabled in Cozy mode/);
+  assert.match(serverSource, /Battle voting is disabled in Cozy mode/);
   assert.match(serverSource, /unscored-cozy/);
   assert.match(serverSource, /privateGiftState/);
   assert.match(serverSource, /REVEAL_GIFT/);

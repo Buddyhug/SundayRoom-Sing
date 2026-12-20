@@ -218,8 +218,8 @@
     renderTrivia(roomState.triviaChallenge);
 
     const crowdEnabled = roomState.settings?.crowdEventsEnabled !== false;
-    document.querySelectorAll('.fx-card[data-event], #reaction-cannon .reaction-btn, .rhythm-pad, #btn-choir-swell, #btn-guest-roleswap').forEach((button) => {
-      const blockedByCozy = cozyMode && (button.classList.contains('sabotage') || button.id === 'btn-guest-roleswap');
+    document.querySelectorAll('.fx-card[data-event], #reaction-cannon .reaction-btn, .rhythm-pad, #btn-choir-swell, #btn-guest-roleswap, [data-cozy-competitive]').forEach((button) => {
+      const blockedByCozy = cozyMode && (button.classList.contains('sabotage') || button.id === 'btn-guest-roleswap' || button.hasAttribute('data-cozy-competitive'));
       button.disabled = !crowdEnabled || blockedByCozy;
       button.title = blockedByCozy
         ? 'Christmas Cozy mode keeps the room supportive.'

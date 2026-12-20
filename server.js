@@ -3614,6 +3614,13 @@ function createServerInstance(options = {}) {
         }
 
         case 'TOGGLE_BLIND_AUDITION': {
+          if (room.settings.cozyMode) {
+            room.settings.blindAudition = false;
+            room.chairsTurned = [];
+            persistRooms();
+            broadcastRoomState(code);
+            break;
+          }
           room.settings.blindAudition = typeof msg.enabled === 'boolean'
             ? msg.enabled
             : !room.settings.blindAudition;
@@ -3624,6 +3631,7 @@ function createServerInstance(options = {}) {
         }
 
         case 'TURN_CHAIR': {
+          if (room.settings.cozyMode) return sendJson(ws, { type: 'ERROR', message: 'Blind Audition is disabled in Cozy mode.' });
           const judgeName = sanitizeText(msg.name || (guest ? guest.name : 'Judge'), 32);
           if (!room.chairsTurned.includes(judgeName)) {
             room.chairsTurned.push(judgeName);
