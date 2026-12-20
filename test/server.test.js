@@ -841,6 +841,9 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(singJs, /data-action="start-lyric"/);
   assert.match(singJs, /data-action="lyric-answer"/);
   assert.match(singJs, /LYRIC_CHALLENGE_RESULT/);
+  assert.match(singJs, /sharedGiftPreflightMarkup/);
+  assert.match(singJs, /data-preflight-status/);
+  assert.match(singJs, /Finish preflight first/);
   assert.match(singJs, /Advanced local media import/);
   assert.match(singJs, /Advanced soundcheck & device diagnostics/);
   assert.match(singHtml, /id="connection-recovery"/);

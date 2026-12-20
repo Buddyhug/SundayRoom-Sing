@@ -59,6 +59,9 @@ test('guests follow the Host Stage WAV clock and lyrics through pause, seek, and
     await host.goto(`${origin}/sing.html?mode=host`, { waitUntil: 'domcontentloaded' });
     const link = host.getByRole('link', { name: 'open the guest link' });
     const room = new URL(await link.getAttribute('href')).searchParams.get('room');
+    await host.locator('[data-preflight-status]').filter({ hasText: /\d\/5 ready/ }).waitFor();
+    await host.getByRole('button', { name: 'Start Christmas Night', exact: true }).click();
+    await host.locator('#toast').filter({ hasText: /Finish preflight first/ }).waitFor();
     await guest.goto(`${origin}/sing.html?mode=guest&room=${room}`, { waitUntil: 'domcontentloaded' });
     await guest.getByText(`Guest remote · Room ${room}`, { exact: true }).waitFor();
     await host.getByRole('button', { name: 'Start Trivia', exact: true }).click();

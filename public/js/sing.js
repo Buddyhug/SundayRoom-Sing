@@ -55,7 +55,8 @@
       devices: { inputs: [], outputs: [] },
       range1: loadSoundcheckRange(1),
       range2: loadSoundcheckRange(2)
-    }
+    },
+    preflight: { outputTested: false, giftPreviewed: false }
   };
 
   const screen = document.getElementById('screen');
@@ -720,12 +721,50 @@
     return `<ul class="people-list">${guests.map((guest) => `<li class="person-item"><div><strong>${escapeHtml(guest.avatar || '🎤')} ${escapeHtml(guest.name)}</strong><small>${guest.online ? 'Online' : 'Away'} · ${Number(guest.points || 0)} points</small></div><span class="pill">${escapeHtml(guest.badgeColor || 'guest')}</span></li>`).join('')}</ul>`;
   }
 
+  function getSharedGiftPreflightChecks() {
+    return {
+      media: state.library.length > 0,
+      mic: state.soundcheck.range1.sampleCount > 0 || state.soundcheck.active,
+      output: state.preflight.outputTested === true,
+      qr: Boolean(state.room?.code),
+      gift: state.gift.enabled === true && state.gift.revealed === false && state.preflight.giftPreviewed === true
+    };
+  }
+
+  function updateSharedGiftPreflight() {
+    const checks = getSharedGiftPreflightChecks();
+    const labels = {
+      media: 'Authorized local track ready',
+      mic: 'Microphone selected and tested',
+      output: 'Speaker / HDMI output tested',
+      qr: 'Guest QR room link visible',
+      gift: 'Gift Mode saved and previewed privately'
+    };
+    let complete = 0;
+    Object.entries(checks).forEach(([key, passed]) => {
+      const item = screen.querySelector(`[data-preflight="${key}"]`);
+      if (!item) return;
+      item.textContent = `${passed ? '✓' : '○'} ${labels[key]}`;
+      item.style.color = passed ? 'var(--teal)' : '';
+      if (passed) complete += 1;
+    });
+    const status = screen.querySelector('[data-preflight-status]');
+    if (status) {
+      status.textContent = `${complete}/${Object.keys(checks).length} ready`;
+      status.className = complete === Object.keys(checks).length ? 'pill pill-teal' : 'pill';
+    }
+  }
+
+  function sharedGiftPreflightMarkup() {
+    return `<div class="muted-box section-gap" data-shared-preflight><div class="panel-header"><strong>Christmas Night Preflight</strong><span class="pill" data-preflight-status>0/5 ready</span></div><ul class="small-note" style="list-style:none;padding:0;margin:10px 0 0;"><li data-preflight="media">○ Authorized local track ready</li><li data-preflight="mic">○ Microphone selected and tested</li><li data-preflight="output">○ Speaker / HDMI output tested</li><li data-preflight="qr">○ Guest QR room link visible</li><li data-preflight="gift">○ Gift Mode saved and previewed privately</li></ul></div>`;
+  }
+
   function hostGiftMarkup() {
     const gift = state.gift || {};
     const queue = Array.isArray(gift.secretQueue) ? gift.secretQueue : [];
     const options = state.catalog.map((song) => `<option value="${escapeHtml(song.id)}">${escapeHtml(song.title)} — ${escapeHtml(song.artist)}</option>`).join('');
     const queueMarkup = queue.length ? queue.map((song, index) => `<div class="small-note">${index + 1}. <strong>${escapeHtml(song.title)}</strong> — ${escapeHtml(song.artist || '')}</div>`).join('') : '<div class="small-note">No private songs planned yet.</div>';
-    return `<section class="panel section-gap" data-gift-panel><div class="panel-header"><div><div class="eyebrow">Christmas Gift Night</div><h2>Private Gift setup</h2></div><span class="pill">${gift.revealed ? 'Revealed' : gift.enabled ? 'Private' : 'Off'}</span></div><input data-gift-field="honoreeName" maxlength="64" placeholder="Guest of honor" value="${escapeHtml(gift.honoreeName || '')}" /><select class="section-gap" data-gift-field="honoreeAvatar" aria-label="Guest-of-honor avatar"><option value="🎁" ${gift.honoreeAvatar === '🎁' ? 'selected' : ''}>🎁 Gift</option><option value="💖" ${gift.honoreeAvatar === '💖' ? 'selected' : ''}>💖 Heart</option><option value="🌟" ${gift.honoreeAvatar === '🌟' ? 'selected' : ''}>🌟 Star</option><option value="👑" ${gift.honoreeAvatar === '👑' ? 'selected' : ''}>👑 Crown</option><option value="🎤" ${gift.honoreeAvatar === '🎤' ? 'selected' : ''}>🎤 Singer</option><option value="🌹" ${gift.honoreeAvatar === '🌹' ? 'selected' : ''}>🌹 Rose</option><option value="✨" ${gift.honoreeAvatar === '✨' ? 'selected' : ''}>✨ Sparkle</option></select><textarea class="section-gap" data-gift-field="welcome" maxlength="240" rows="2" placeholder="Welcome message">${escapeHtml(gift.welcome || '')}</textarea><textarea class="section-gap" data-gift-field="dedication" maxlength="240" rows="2" placeholder="Dedication">${escapeHtml(gift.dedication || '')}</textarea><div class="stage-controls"><button class="primary-button" data-action="gift-start">Start Christmas Night</button><button class="ghost-button" data-action="gift-preview">Preview</button><button class="primary-button" data-action="gift-save">Save privately</button><button class="ghost-button" data-action="gift-reveal">Reveal</button></div><div class="flex gap-xs section-gap"><select data-gift-song>${options}</select><button class="ghost-button" data-action="gift-add">Add song</button></div><div class="muted-box">${queueMarkup}</div><div class="stage-controls section-gap"><button class="ghost-button" data-action="gift-reveal-queue">Reveal &amp; queue setlist</button><button class="danger-button" data-action="gift-clear">Clear setlist</button><a class="ghost-button" href="/recap.html" data-action="gift-keepsake">Keepsake</a></div></section>`;
+    return `<section class="panel section-gap" data-gift-panel><div class="panel-header"><div><div class="eyebrow">Christmas Gift Night</div><h2>Private Gift setup</h2></div><span class="pill">${gift.revealed ? 'Revealed' : gift.enabled ? 'Private' : 'Off'}</span></div>${sharedGiftPreflightMarkup()}<input data-gift-field="honoreeName" maxlength="64" placeholder="Guest of honor" value="${escapeHtml(gift.honoreeName || '')}" /><select class="section-gap" data-gift-field="honoreeAvatar" aria-label="Guest-of-honor avatar"><option value="🎁" ${gift.honoreeAvatar === '🎁' ? 'selected' : ''}>🎁 Gift</option><option value="💖" ${gift.honoreeAvatar === '💖' ? 'selected' : ''}>💖 Heart</option><option value="🌟" ${gift.honoreeAvatar === '🌟' ? 'selected' : ''}>🌟 Star</option><option value="👑" ${gift.honoreeAvatar === '👑' ? 'selected' : ''}>👑 Crown</option><option value="🎤" ${gift.honoreeAvatar === '🎤' ? 'selected' : ''}>🎤 Singer</option><option value="🌹" ${gift.honoreeAvatar === '🌹' ? 'selected' : ''}>🌹 Rose</option><option value="✨" ${gift.honoreeAvatar === '✨' ? 'selected' : ''}>✨ Sparkle</option></select><textarea class="section-gap" data-gift-field="welcome" maxlength="240" rows="2" placeholder="Welcome message">${escapeHtml(gift.welcome || '')}</textarea><textarea class="section-gap" data-gift-field="dedication" maxlength="240" rows="2" placeholder="Dedication">${escapeHtml(gift.dedication || '')}</textarea><div class="stage-controls"><button class="primary-button" data-action="gift-start">Start Christmas Night</button><button class="ghost-button" data-action="gift-preview">Preview</button><button class="primary-button" data-action="gift-save">Save privately</button><button class="ghost-button" data-action="gift-reveal">Reveal</button></div><div class="flex gap-xs section-gap"><select data-gift-song>${options}</select><button class="ghost-button" data-action="gift-add">Add song</button></div><div class="muted-box">${queueMarkup}</div><div class="stage-controls section-gap"><button class="ghost-button" data-action="gift-reveal-queue">Reveal &amp; queue setlist</button><button class="danger-button" data-action="gift-clear">Clear setlist</button><a class="ghost-button" href="/recap.html" data-action="gift-keepsake">Keepsake</a></div></section>`;
   }
 
   function lyricChallengeMarkup() {
@@ -930,7 +969,12 @@
     if (state.mode === 'host') {
       screen.querySelectorAll('[data-gift-field]').forEach((field) => {
         field.value = state.gift?.[field.dataset.giftField] || '';
+        ['input', 'change'].forEach((eventName) => field.addEventListener(eventName, () => {
+          state.preflight.giftPreviewed = false;
+          updateSharedGiftPreflight();
+        }));
       });
+      updateSharedGiftPreflight();
     }
     if (state.mode === 'guest' && state.room?.gift?.revealed) {
       const giftContainer = document.createElement('div');
@@ -1103,6 +1147,7 @@
     state.soundcheck[key] = result.range;
     if (result.changed || result.range.sampleCount % 5 === 0) persistSoundcheckRange(channel);
     if (result.changed || result.range.sampleCount % 5 === 0) updateHostSoundcheckRangeLabels();
+    if (result.changed) updateSharedGiftPreflight();
   }
 
   function renderHostSoundcheckOptions() {
@@ -1552,6 +1597,8 @@
       if (output) output.textContent = 'Test playing. Listen on the actual speaker, then adjust Lyric Offset until the beat and screen agree.';
       window.setTimeout(() => {
         if (output) output.textContent = 'Test complete. Repeat after changing the output path or lyric offset.';
+        state.preflight.outputTested = true;
+        updateSharedGiftPreflight();
       }, 2300);
     }).catch(() => {
       if (output) output.textContent = 'Tap the test again to allow audio playback in this browser.';
@@ -1888,8 +1935,24 @@
     }
     if (action.startsWith('gift-')) {
       const fields = Object.fromEntries([...screen.querySelectorAll('[data-gift-field]')].map((field) => [field.dataset.giftField, field.value.trim()]));
-      if (action === 'gift-save') send({ type: 'SET_GIFT_MODE', enabled: true, ...fields });
+      if (action === 'gift-save') {
+        state.preflight.giftPreviewed = false;
+        send({ type: 'SET_GIFT_MODE', enabled: true, ...fields });
+      }
       if (action === 'gift-start') {
+        const checks = getSharedGiftPreflightChecks();
+        const missing = Object.entries(checks).filter(([, passed]) => !passed).map(([key]) => ({
+          media: 'authorized local track',
+          mic: 'microphone test',
+          output: 'speaker / HDMI output test',
+          qr: 'guest QR link',
+          gift: 'private Gift preview'
+        }[key]));
+        if (missing.length) {
+          showToast(`Finish preflight first: ${missing.join(' · ')}`);
+          updateSharedGiftPreflight();
+          return;
+        }
         send({ type: 'SET_GIFT_MODE', enabled: true, ...fields });
         send({ type: 'SET_VIBE', vibe: 'christmas' });
         send({ type: 'TOGGLE_COZY_MODE', enabled: true });
@@ -1900,7 +1963,11 @@
       if (action === 'gift-add') { const songId = screen.querySelector('[data-gift-song]')?.value; if (songId) send({ type: 'ADD_GIFT_SONG', songId }); }
       if (action === 'gift-clear') { if (window.confirm('Clear the private Gift setlist?')) send({ type: 'CLEAR_GIFT_QUEUE' }); }
       if (action === 'gift-reveal-queue') { if (window.confirm('Reveal and queue the private Gift setlist?')) send({ type: 'REVEAL_GIFT_QUEUE' }); }
-      if (action === 'gift-preview') showToast(`Private preview for ${fields.honoreeAvatar || '🎁'} ${fields.honoreeName || 'Guest of Honor'} — nothing is revealed.`);
+      if (action === 'gift-preview') {
+        state.preflight.giftPreviewed = true;
+        updateSharedGiftPreflight();
+        showToast(`Private preview for ${fields.honoreeAvatar || '🎁'} ${fields.honoreeName || 'Guest of Honor'} — nothing is revealed.`);
+      }
       if (action === 'gift-keepsake') event.currentTarget.href = `/recap.html?room=${encodeURIComponent(state.room?.code || state.code)}`;
       return;
     }
