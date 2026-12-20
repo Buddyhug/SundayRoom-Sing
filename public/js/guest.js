@@ -21,6 +21,7 @@
   let triviaResultText = '';
   let triviaExpiryTimer = null;
   let giftCountdownTimer = null;
+  let reconnectTimer = null;
 
   let guestId = localStorage.getItem('karaoke_guest_id');
   if (!guestId) {
@@ -69,6 +70,10 @@
     codeInput: document.getElementById('join-code-input'),
     nameInput: document.getElementById('join-name-input'),
     joinError: document.getElementById('join-error'),
+    recoveryPanel: document.getElementById('guest-connection-recovery'),
+    recoveryMessage: document.getElementById('guest-connection-recovery-message'),
+    recoverySnapshot: document.getElementById('guest-connection-recovery-snapshot'),
+    retryConnection: document.getElementById('btn-guest-retry-connection'),
     hdrCode: document.getElementById('hdr-room-code'),
     hdrName: document.getElementById('hdr-guest-name'),
     hdrNowPlaying: document.getElementById('hdr-now-playing'),
@@ -128,6 +133,37 @@
       return true;
     }
     return false;
+  }
+
+  function updateRecoverySnapshot() {
+    if (!els.recoverySnapshot) return;
+    const code = currentCode || roomState?.code || '';
+    const nowPlaying = roomState?.nowPlaying;
+    const stage = nowPlaying?.title
+      ? `Last stage: ${nowPlaying.title}${nowPlaying.singerName ? ` · ${nowPlaying.singerName}` : ''}`
+      : '';
+    const details = [code ? `Room ${code}` : '', stage].filter(Boolean);
+    els.recoverySnapshot.textContent = details.length ? `Saved snapshot · ${details.join(' · ')}` : '';
+    els.recoverySnapshot.classList.toggle('hidden', !details.length);
+  }
+
+  function showRecovery(message = '') {
+    if (!els.recoveryPanel) return;
+    els.recoveryMessage.textContent = message || 'Ask the host to start SundayRoom on the same network, then retry.';
+    updateRecoverySnapshot();
+    els.recoveryPanel.classList.remove('hidden');
+  }
+
+  function hideRecovery() {
+    els.recoveryPanel?.classList.add('hidden');
+  }
+
+  function scheduleReconnect() {
+    if (reconnectTimer || !currentCode || !profile.displayName) return;
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      connectAndJoin(currentCode, profile.displayName);
+    }, 2500);
   }
 
   function describeDuetFit(song) {
@@ -426,6 +462,7 @@
         roomState = msg.room;
         if (Array.isArray(msg.catalog)) catalog = msg.catalog;
         if (Array.isArray(msg.library)) localLibrary = msg.library;
+        hideRecovery();
         els.joinScreen.classList.add('hidden');
         els.remoteScreen.classList.remove('hidden');
         renderRoom();
@@ -488,6 +525,24 @@
         }
       }
     });
+
+    socket.addEventListener('error', () => {
+      if (ws !== socket) return;
+      if (!els.remoteScreen.classList.contains('hidden') || roomState) {
+        showRecovery('The connection to SundayRoom was interrupted. Keep the host server running, then retry.');
+      }
+    });
+
+    socket.addEventListener('close', () => {
+      if (ws !== socket) return;
+      if (!els.remoteScreen.classList.contains('hidden') || roomState) {
+        showRecovery();
+        scheduleReconnect();
+      } else {
+        els.joinError.textContent = 'Karaoke Server is offline or unreachable. Check the host computer and try again.';
+        els.joinError.classList.remove('hidden');
+      }
+    });
   }
 
   // Cooldown badge ticker
@@ -504,6 +559,14 @@
   document.getElementById('join-room-form').addEventListener('submit', (event) => {
     event.preventDefault();
     connectAndJoin(els.codeInput.value, els.nameInput.value);
+  });
+
+  els.retryConnection?.addEventListener('click', () => {
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    connectAndJoin(currentCode, profile.displayName);
   });
 
   // Bottom navigation

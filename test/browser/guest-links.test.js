@@ -225,6 +225,42 @@ test('mobile guests recover from an invalid code and follow requests from search
   });
 });
 
+test('legacy Guest Remote shows a saved recovery snapshot and reconnects after a socket drop', { timeout: 45000 }, async (t) => {
+  const { httpPort } = await setup(t);
+  const origin = `http://localhost:${httpPort}`;
+  await withBrowser(async (browser) => {
+    const host = await browser.newPage();
+    const legacy = await browser.newPage({ viewport: { width: 320, height: 750 }, isMobile: true, hasTouch: true });
+    for (const page of [host, legacy]) page.setDefaultTimeout(8000);
+    await legacy.addInitScript(() => {
+      const NativeWebSocket = window.WebSocket;
+      window.__sundaySockets = [];
+      window.WebSocket = new Proxy(NativeWebSocket, {
+        construct(target, args) {
+          const socket = Reflect.construct(target, args);
+          window.__sundaySockets.push(socket);
+          return socket;
+        }
+      });
+    });
+
+    await host.goto(`${origin}/sing.html?mode=host`);
+    const room = new URL(await host.getByRole('link', { name: 'open the guest link' }).getAttribute('href')).searchParams.get('room');
+    await legacy.goto(`${origin}/guest.html?room=${room}`);
+    await legacy.getByLabel('Your Stage Name').fill('Recovery Singer');
+    await legacy.getByRole('button', { name: 'Connect to Stage' }).click();
+    await legacy.getByRole('navigation').getByRole('button', { name: 'Queue' }).click();
+    await legacy.getByRole('heading', { name: 'Up next' }).waitFor();
+
+    await legacy.evaluate(() => window.__sundaySockets.at(-1).close());
+    await legacy.getByRole('heading', { name: 'Karaoke Server is offline' }).waitFor();
+    await legacy.getByText(`Saved snapshot · Room ${room}`, { exact: false }).waitFor();
+    await legacy.getByRole('button', { name: 'Retry connection', exact: true }).click();
+    await legacy.getByRole('navigation').getByRole('button', { name: 'Queue' }).waitFor();
+    await legacy.getByRole('heading', { name: 'Karaoke Server is offline' }).waitFor({ state: 'hidden' });
+  });
+});
+
 test('Gift Night reveals its welcome and opening countdown only after host reveal', { timeout: 45000 }, async (t) => {
   const { httpPort } = await setup(t);
   const origin = `http://localhost:${httpPort}`;

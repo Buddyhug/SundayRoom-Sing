@@ -89,6 +89,8 @@ Android acceptance documentation now uses PowerShell variables for device serial
 - The snapshot is derived from local room state only; it does not add cloud storage or expose provider credentials.
 - Retry and launch-screen actions remain available while the snapshot keeps the host/guest context visible.
 
+The legacy `public/guest.html` remote now has the same recovery polish for live socket drops: it shows a friendly offline card, retains the room/last-song snapshot in page state, schedules bounded reconnect attempts, and exposes an explicit Retry connection button. It still has no playback controls.
+
 ## Encore Mode Completed
 
 - Opt-in Host Stage mode; traditional karaoke remains the default.
