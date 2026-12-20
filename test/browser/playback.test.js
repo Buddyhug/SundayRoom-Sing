@@ -61,6 +61,14 @@ test('guests follow the Host Stage WAV clock and lyrics through pause, seek, and
     const room = new URL(await link.getAttribute('href')).searchParams.get('room');
     await guest.goto(`${origin}/sing.html?mode=guest&room=${room}`, { waitUntil: 'domcontentloaded' });
     await guest.getByText(`Guest remote · Room ${room}`, { exact: true }).waitFor();
+    await host.getByRole('button', { name: 'Start Trivia', exact: true }).click();
+    const trivia = guest.getByRole('region', { name: 'Party Trivia' });
+    await trivia.waitFor({ state: 'visible' });
+    assert.equal(await trivia.locator('[data-action="trivia-answer"]').count(), 4);
+    await trivia.locator('[data-action="trivia-answer"]').first().click();
+    await trivia.locator('[data-trivia-status]').filter({ hasText: /Correct!|Not this time|submitted/ }).waitFor();
+    await host.getByRole('button', { name: 'End Trivia', exact: true }).click();
+    await trivia.waitFor({ state: 'hidden' });
     await guest.getByRole('button', { name: 'Request local track', exact: true }).click();
 
     const guestStage = guest.getByRole('region', { name: 'Now singing' });

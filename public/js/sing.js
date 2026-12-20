@@ -23,6 +23,7 @@
     library: [],
     profile: null,
     serverCapabilities: null,
+    trivia: { answeredRoundId: '', resultText: '', lastSummary: '' },
     search: '',
     guestSection: 'songs',
     guestSearchDraft: '',
@@ -76,6 +77,7 @@
   let hostSoundcheckTimer = null;
   let soundcheckDevicesLoaded = false;
   let soundcheckDeviceListenerBound = false;
+  let triviaExpiryTimer = null;
 
   function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>'"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
@@ -295,6 +297,32 @@
       }
       if (message.type === 'PHONE_MIC_SIGNAL') handlePhoneMicSignal(message);
       if (message.type === 'SONG_WRAPUP') showToast(message.wrapup?.scoringStatus === 'unscored' ? 'Song wrapped — crowd hype only.' : 'Song wrapped.');
+      if (message.type === 'TRIVIA_STARTED') {
+        state.trivia.answeredRoundId = '';
+        state.trivia.resultText = '';
+        if (state.room) state.room.triviaChallenge = message.challenge || null;
+        render();
+        showToast('Party Trivia started!');
+      }
+      if (message.type === 'TRIVIA_PROGRESS' && state.room?.triviaChallenge) {
+        state.room.triviaChallenge.answeredCount = message.answeredCount || 0;
+        render();
+      }
+      if (message.type === 'TRIVIA_RESULT') {
+        state.trivia.answeredRoundId = message.roundId || '';
+        state.trivia.resultText = message.correct
+          ? `Correct! +${message.points || 0} Party Points.`
+          : 'Not this time — the host will reveal the answer.';
+        render();
+        showToast(state.trivia.resultText);
+      }
+      if (message.type === 'TRIVIA_ENDED') {
+        const resultCount = Array.isArray(message.results) ? message.results.filter((result) => result.correct).length : 0;
+        state.trivia.lastSummary = `Correct answer: ${message.correctChoice || 'revealed on stage'} · ${resultCount} correct`;
+        if (state.room) state.room.triviaChallenge = null;
+        render();
+        showToast(`Party Trivia ended. Correct answer: ${message.correctChoice || 'revealed on stage'}`);
+      }
       if (message.type === 'ERROR') {
         const errorText = message.message || 'The room rejected that action.';
         const normalizedError = errorText.toLowerCase();
@@ -673,12 +701,35 @@
     return `<section class="panel section-gap" data-gift-panel><div class="panel-header"><div><div class="eyebrow">Christmas Gift Night</div><h2>Private Gift setup</h2></div><span class="pill">${gift.revealed ? 'Revealed' : gift.enabled ? 'Private' : 'Off'}</span></div><input data-gift-field="honoreeName" maxlength="64" placeholder="Guest of honor" value="${escapeHtml(gift.honoreeName || '')}" /><select class="section-gap" data-gift-field="honoreeAvatar" aria-label="Guest-of-honor avatar"><option value="🎁" ${gift.honoreeAvatar === '🎁' ? 'selected' : ''}>🎁 Gift</option><option value="💖" ${gift.honoreeAvatar === '💖' ? 'selected' : ''}>💖 Heart</option><option value="🌟" ${gift.honoreeAvatar === '🌟' ? 'selected' : ''}>🌟 Star</option><option value="👑" ${gift.honoreeAvatar === '👑' ? 'selected' : ''}>👑 Crown</option><option value="🎤" ${gift.honoreeAvatar === '🎤' ? 'selected' : ''}>🎤 Singer</option><option value="🌹" ${gift.honoreeAvatar === '🌹' ? 'selected' : ''}>🌹 Rose</option><option value="✨" ${gift.honoreeAvatar === '✨' ? 'selected' : ''}>✨ Sparkle</option></select><textarea class="section-gap" data-gift-field="welcome" maxlength="240" rows="2" placeholder="Welcome message">${escapeHtml(gift.welcome || '')}</textarea><textarea class="section-gap" data-gift-field="dedication" maxlength="240" rows="2" placeholder="Dedication">${escapeHtml(gift.dedication || '')}</textarea><div class="stage-controls"><button class="primary-button" data-action="gift-start">Start Christmas Night</button><button class="ghost-button" data-action="gift-preview">Preview</button><button class="primary-button" data-action="gift-save">Save privately</button><button class="ghost-button" data-action="gift-reveal">Reveal</button></div><div class="flex gap-xs section-gap"><select data-gift-song>${options}</select><button class="ghost-button" data-action="gift-add">Add song</button></div><div class="muted-box">${queueMarkup}</div><div class="stage-controls section-gap"><button class="ghost-button" data-action="gift-reveal-queue">Reveal &amp; queue setlist</button><button class="danger-button" data-action="gift-clear">Clear setlist</button><a class="ghost-button" href="/recap.html" data-action="gift-keepsake">Keepsake</a></div></section>`;
   }
 
+  function partyTriviaMarkup() {
+    const challenge = state.room?.triviaChallenge;
+    const remainingMs = challenge ? Number(challenge.endsAt || 0) - Date.now() : 0;
+    const expired = challenge ? remainingMs <= 0 : false;
+    const answered = challenge && state.trivia.answeredRoundId === challenge.roundId;
+    const status = challenge
+      ? expired
+        ? 'Round expired — waiting for the host to reveal the answer.'
+        : answered
+          ? state.trivia.resultText || 'Answer submitted.'
+          : state.mode === 'guest' ? 'Choose one answer before the host ends the round.' : `${Math.ceil(remainingMs / 1000)}s remaining · waiting for guests`
+      : state.trivia.lastSummary || (state.mode === 'host' ? 'Off' : '');
+    const choices = challenge && state.mode === 'guest'
+      ? (challenge.choices || []).map((choice, index) => `<button class="ghost-button" type="button" data-action="trivia-answer" data-choice-index="${index}" ${answered || expired ? 'disabled' : ''} style="display:block;width:100%;text-align:left;margin-top:6px;">${escapeHtml(choice)}</button>`).join('')
+      : '';
+    if (state.mode === 'guest' && !challenge) return '';
+    const controls = state.mode === 'host'
+      ? `<div class="stage-controls"><button class="primary-button" data-action="start-trivia">Start Trivia</button><button class="danger-button" data-action="end-trivia">End Trivia</button></div>`
+      : '';
+    const question = challenge ? `<div class="trivia-question section-gap">${escapeHtml(challenge.question || 'Choose an answer.')}</div>${choices}` : '';
+    return `<section class="panel section-gap" data-party-trivia role="region" aria-labelledby="party-trivia-title"><div class="panel-header"><div><div class="eyebrow">Optional party game</div><h2 id="party-trivia-title">Party Trivia</h2></div><span class="pill">${challenge ? (expired ? 'Expired' : `${challenge.answeredCount || 0} answered`) : 'Off'}</span></div>${state.mode === 'host' ? '<p class="small-note">One answer per guest. Christmas Cozy mode keeps Trivia off.</p>' : ''}${question}<div class="small-note section-gap" data-trivia-status role="status" aria-live="polite">${escapeHtml(status)}</div>${controls}${state.mode === 'host' && state.trivia.lastSummary ? `<div class="small-note section-gap">${escapeHtml(state.trivia.lastSummary)}</div>` : ''}</section>`;
+  }
+
   function hostView() {
     const queue = state.room?.queue || [];
     const pending = state.room?.pendingQueue || [];
     const catalog = state.catalog.length ? state.catalog : [];
     const library = state.library.length ? state.library : [];
-    return `<div class="page"><section class="hero"><div><div class="eyebrow">Milestone 1 · Local-first karaoke</div><h1>Every song.<br><span style="color:var(--pink)">Your stage.</span></h1><p>Host the room on one screen, let guests request from their phones, and keep the lyrics readable, remote-friendly, and honest about what is ready.</p></div><div class="hero-aside">One authoritative stage<br>Local media stays on the host${serverCapabilityMarkup()}</div></section><div class="layout"><div><section class="panel">${roomCodeCard()}</section><section class="panel stage section-gap">${currentStage()}</section><section class="panel section-gap"><div class="panel-header"><div><div class="eyebrow">Browse</div><h2>Song library</h2></div><button class="ghost-button" data-action="rescan">Rescan host media</button></div>${songBrowserControls(true)}<div class="small-note section-gap">Setlist mode adds the first eight filtered songs through the host-only playlist action.</div><div class="section-gap">${library.length ? songGrid(library, 'Queue local track') : '<div class="muted-box">No authorized media found in the host songs folder yet. Add a local track, then rescan. Demo lyric fixtures remain available below for protocol testing.</div>'}</div><div class="section-gap"><div class="eyebrow">Demo content</div>${songGrid(browseCatalog(catalog), 'Queue demo lyric')}</div></section></div><aside><section class="panel"><div class="panel-header"><div><div class="eyebrow">Room control</div><h2>Up next</h2></div><span class="pill">${state.room?.settings?.approvalRequired ? 'Approval on' : 'Auto-queue'}</span></div>${queue.length ? `<ul class="queue-list">${queue.map((item) => queueItem(item)).join('')}</ul>` : '<div class="queue-empty">The queue is clear.</div>'}<div class="section-gap"><h3>Pending requests</h3>${pending.length ? `<ul class="queue-list section-gap">${pending.map((item) => queueItem(item, true)).join('')}</ul>` : '<div class="queue-empty section-gap">Nothing waiting for approval.</div>'}</div><div class="stage-controls"><button class="ghost-button" data-action="toggle-approval">${state.room?.settings?.approvalRequired ? 'Turn approval off' : 'Require approval'}</button><button class="ghost-button" data-action="toggle-crowd">${state.room?.settings?.crowdEventsEnabled === false ? 'Enable crowd effects' : 'Disable crowd effects'}</button>${state.room?.nowPlaying ? '<button class="danger-button" data-action="next">Advance stage</button>' : ''}</div></section>${hostGiftMarkup()}<section class="panel section-gap"><div class="panel-header"><div><div class="eyebrow">People</div><h2>In the room</h2></div><span class="pill">${Object.keys(state.room?.guests || {}).length}</span></div>${peopleMarkup()}</section>${remoteMicMarkup()}</aside></div></div>`;
+    return `<div class="page"><section class="hero"><div><div class="eyebrow">Milestone 1 · Local-first karaoke</div><h1>Every song.<br><span style="color:var(--pink)">Your stage.</span></h1><p>Host the room on one screen, let guests request from their phones, and keep the lyrics readable, remote-friendly, and honest about what is ready.</p></div><div class="hero-aside">One authoritative stage<br>Local media stays on the host${serverCapabilityMarkup()}</div></section><div class="layout"><div><section class="panel">${roomCodeCard()}</section><section class="panel stage section-gap">${currentStage()}</section><section class="panel section-gap"><div class="panel-header"><div><div class="eyebrow">Browse</div><h2>Song library</h2></div><button class="ghost-button" data-action="rescan">Rescan host media</button></div>${songBrowserControls(true)}<div class="small-note section-gap">Setlist mode adds the first eight filtered songs through the host-only playlist action.</div><div class="section-gap">${library.length ? songGrid(library, 'Queue local track') : '<div class="muted-box">No authorized media found in the host songs folder yet. Add a local track, then rescan. Demo lyric fixtures remain available below for protocol testing.</div>'}</div><div class="section-gap"><div class="eyebrow">Demo content</div>${songGrid(browseCatalog(catalog), 'Queue demo lyric')}</div></section></div><aside><section class="panel"><div class="panel-header"><div><div class="eyebrow">Room control</div><h2>Up next</h2></div><span class="pill">${state.room?.settings?.approvalRequired ? 'Approval on' : 'Auto-queue'}</span></div>${queue.length ? `<ul class="queue-list">${queue.map((item) => queueItem(item)).join('')}</ul>` : '<div class="queue-empty">The queue is clear.</div>'}<div class="section-gap"><h3>Pending requests</h3>${pending.length ? `<ul class="queue-list section-gap">${pending.map((item) => queueItem(item, true)).join('')}</ul>` : '<div class="queue-empty section-gap">Nothing waiting for approval.</div>'}</div><div class="stage-controls"><button class="ghost-button" data-action="toggle-approval">${state.room?.settings?.approvalRequired ? 'Turn approval off' : 'Require approval'}</button><button class="ghost-button" data-action="toggle-crowd">${state.room?.settings?.crowdEventsEnabled === false ? 'Enable crowd effects' : 'Disable crowd effects'}</button>${state.room?.nowPlaying ? '<button class="danger-button" data-action="next">Advance stage</button>' : ''}</div></section>${hostGiftMarkup()}${partyTriviaMarkup()}<section class="panel section-gap"><div class="panel-header"><div><div class="eyebrow">People</div><h2>In the room</h2></div><span class="pill">${Object.keys(state.room?.guests || {}).length}</span></div>${peopleMarkup()}</section>${remoteMicMarkup()}</aside></div></div>`;
   }
 
   function guestJoinView() {
@@ -776,6 +827,7 @@
           <button class="ghost-button" type="button" data-action="leave">Leave room</button>
         </div>` : ''}
       </div>
+      ${partyTriviaMarkup()}
     </div>`;
   }
 
@@ -784,6 +836,21 @@
     if (!gift?.revealed) return '';
     const title = gift.honoreeName ? `Tonight is your stage, ${escapeHtml(gift.honoreeName)}.` : 'Tonight is your stage.';
     return `<section class="panel section-gap" style="border-color:rgba(231,184,92,.55);background:linear-gradient(135deg,rgba(107,28,37,.28),rgba(13,63,45,.28));"><div class="eyebrow">Christmas Gift Night</div><h2 style="margin-top:8px;">${escapeHtml(gift.honoreeAvatar || '🎁')} ${title}</h2>${gift.welcome ? `<p class="section-gap">${escapeHtml(gift.welcome)}</p>` : ''}${gift.dedication ? `<div class="muted-box">${escapeHtml(gift.dedication)}</div>` : ''}<div class="small-note section-gap">Cozy mode is on · supportive room · no scores or sabotage.</div></section>`;
+  }
+
+  function scheduleTriviaExpiry() {
+    if (triviaExpiryTimer) {
+      clearTimeout(triviaExpiryTimer);
+      triviaExpiryTimer = null;
+    }
+    const challenge = state.room?.triviaChallenge;
+    if (!challenge) return;
+    const remainingMs = Number(challenge.endsAt || 0) - Date.now();
+    if (remainingMs > 0) {
+      triviaExpiryTimer = window.setTimeout(() => {
+        if (state.room?.triviaChallenge?.roundId === challenge.roundId) render();
+      }, Math.min(remainingMs + 50, 2147483647));
+    }
   }
 
   function render() {
@@ -849,6 +916,7 @@
       state[key] = control.type === 'checkbox' ? control.checked : control.value;
       render();
     }));
+    scheduleTriviaExpiry();
     screen.querySelectorAll('[data-stage-output-profile]').forEach((select) => select.addEventListener('change', () => {
       state.stageOutputProfile = select.value === 'network' ? 'network' : 'direct';
       localStorage.setItem('karaoke_audio_output_profile', state.stageOutputProfile);
@@ -1722,6 +1790,28 @@
     const singerName = state.mode === 'guest' ? (state.name || 'Singer') : 'Host Stage';
     if (action === 'youtube-search') { searchModernYouTube(); return; }
     if (action === 'youtube-download') { downloadModernYouTube(event.currentTarget.dataset.youtubeUrl); return; }
+    if (action === 'start-trivia' && state.mode === 'host') {
+      state.trivia.lastSummary = '';
+      send({ type: 'START_TRIVIA_ROUND', durationSec: 20 });
+      return;
+    }
+    if (action === 'end-trivia' && state.mode === 'host') {
+      send({ type: 'END_TRIVIA_ROUND' });
+      return;
+    }
+    if (action === 'trivia-answer' && state.mode === 'guest') {
+      const challenge = state.room?.triviaChallenge;
+      const choiceIndex = Number(event.currentTarget.dataset.choiceIndex);
+      if (!challenge || Date.now() >= Number(challenge.endsAt || 0) || state.trivia.answeredRoundId === challenge.roundId) return;
+      if (!send({ type: 'SUBMIT_TRIVIA_ANSWER', roundId: challenge.roundId, choiceIndex })) {
+        showToast('Reconnect to answer Party Trivia.');
+        return;
+      }
+      state.trivia.answeredRoundId = challenge.roundId;
+      state.trivia.resultText = 'Answer submitted — waiting for the result.';
+      render();
+      return;
+    }
     if (action.startsWith('gift-')) {
       const fields = Object.fromEntries([...screen.querySelectorAll('[data-gift-field]')].map((field) => [field.dataset.giftField, field.value.trim()]));
       if (action === 'gift-save') send({ type: 'SET_GIFT_MODE', enabled: true, ...fields });

@@ -833,6 +833,10 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(serverSource, /normalizeGiftAvatar/);
   assert.match(singJs, /Christmas Gift Night/);
   assert.match(singJs, /data-gift-field="honoreeAvatar"/);
+  assert.match(singJs, /partyTriviaMarkup/);
+  assert.match(singJs, /data-action="start-trivia"/);
+  assert.match(singJs, /data-action="trivia-answer"/);
+  assert.match(singJs, /TRIVIA_RESULT/);
   assert.match(singJs, /Advanced local media import/);
   assert.match(singJs, /Advanced soundcheck & device diagnostics/);
   assert.match(singHtml, /id="connection-recovery"/);
