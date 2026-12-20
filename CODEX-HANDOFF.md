@@ -5,7 +5,7 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest feature commit: `c43c83b` (`Add Ghost Duet retention controls`)
+- Latest feature commit: `e43194e` (`Report honest local media duration`)
 
 ## Current State
 
@@ -103,7 +103,7 @@ Android acceptance documentation now uses PowerShell variables for device serial
 
 ## Verification
 
-`npm test` passes `39/39` server tests and Docker Compose validation. Browser coverage passes all `7/7` tests, including the shared and legacy online duet partner picker flow; the aggregate command can exceed the 124-second shell window because those tests run sequentially, so the explicit-origin case was also rerun successfully in isolation after one transient timeout. The Gift browser flow covers private duet planning, per-song dedication cards, stage reveal, and opening countdown. `npm run native:contract` passes all six client contract checks. `npm run android:build` and `npm run androidtv:build` both pass; `node scripts/check-native-artifacts.mjs` validates both APKs, including the new Android request form. `npm run release:preflight -- http://localhost:3100` passes against the current SundayRoom process.
+`npm test` passes `41/41` server tests and Docker Compose validation. Browser coverage passes all `7/7` tests, including the shared and legacy online duet partner picker flow; the aggregate command can exceed the 124-second shell window because those tests run sequentially, so the explicit-origin case was also rerun successfully in isolation after one transient timeout. The Gift browser flow covers private duet planning, per-song dedication cards, stage reveal, and opening countdown. `npm run native:contract` passes all six client contract checks. `npm run android:build` and `npm run androidtv:build` both pass; `node scripts/check-native-artifacts.mjs` validates both APKs, including the new Android request form. `npm run release:preflight -- http://localhost:3100` passes against the current SundayRoom process.
 
 Roadmap checkpoint currently reports:
 
