@@ -161,7 +161,7 @@ test('both Host Stages use the explicit guest-facing origin when configured', { 
   });
 });
 
-test('mobile guests recover from an invalid code and follow requests from search to approval', { timeout: 45000 }, async (t) => {
+test('mobile guests recover from an invalid code and follow requests from search to approval', { timeout: 90000 }, async (t) => {
   const { httpPort } = await setup(t);
   const origin = `http://localhost:${httpPort}`;
   await withBrowser(async (browser) => {

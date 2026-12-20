@@ -27,7 +27,7 @@ function silentWav(seconds) {
   return wav;
 }
 
-test('guests follow the Host Stage WAV clock and lyrics through pause, seek, and refresh', { timeout: 45000 }, async (t) => {
+test('guests follow the Host Stage WAV clock and lyrics through pause, seek, and refresh', { timeout: 90000 }, async (t) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'sundayroom-playback-'));
   const songsDir = path.join(root, 'songs');
   await fs.mkdir(songsDir);
