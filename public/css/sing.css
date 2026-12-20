@@ -247,6 +247,11 @@ select option { background: var(--surface); color: var(--ink); }
 .guest-room-meta { display: flex; flex-wrap: wrap; gap: 7px; color: var(--guest-muted); }
 .guest-room-meta span { border: 1px solid var(--guest-edge); border-radius: 999px; padding: 4px 10px; font-size: .78rem; overflow-wrap: anywhere; }
 .guest-room-meta .guest-encore { color: #f7d0ff; background: #3e214e; }
+.shared-wrapup { border-color: rgba(231,184,92,.45); background: linear-gradient(135deg, rgba(107,28,37,.2), rgba(13,63,45,.16)); }
+.shared-wrapup-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+.shared-wrapup-grid div { border: 1px solid var(--edge); border-radius: 12px; padding: 12px; }
+.shared-wrapup-grid strong, .shared-wrapup-grid small { display: block; }
+.shared-wrapup-grid small { color: var(--muted); margin-top: 4px; }
 .sing-guest .guest-stage {
   background: radial-gradient(ellipse at 100% 0, #402759, transparent 74%), #21172f;
   padding: 20px 22px;
