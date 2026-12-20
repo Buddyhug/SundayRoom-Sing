@@ -248,5 +248,8 @@ test('Gift Night reveals its welcome and opening countdown only after host revea
     await guest.getByText('Tonight is your stage, Gift Guest.', { exact: false }).waitFor();
     await guest.getByText('A private welcome for you.', { exact: true }).waitFor();
     await guest.getByText('Opening in', { exact: false }).waitFor();
+    host.once('dialog', (dialog) => dialog.accept());
+    await host.getByRole('button', { name: 'Reveal & queue setlist', exact: true }).click();
+    await guest.getByText('Our first dance.', { exact: false }).waitFor();
   });
 });

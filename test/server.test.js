@@ -837,6 +837,7 @@ test('lyrics-utils safely escapes HTML and highlights Mad Libs swaps', () => {
 
 test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   const singHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'sing.html'), 'utf8');
+  const singCss = fs.readFileSync(path.join(__dirname, '..', 'public', 'css', 'sing.css'), 'utf8');
   const singJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'sing.js'), 'utf8');
   const audioEngineJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'audio-engine.js'), 'utf8');
   const hostHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'host.html'), 'utf8');
@@ -912,6 +913,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(singJs, /data-action="toggle-cozy"/);
   assert.match(singJs, /guest-cozy/);
   assert.match(singJs, /data-action="dismiss-wrapup"/);
+  assert.match(singJs, /stage-dedication/);
+  assert.match(singCss, /\.stage-dedication/);
   assert.match(singJs, /Crowd hype \/ unscored/);
   assert.match(singJs, /type: 'SONG_WRAPUP'/);
   assert.match(singJs, /Optional party tools &amp; device diagnostics/);
