@@ -126,6 +126,10 @@
       </div>
       <div style="min-width:270px;flex:1;max-width:380px;">
         <select id="rt-song-select" aria-label="Select singalong track"></select>
+        <div class="flex items-center gap-xs mt-xs">
+          <div class="text-xs text-muted mono" id="rt-catalog-status" role="status" aria-live="polite">CONNECTING TO LOCAL CATALOG...</div>
+          <button id="rt-catalog-retry" class="btn btn-sm btn-ghost hidden" type="button">Retry</button>
+        </div>
       </div>
     </header>
 
@@ -185,9 +189,14 @@
       let lastTs = 0;
       let bilingual = true;
       let lastRenderedIdx = -2;
+      const roadTripCatalogCacheKey = 'sundayroom.roadtrip.catalog.v1';
+      const roadTripSongFields = ['id', 'title', 'artist', 'genre', 'bpm', 'beatStyle', 'durationSec', 'duetFriendly', 'bilingual', 'difficulty', 'language'];
+      const roadTripLineFields = ['time', 'part', 'targetHz', 'text', 'phonetic', 'translation'];
 
       const selectEl = document.getElementById('rt-song-select');
       const metaEl = document.getElementById('rt-meta');
+      const catalogStatusEl = document.getElementById('rt-catalog-status');
+      const catalogRetryEl = document.getElementById('rt-catalog-retry');
       const timerEl = document.getElementById('rt-timer');
       const prevEl = document.getElementById('rt-lyric-prev');
       const activeEl = document.getElementById('rt-lyric-active');
@@ -200,6 +209,87 @@
       function fmt(sec) {
         const s = Math.max(0, Math.floor(sec));
         return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+      }
+
+      function setCatalogStatus(message, state = 'ready') {
+        catalogStatusEl.textContent = message;
+        catalogStatusEl.dataset.state = state;
+        catalogRetryEl.classList.toggle('hidden', state !== 'offline');
+      }
+
+      function cacheableSong(song) {
+        const cached = {};
+        for (const field of roadTripSongFields) {
+          if (Object.prototype.hasOwnProperty.call(song, field)) cached[field] = song[field];
+        }
+        cached.lines = Array.isArray(song.lines)
+          ? song.lines.map((line) => {
+            const cachedLine = {};
+            for (const field of roadTripLineFields) {
+              if (Object.prototype.hasOwnProperty.call(line, field)) cachedLine[field] = line[field];
+            }
+            return cachedLine;
+          })
+          : [];
+        return cached;
+      }
+
+      function cacheCatalog(nextSongs) {
+        try {
+          localStorage.setItem(roadTripCatalogCacheKey, JSON.stringify({
+            version: 1,
+            savedAt: Date.now(),
+            songs: nextSongs.map(cacheableSong)
+          }));
+        } catch (error) {
+          void error;
+        }
+      }
+
+      function readCachedCatalog() {
+        try {
+          const cached = JSON.parse(localStorage.getItem(roadTripCatalogCacheKey) || 'null');
+          if (!cached || cached.version !== 1 || !Array.isArray(cached.songs)) return [];
+          return cached.songs.filter((song) => song && typeof song.id === 'string' && typeof song.title === 'string');
+        } catch (error) {
+          return [];
+        }
+      }
+
+      function renderCatalog(nextSongs) {
+        songs = Array.isArray(nextSongs) ? nextSongs : [];
+        selectEl.innerHTML = songs.map((s, i) => `<option value="${i}">${s.title} — ${s.artist}</option>`).join('');
+        selectEl.disabled = !songs.length;
+        if (songs.length) {
+          loadSong(0);
+        } else {
+          metaEl.textContent = 'NO LOCAL CATALOG AVAILABLE';
+          activeEl.textContent = 'Connect to the Host Stage once to cache the Road Trip catalog.';
+          nextEl.textContent = 'Retry when the host server is available.';
+        }
+        requestAnimationFrame(tick);
+      }
+
+      async function loadCatalog() {
+        setCatalogStatus('CONNECTING TO LOCAL CATALOG...', 'loading');
+        try {
+          const response = await fetch('/api/catalog', { cache: 'no-store' });
+          if (!response.ok) throw new Error(`catalog request failed: ${response.status}`);
+          const data = await response.json();
+          if (!Array.isArray(data.songs) || !data.songs.length) throw new Error('catalog is empty');
+          cacheCatalog(data.songs);
+          renderCatalog(data.songs);
+          setCatalogStatus('ONLINE · local catalog ready', 'online');
+        } catch (error) {
+          const cachedSongs = readCachedCatalog();
+          if (cachedSongs.length) {
+            renderCatalog(cachedSongs);
+            setCatalogStatus('OFFLINE · using cached local catalog', 'offline');
+          } else {
+            renderCatalog([]);
+            setCatalogStatus('OFFLINE · start the Host Stage, then retry', 'offline');
+          }
+        }
       }
 
       function loadSong(idx) {
@@ -297,12 +387,8 @@
         document.getElementById('rt-key-val').textContent = `${e.target.value > 0 ? '+' : ''}${e.target.value} st`;
       });
 
-      fetch('/api/catalog').then((r) => r.json()).then((data) => {
-        songs = data.songs || [];
-        selectEl.innerHTML = songs.map((s, i) => `<option value="${i}">${s.title} — ${s.artist}</option>`).join('');
-        if (songs.length) loadSong(0);
-        requestAnimationFrame(tick);
-      });
+      catalogRetryEl.addEventListener('click', loadCatalog);
+      loadCatalog();
     })();
   </script>
 </body>

@@ -29,6 +29,8 @@ Local media duration truthfulness now has a bounded WAV container probe. Valid W
 
 Host Stage media failures now have a single recoverable path: library audio, imported backing audio, and local video elements report `Playback unavailable` and return the transport to a stopped state rather than failing silently. This is browser decode/error handling; it does not claim that every listed container is supported by every browser.
 
+Road Trip Mode now has a local-first catalog recovery path. After a successful connection it caches only an allowlisted copy of built-in song metadata and lyric fields; it never persists authorized media or provider URLs. A temporary host outage shows `OFFLINE · using cached local catalog` with a Retry control, while a first-run offline visitor sees clear Host Stage guidance rather than a blank selector.
+
 The Android phone/tablet client’s native request form now supports optional duet mode, partner name, and per-song dedication fields. These are sent through the existing signed `QUEUE_SONG` contract; single-song requests remain the default.
 
 The server also rejects direct `ROLE_SWAP` requests while Christmas Cozy mode is active, matching the legacy Guest Remote UI and preventing stale or untrusted clients from bypassing the safety setting.
@@ -107,9 +109,16 @@ Host microphone monitoring now defaults to OFF on a fresh browser and the initia
 - Host-authorized room settings synchronized to Guest Remote.
 - Settings survive reconnect and persistence backup recovery.
 
+## Road Trip Offline Recovery Completed
+
+- `public/roadtrip.html` reports online, loading, and offline catalog states in a live status region.
+- Cached catalog metadata keeps the passenger singalong selector and lyric fixtures usable during a temporary host outage.
+- A first-run offline state provides explicit `Start the Host Stage, then retry` guidance and a visible Retry control.
+- The cache allowlist excludes `mediaUrl`, `cdgUrl`, and other authorized-media fields.
+
 ## Verification
 
-`npm test` passes `41/41` server tests and Docker Compose validation. Browser coverage passes all `8/8` tests, including legacy Guest Remote socket-drop recovery, the shared and legacy online duet partner picker flow, and Gift Night reveal/countdown. `npm run native:contract` passes all six client contract checks. `npm run android:build` and `npm run androidtv:build` both pass; `node scripts/check-native-artifacts.mjs` validates both APKs, including the new Android request form. `npm run release:preflight -- http://localhost:3100` passes against the current SundayRoom process.
+`npm test` passes `41/41` server tests and Docker Compose validation. Browser coverage passes all `9/9` tests, including Road Trip cached-catalog recovery, first-run offline guidance, legacy Guest Remote socket-drop recovery, the shared and legacy online duet partner picker flow, and Gift Night reveal/countdown. `npm run native:contract` passes all six client contract checks. `npm run android:build` and `npm run androidtv:build` both pass; `node scripts/check-native-artifacts.mjs` validates both APKs, including the new Android request form. `npm run release:preflight -- http://localhost:3100` passes against the current SundayRoom process.
 
 Roadmap checkpoint currently reports:
 
