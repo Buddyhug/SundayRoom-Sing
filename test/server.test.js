@@ -577,6 +577,48 @@ test('Persistence recovers a room from the previous valid backup', async () => {
   }
 });
 
+test('Favorite moments survive a host restart and remain in the local recap', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'karaoke-favorite-restart-test-'));
+  const first = createServerInstance({ dataDir: tmpDir });
+  let hostWs;
+  try {
+    await new Promise((resolve) => first.server.listen(0, '127.0.0.1', resolve));
+    const { port } = first.server.address();
+    hostWs = new WebSocket(`ws://127.0.0.1:${port}`);
+    await new Promise((resolve) => hostWs.once('open', resolve));
+
+    const createdP = waitForMessage(hostWs, (message) => message.type === 'ROOM_STATE' && message.room.code === 'FAVR');
+    hostWs.send(JSON.stringify({ type: 'HOST_CREATE_ROOM', code: 'FAVR' }));
+    await createdP;
+
+    const queuedP = waitForMessage(hostWs, (message) => message.type === 'ROOM_STATE' && message.room.nowPlaying?.id === 'despacito');
+    hostWs.send(JSON.stringify({ type: 'QUEUE_SONG', songId: 'despacito', singerName: 'Restart Singer' }));
+    await queuedP;
+
+    const wrapP = waitForMessage(hostWs, (message) => message.type === 'SONG_WRAPUP');
+    hostWs.send(JSON.stringify({ type: 'SONG_WRAPUP', hype: 88 }));
+    const wrap = await wrapP;
+    const favoriteP = waitForMessage(hostWs, (message) => message.type === 'FAVORITE_MOMENT');
+    hostWs.send(JSON.stringify({ type: 'MARK_FAVORITE', queueId: wrap.wrapup.queueId, favorite: true }));
+    await favoriteP;
+  } finally {
+    hostWs?.close();
+    await first.close();
+  }
+
+  const recovered = createServerInstance({ dataDir: tmpDir });
+  try {
+    assert.equal(recovered.state.rooms.get('FAVR').history[0].favoriteMoment, true);
+    await new Promise((resolve) => recovered.server.listen(0, '127.0.0.1', resolve));
+    const { port } = recovered.server.address();
+    const recap = await fetch(`http://127.0.0.1:${port}/api/recap/FAVR`).then((response) => response.json());
+    assert.equal(recap.history[0].favoriteMoment, true);
+  } finally {
+    await recovered.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 test('mDNS packet builder encodes karaoke.local Type-A response accurately', () => {
   const { buildMdnsAResponse, parseDnsQuestionName } = require('../lib/mdns');
   const pkt = buildMdnsAResponse('karaoke.local', '192.168.1.234');
