@@ -341,7 +341,9 @@
           <div class="catalog-toolbar">
             <button id="btn-filter-local" class="btn btn-sm" type="button" aria-pressed="false">Local songs</button>
             <button id="btn-filter-favs" class="btn btn-sm" type="button" aria-pressed="false">Favorites</button>
+            <button id="btn-filter-duets" class="btn btn-sm" type="button" aria-pressed="false">Duet picks</button>
           </div>
+          <div class="text-xs text-dim mt-sm">Duet picks use song A/B parts and your locally observed range as guidance only; they are not a score.</div>
           <details class="guest-request-options">
           <summary>Request options</summary>
           <div class="flex gap-xs mt-sm">
@@ -579,6 +581,7 @@
             <label for="prof-key">Preferred Key Shift: <span class="mono" id="prof-key-val">0 st</span></label>
             <input type="range" id="prof-key" min="-4" max="4" step="1" value="0" />
           </div>
+          <div class="text-xs text-dim mt-sm">Observed vocal range: <span id="prof-vocal-range">Not measured</span></div>
           <button id="btn-save-profile" class="btn btn-gold mt-md" style="width:100%;">Save Preferences</button>
         </div>
 
@@ -626,6 +629,7 @@
 
   <div class="toast-stack" id="toast-stack" role="status"></div>
 
+  <script src="/js/vocal-range.js"></script>
   <script src="/js/guest.js"></script>
 </body>
 </html>

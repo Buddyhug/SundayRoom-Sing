@@ -208,6 +208,8 @@ test('mobile guests recover from an invalid code and follow requests from search
     await legacy.getByRole('heading', { name: 'Up next' }).waitFor();
     await legacy.getByRole('navigation').getByRole('button', { name: 'Songs' }).click();
     await legacy.getByRole('searchbox', { name: 'Find a song' }).waitFor();
+    await legacy.getByRole('button', { name: 'Duet picks', exact: true }).click();
+    await legacy.locator('.duet-fit-badge').first().waitFor();
 
     for (const page of [guest, legacy]) {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth));

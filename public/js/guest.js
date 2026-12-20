@@ -10,6 +10,7 @@
   let localLibrary = [];
   let favoritesOnly = false;
   let localOnly = false;
+  let duetOnly = false;
   let cooldownUntil = 0;
   let sessionToken = localStorage.getItem('sundayroom.sing.guest.token') || '';
   let activeLyricChallenge = null;
@@ -34,7 +35,8 @@
     badgeColor: localStorage.getItem('karaoke_guest_color') || 'gold',
     favorites: [],
     preferredTempo: 1.0,
-    preferredKey: 0
+    preferredKey: 0,
+    vocalRange: null
   };
 
   let currentCode = new URLSearchParams(window.location.search).get('room')
@@ -128,6 +130,25 @@
     return false;
   }
 
+  function describeDuetFit(song) {
+    if (!song || song.duetFriendly !== true) return null;
+    const range = profile.vocalRange;
+    const targets = Array.isArray(song.lines)
+      ? song.lines.filter((line) => ['A', 'B'].includes(line?.part) && Number.isFinite(Number(line.targetHz))).map((line) => Number(line.targetHz))
+      : [];
+    if (!range || Number(range.sampleCount || 0) < 3 || !Number.isFinite(Number(range.lowHz)) || !Number.isFinite(Number(range.highHz))) {
+      return { label: 'Duet-ready', detail: 'A/B parts available; measure a few clear notes for local range guidance.' };
+    }
+    if (!targets.length) return { label: 'Duet-ready', detail: 'A/B parts available; this track has no local pitch targets.' };
+    const inRange = targets.filter((targetHz) => targetHz >= Number(range.lowHz) && targetHz <= Number(range.highHz)).length;
+    const fitPercent = Math.round((inRange / targets.length) * 100);
+    const label = fitPercent >= 75 ? 'Strong range fit' : fitPercent >= 45 ? 'Good range fit' : 'Stretch range';
+    return {
+      label,
+      detail: `${fitPercent}% of A/B pitch targets fall inside your observed range; guidance only, not a vocal score.`
+    };
+  }
+
   function renderCatalog() {
     const q = (els.catalogSearch.value || '').trim().toLowerCase();
     const favSet = new Set(profile.favorites || []);
@@ -138,6 +159,7 @@
     const filtered = combined.filter((s) => {
       if (localOnly && !s.isLocal) return false;
       if (favoritesOnly && !favSet.has(s.id)) return false;
+      if (duetOnly && s.duetFriendly !== true) return false;
       if (!q) return true;
       return `${s.title} ${s.artist} ${s.genre} ${s.language || ''}`.toLowerCase().includes(q);
     });
@@ -154,6 +176,7 @@
       const isFav = favSet.has(s.id);
       const initials = (s.title || 'KM').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
       const tone = s.bilingual ? 'teal' : tones[idx % tones.length];
+      const duetFit = describeDuetFit(s);
       return `
         <div class="song-row">
           <div class="flex items-center gap-sm" style="min-width:0;flex:1;">
@@ -163,6 +186,7 @@
                 <strong>${escapeHtml(s.title)}</strong>
                 ${s.isLocal ? `<span class="badge badge-gold" style="margin-left:4px;">${s.hasCdg ? 'CD+G' : `LOCAL ${(s.mediaType || 'AUDIO').toUpperCase()}`}</span>` : ''}
                 ${s.bilingual ? `<span class="badge badge-teal" style="margin-left:4px;">${escapeHtml(s.language || 'Bilingual')}</span>` : ''}
+                ${duetFit ? `<span class="badge badge-teal duet-fit-badge" title="${escapeHtml(duetFit.detail)}" style="margin-left:4px;">${escapeHtml(duetFit.label)}</span>` : ''}
               </div>
               <div class="text-xs text-muted">${escapeHtml(s.artist)} · ${escapeHtml(s.genre)}${s.isLocal ? (s.hasLrc ? ' · Synced LRC' : '') : ` · ${s.bpm} BPM`}</div>
             </div>
@@ -325,6 +349,11 @@
     document.getElementById('prof-key').value = profile.preferredKey || 0;
     document.getElementById('prof-key-val').textContent = `${(profile.preferredKey || 0) > 0 ? '+' : ''}${profile.preferredKey || 0} st`;
     document.getElementById('prof-fav-count').textContent = (profile.favorites || []).length;
+    const vocalRange = document.getElementById('prof-vocal-range');
+    if (vocalRange) {
+      const description = window.KaraokeVocalRange?.describe(profile.vocalRange);
+      vocalRange.textContent = description ? `${description.label} · ${description.detail}` : 'Not measured';
+    }
 
     const curAvatar = profile.avatar || '🎤';
     document.querySelectorAll('#avatar-picker .avatar-chip').forEach((btn) => {
@@ -485,6 +514,12 @@
     localOnly = !localOnly;
     e.currentTarget.classList.toggle('active-toggle', localOnly);
     e.currentTarget.setAttribute('aria-pressed', String(localOnly));
+    renderCatalog();
+  });
+  document.getElementById('btn-filter-duets')?.addEventListener('click', (e) => {
+    duetOnly = !duetOnly;
+    e.currentTarget.classList.toggle('active-toggle', duetOnly);
+    e.currentTarget.setAttribute('aria-pressed', String(duetOnly));
     renderCatalog();
   });
   document.getElementById('btn-filter-favs').addEventListener('click', (e) => {

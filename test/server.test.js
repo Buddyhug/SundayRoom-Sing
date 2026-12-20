@@ -1088,6 +1088,10 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(guestHtml, /trivia-panel/);
   assert.match(guestJs, /SUBMIT_TRIVIA_ANSWER/);
   assert.match(serverSource, /TRIVIA_BANK/);
+  assert.match(serverSource, /MUSIC_TRIVIA_BANK/);
+  assert.match(guestHtml, /btn-filter-duets/);
+  assert.match(guestHtml, /vocal-range\.js/);
+  assert.match(guestJs, /describeDuetFit/);
   assert.match(hostHtml, /15s Highlight · Stage \+ Audio/);
   assert.match(hostHtml, /id="recording-consent"/);
   assert.match(hostHtml, /id="btn-toggle-crowd"/);
