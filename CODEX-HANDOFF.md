@@ -5,7 +5,7 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest feature commit: pending (`Keep highlight clips local until explicit export`)
+- Latest feature commit: `a2bbcdc` (`Keep highlight clips local until explicit export`)
 
 ## Current State
 
