@@ -71,6 +71,7 @@
   let isGhostRecording = false;
   let isHighlightRecording = false;
   let lyricChallengeSummary = '';
+  let triviaSummary = '';
 
   // DOM refs
   const els = {
@@ -235,6 +236,21 @@
     const remaining = Math.max(0, Math.ceil((Number(challenge.endsAt || 0) - Date.now()) / 1000));
     status.textContent = remaining > 0 ? `Live · ${challenge.answeredCount || 0} answered` : 'Expired';
     results.textContent = `${challenge.sourceTitle || 'Current song'} · ${remaining > 0 ? `${remaining}s remaining` : 'waiting for host to end the round'}`;
+  }
+
+  function renderTrivia(challenge) {
+    const status = document.getElementById('trivia-status');
+    const results = document.getElementById('trivia-results');
+    if (!status || !results) return;
+    if (!challenge) {
+      status.textContent = triviaSummary ? 'Last round' : 'Off';
+      results.textContent = triviaSummary;
+      return;
+    }
+    triviaSummary = '';
+    const remaining = Math.max(0, Math.ceil((Number(challenge.endsAt || 0) - Date.now()) / 1000));
+    status.textContent = remaining > 0 ? `Live · ${challenge.answeredCount || 0} answered` : 'Expired';
+    results.textContent = remaining > 0 ? `${remaining}s remaining · waiting for guests` : 'waiting for host to end the round';
   }
 
   function setAdvancedControls(enabled) {
@@ -537,6 +553,7 @@
     }
     renderGiftQueue();
     renderLyricChallenge(roomState.lyricChallenge);
+    renderTrivia(roomState.triviaChallenge);
 
     // Pending approvals
     if (roomState.pendingQueue && roomState.pendingQueue.length > 0) {
@@ -1334,6 +1351,20 @@
         lyricChallengeSummary = `Correct answer: ${msg.correctChoice || 'revealed on stage'} · ${resultCount} correct`;
         renderLyricChallenge(null);
         showCrowdBanner(`LYRIC ANSWER: ${msg.correctChoice || 'revealed'}`);
+      } else if (msg.type === 'TRIVIA_STARTED') {
+        triviaSummary = '';
+        renderTrivia(msg.challenge);
+        showCrowdBanner('PARTY TRIVIA STARTED');
+      } else if (msg.type === 'TRIVIA_PROGRESS') {
+        if (roomState?.triviaChallenge) {
+          roomState.triviaChallenge.answeredCount = msg.answeredCount || 0;
+          renderTrivia(roomState.triviaChallenge);
+        }
+      } else if (msg.type === 'TRIVIA_ENDED') {
+        const resultCount = Array.isArray(msg.results) ? msg.results.filter((result) => result.correct).length : 0;
+        triviaSummary = `Correct answer: ${msg.correctChoice || 'revealed on stage'} · ${resultCount} correct`;
+        renderTrivia(null);
+        showCrowdBanner(`TRIVIA ANSWER: ${msg.correctChoice || 'revealed'}`);
       } else if (msg.type === 'FAVORITE_MOMENT') {
         if (latestWrapup?.queueId === msg.queueId) {
           latestWrapup.favoriteMoment = msg.favorite === true;
@@ -2308,6 +2339,13 @@
   });
   document.getElementById('btn-end-lyric-challenge').addEventListener('click', () => {
     sendWs({ type: 'END_LYRIC_CHALLENGE' });
+  });
+  document.getElementById('btn-start-trivia').addEventListener('click', () => {
+    triviaSummary = '';
+    sendWs({ type: 'START_TRIVIA_ROUND', durationSec: 20 });
+  });
+  document.getElementById('btn-end-trivia').addEventListener('click', () => {
+    sendWs({ type: 'END_TRIVIA_ROUND' });
   });
 
   // Concert Fullscreen & Wrap-Up Modal controls

@@ -50,7 +50,10 @@ export type ClientMessageType =
   | 'CALLOUT_PROMPT'
   | 'START_LYRIC_CHALLENGE'
   | 'SUBMIT_LYRIC_ANSWER'
-  | 'END_LYRIC_CHALLENGE';
+  | 'END_LYRIC_CHALLENGE'
+  | 'START_TRIVIA_ROUND'
+  | 'SUBMIT_TRIVIA_ANSWER'
+  | 'END_TRIVIA_ROUND';
 
 export interface ClientMessageBase {
   sessionToken?: string;
@@ -119,7 +122,10 @@ export type ClientMessage =
   | (ClientMessageBase & { type: 'CALLOUT_PROMPT'; prompt: string })
   | (ClientMessageBase & { type: 'START_LYRIC_CHALLENGE'; songId?: string; durationSec?: number })
   | (ClientMessageBase & { type: 'SUBMIT_LYRIC_ANSWER'; roundId: string; choiceIndex: number })
-  | (ClientMessageBase & { type: 'END_LYRIC_CHALLENGE' });
+  | (ClientMessageBase & { type: 'END_LYRIC_CHALLENGE' })
+  | (ClientMessageBase & { type: 'START_TRIVIA_ROUND'; questionIndex?: number; durationSec?: number })
+  | (ClientMessageBase & { type: 'SUBMIT_TRIVIA_ANSWER'; roundId: string; choiceIndex: number })
+  | (ClientMessageBase & { type: 'END_TRIVIA_ROUND' });
 
 export interface LyricWord {
   time: number;
@@ -279,12 +285,21 @@ export interface RoomState {
   lastCallout: { prompt: string; at: number } | null;
   lastWrapup: PerformanceWrapup | null;
   lyricChallenge: LyricChallenge | null;
+  triviaChallenge: TriviaChallenge | null;
 }
 
 export interface LyricChallenge {
   roundId: string;
   sourceTitle: string;
   prompt: string;
+  choices: string[];
+  endsAt: number;
+  answeredCount: number;
+}
+
+export interface TriviaChallenge {
+  roundId: string;
+  question: string;
   choices: string[];
   endsAt: number;
   answeredCount: number;

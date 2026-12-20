@@ -416,6 +416,23 @@ test('End-to-end REST API, WebSocket room lifecycle, cooldowns, and JSON persist
     const lyricEnd = await lyricEndP;
     assert.ok(lyricEnd.correctChoice);
 
+    const triviaRoundP = waitForMessage(hostWs, (m) => m.type === 'TRIVIA_STARTED');
+    hostWs.send(JSON.stringify({ type: 'START_TRIVIA_ROUND', questionIndex: 0, durationSec: 20 }));
+    const triviaRound = await triviaRoundP;
+    assert.equal(triviaRound.challenge.choices.length, 4);
+    assert.equal(Object.prototype.hasOwnProperty.call(triviaRound.challenge, 'answerIndex'), false);
+    const triviaAnswerIndex = inst.state.rooms.get('GOLD').triviaChallenge.answerIndex;
+    const triviaResultP = waitForMessage(guestWs, (m) => m.type === 'TRIVIA_RESULT');
+    guestWs.send(JSON.stringify({
+      type: 'SUBMIT_TRIVIA_ANSWER',
+      roundId: triviaRound.challenge.roundId,
+      choiceIndex: triviaAnswerIndex
+    }));
+    assert.equal((await triviaResultP).correct, true);
+    const triviaEndP = waitForMessage(hostWs, (m) => m.type === 'TRIVIA_ENDED');
+    hostWs.send(JSON.stringify({ type: 'END_TRIVIA_ROUND' }));
+    assert.ok((await triviaEndP).correctChoice);
+
     // 6. Mad Libs + Hot Potato + Blind Audition + Wrap-Up
     const madlibP = waitForMessage(hostWs, (m) => m.type === 'ROOM_STATE' && m.room.madLibs.length === 1);
     guestWs.send(JSON.stringify({ type: 'ADD_MADLIB', target: 'noche', replacement: 'fiesta' }));
@@ -881,6 +898,11 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(hostJs, /START_LYRIC_CHALLENGE/);
   assert.match(guestHtml, /lyric-challenge-panel/);
   assert.match(guestJs, /SUBMIT_LYRIC_ANSWER/);
+  assert.match(hostHtml, /btn-start-trivia/);
+  assert.match(hostJs, /START_TRIVIA_ROUND/);
+  assert.match(guestHtml, /trivia-panel/);
+  assert.match(guestJs, /SUBMIT_TRIVIA_ANSWER/);
+  assert.match(serverSource, /TRIVIA_BANK/);
   assert.match(hostHtml, /15s Highlight · Stage \+ Audio/);
   assert.match(hostHtml, /id="recording-consent"/);
   assert.match(hostHtml, /id="btn-toggle-crowd"/);

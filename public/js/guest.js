@@ -15,6 +15,9 @@
   let activeLyricChallenge = null;
   let lyricChallengeAnsweredRoundId = '';
   let lyricChallengeResultText = '';
+  let activeTrivia = null;
+  let triviaAnsweredRoundId = '';
+  let triviaResultText = '';
 
   let guestId = localStorage.getItem('karaoke_guest_id');
   if (!guestId) {
@@ -80,7 +83,12 @@
     lyricChallengeSource: document.getElementById('lyric-challenge-source'),
     lyricChallengePrompt: document.getElementById('lyric-challenge-prompt'),
     lyricChallengeChoices: document.getElementById('lyric-challenge-choices'),
-    lyricChallengeStatus: document.getElementById('lyric-challenge-status')
+    lyricChallengeStatus: document.getElementById('lyric-challenge-status'),
+    triviaPanel: document.getElementById('trivia-panel'),
+    triviaCount: document.getElementById('trivia-count'),
+    triviaQuestion: document.getElementById('trivia-question'),
+    triviaChoices: document.getElementById('trivia-choices'),
+    triviaStatus: document.getElementById('trivia-status')
   };
 
   els.codeInput.value = currentCode.toUpperCase();
@@ -183,6 +191,7 @@
     els.cozyBanner?.classList.toggle('hidden', !cozyMode);
     els.turnChairBtn.classList.toggle('hidden', !roomState.settings?.blindAudition || cozyMode);
     renderLyricChallenge(roomState.lyricChallenge);
+    renderTrivia(roomState.triviaChallenge);
 
     const crowdEnabled = roomState.settings?.crowdEventsEnabled !== false;
     document.querySelectorAll('.fx-card[data-event], #reaction-cannon .reaction-btn, .rhythm-pad, #btn-choir-swell, #btn-guest-roleswap').forEach((button) => {
@@ -248,6 +257,25 @@
       : 'Choose one answer before the host ends the round.';
     els.lyricChallengeChoices.innerHTML = (challenge.choices || []).map((choice, index) => `
       <button type="button" class="btn btn-sm" data-lyric-choice="${index}" ${answered ? 'disabled' : ''} style="display:block;width:100%;text-align:left;margin-top:6px;">${escapeHtml(choice)}</button>
+    `).join('');
+  }
+
+  function renderTrivia(challenge) {
+    if (!els.triviaPanel || !els.triviaChoices) return;
+    activeTrivia = challenge || null;
+    if (!challenge) {
+      els.triviaPanel.classList.add('hidden');
+      return;
+    }
+    els.triviaPanel.classList.remove('hidden');
+    els.triviaQuestion.textContent = challenge.question || 'Choose an answer.';
+    els.triviaCount.textContent = `${challenge.answeredCount || 0} answered`;
+    const answered = triviaAnsweredRoundId === challenge.roundId;
+    els.triviaStatus.textContent = answered
+      ? triviaResultText || 'Answer submitted.'
+      : 'Choose one answer before the host ends the round.';
+    els.triviaChoices.innerHTML = (challenge.choices || []).map((choice, index) => `
+      <button type="button" class="btn btn-sm" data-trivia-choice="${index}" ${answered ? 'disabled' : ''} style="display:block;width:100%;text-align:left;margin-top:6px;">${escapeHtml(choice)}</button>
     `).join('');
   }
 
@@ -338,6 +366,22 @@
         activeLyricChallenge = null;
         renderLyricChallenge(null);
         toast(`Finish the Lyrics ended. Correct answer: ${msg.correctChoice || 'revealed on stage'}`);
+      } else if (msg.type === 'TRIVIA_STARTED') {
+        triviaAnsweredRoundId = '';
+        triviaResultText = '';
+        renderTrivia(msg.challenge);
+        toast('Party Trivia started!');
+      } else if (msg.type === 'TRIVIA_RESULT') {
+        triviaAnsweredRoundId = msg.roundId || '';
+        triviaResultText = msg.correct
+          ? `Correct! +${msg.points || 0} Party Points.`
+          : 'Not this time — the host will reveal the answer.';
+        renderTrivia(activeTrivia);
+        toast(triviaResultText);
+      } else if (msg.type === 'TRIVIA_ENDED') {
+        activeTrivia = null;
+        renderTrivia(null);
+        toast(`Party Trivia ended. Correct answer: ${msg.correctChoice || 'revealed on stage'}`);
       } else if (msg.type === 'PROFILE_DATA' && msg.profile) {
         profile = { ...profile, ...msg.profile };
         renderProfileForm();
@@ -632,6 +676,18 @@
     lyricChallengeAnsweredRoundId = activeLyricChallenge.roundId;
     lyricChallengeResultText = 'Answer submitted — waiting for the result.';
     renderLyricChallenge(activeLyricChallenge);
+  });
+
+  els.triviaChoices?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-trivia-choice]');
+    if (!button || !activeTrivia || triviaAnsweredRoundId === activeTrivia.roundId) return;
+    const choiceIndex = Number(button.dataset.triviaChoice);
+    if (!sendWs({ type: 'SUBMIT_TRIVIA_ANSWER', roundId: activeTrivia.roundId, choiceIndex })) {
+      return toast('Reconnect to answer Party Trivia.');
+    }
+    triviaAnsweredRoundId = activeTrivia.roundId;
+    triviaResultText = 'Answer submitted — waiting for the result.';
+    renderTrivia(activeTrivia);
   });
 
   // Profile tab — Avatar & Badge Color pickers + Tempo/Key

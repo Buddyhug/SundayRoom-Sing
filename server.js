@@ -63,6 +63,15 @@ const HYPE_REWARDS = {
   DEDICATION: 5
 };
 
+const TRIVIA_BANK = Object.freeze([
+  { question: 'What does BPM measure in a song?', choices: ['Beats per minute', 'Bass pressure modulation', 'Backing playback memory', 'Band pitch meter'], answerIndex: 0 },
+  { question: 'Which file format is commonly used for timed karaoke lyrics?', choices: ['LRC', 'PNG', 'CSV', 'EXE'], answerIndex: 0 },
+  { question: 'What does CD+G add to compatible audio?', choices: ['Synchronized graphics', 'Cloud accounts', 'Extra microphones', 'Automatic scoring'], answerIndex: 0 },
+  { question: 'Which SundayRoom screen owns playback authority?', choices: ['Host Stage', 'Guest Remote', 'Profile screen', 'Recap poster'], answerIndex: 0 },
+  { question: 'Which mode is designed to keep a party supportive and unscored?', choices: ['Christmas Cozy', 'Battle', 'Hot Potato', 'Blind Audition'], answerIndex: 0 },
+  { question: 'What does a fair round-robin queue protect?', choices: ['Singer rotation', 'Microphone batteries', 'Video resolution', 'Internet bandwidth'], answerIndex: 0 }
+]);
+
 const CROWD_EVENTS = new Set([
   'FIRE', 'AIRHORN', 'BLACKOUT', 'MIRROR', 'SPEED_UP', 'CHIPMUNK',
   'JOIN_STAGE', 'RADIO_EDIT', 'MADLIB', 'ROLE_SWAP', 'CHAIR_TURN', 'AIR_GUITAR'
@@ -75,7 +84,7 @@ const HOST_ONLY_COMMANDS = new Set([
   'TOGGLE_APPROVAL', 'APPROVE_SONG', 'REJECT_SONG', 'TOGGLE_MC_STYLE',
   'TOGGLE_BLIND_AUDITION', 'SPIN_HOT_POTATO', 'TOGGLE_HOT_POTATO',
   'TOGGLE_ACAPPELLA', 'TOGGLE_SIP', 'TOGGLE_BILINGUAL', 'CLEAR_MADLIBS',
-  'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'SET_ENCORE_SETTINGS', 'SET_GIFT_MODE', 'REVEAL_GIFT', 'ADD_GIFT_SONG', 'CLEAR_GIFT_QUEUE', 'REVEAL_GIFT_QUEUE', 'CALLOUT_PROMPT', 'PLAYBACK_UPDATE', 'MARK_FAVORITE', 'START_LYRIC_CHALLENGE', 'END_LYRIC_CHALLENGE'
+  'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'SET_ENCORE_SETTINGS', 'SET_GIFT_MODE', 'REVEAL_GIFT', 'ADD_GIFT_SONG', 'CLEAR_GIFT_QUEUE', 'REVEAL_GIFT_QUEUE', 'CALLOUT_PROMPT', 'PLAYBACK_UPDATE', 'MARK_FAVORITE', 'START_LYRIC_CHALLENGE', 'END_LYRIC_CHALLENGE', 'START_TRIVIA_ROUND', 'END_TRIVIA_ROUND'
 ]);
 
 const WS_MESSAGE_TYPES = new Set([
@@ -85,7 +94,7 @@ const WS_MESSAGE_TYPES = new Set([
   'ADVANCE_SONG', 'SONG_WRAPUP', 'REACTION_BURST', 'SET_VIBE', 'TOGGLE_APPROVAL',
   'APPROVE_SONG', 'REJECT_SONG', 'VOTE_SKIP', 'TOGGLE_MC_STYLE',
   'TOGGLE_BLIND_AUDITION', 'TURN_CHAIR', 'TOGGLE_HOT_POTATO', 'SPIN_HOT_POTATO',
-  'TOGGLE_ACAPPELLA', 'TOGGLE_SIP', 'TOGGLE_BILINGUAL', 'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'SET_ENCORE_SETTINGS', 'SET_GIFT_MODE', 'REVEAL_GIFT', 'ADD_GIFT_SONG', 'CLEAR_GIFT_QUEUE', 'REVEAL_GIFT_QUEUE', 'CROWD_EVENT', 'ROLE_SWAP', 'MARK_FAVORITE', 'START_LYRIC_CHALLENGE', 'SUBMIT_LYRIC_ANSWER', 'END_LYRIC_CHALLENGE',
+  'TOGGLE_ACAPPELLA', 'TOGGLE_SIP', 'TOGGLE_BILINGUAL', 'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'SET_ENCORE_SETTINGS', 'SET_GIFT_MODE', 'REVEAL_GIFT', 'ADD_GIFT_SONG', 'CLEAR_GIFT_QUEUE', 'REVEAL_GIFT_QUEUE', 'CROWD_EVENT', 'ROLE_SWAP', 'MARK_FAVORITE', 'START_LYRIC_CHALLENGE', 'SUBMIT_LYRIC_ANSWER', 'END_LYRIC_CHALLENGE', 'START_TRIVIA_ROUND', 'SUBMIT_TRIVIA_ANSWER', 'END_TRIVIA_ROUND',
   'BATTLE_VOTE', 'RHYTHM_HIT', 'CHOIR_SWELL', 'SEND_DEDICATION', 'ADD_MADLIB',
   'CLEAR_MADLIBS', 'CALLOUT_PROMPT'
 ]);
@@ -108,6 +117,9 @@ const WS_ACTION_FIELDS = Object.freeze({
   START_LYRIC_CHALLENGE: ['songId', 'durationSec'],
   SUBMIT_LYRIC_ANSWER: ['roundId', 'choiceIndex'],
   END_LYRIC_CHALLENGE: [],
+  START_TRIVIA_ROUND: ['questionIndex', 'durationSec'],
+  SUBMIT_TRIVIA_ANSWER: ['roundId', 'choiceIndex'],
+  END_TRIVIA_ROUND: [],
   ADVANCE_SONG: ['skipRecord'],
   SONG_WRAPUP: ['score', 'hype', 'pitchAccuracy', 'pitchSamplesTotal', 'pitchSamplesHit', 'heatmap', 'vocalTwin'],
   REACTION_BURST: ['emoji', 'from'],
@@ -259,7 +271,8 @@ function validateWsMessage(msg) {
     ['pitchSamplesHit', 0, 100000, true],
     ['preferredTempo', 0.7, 1.4, false],
     ['preferredKey', -6, 6, true],
-    ['choiceIndex', 0, 3, true]
+    ['choiceIndex', 0, 3, true],
+    ['questionIndex', 0, 99, true]
   ]) {
     const error = optionalNumber(field, min, max, integer);
     if (error) return error;
@@ -1322,7 +1335,8 @@ function createRoomState(code) {
     },
     lastCallout: null,
     lastWrapup: null,
-    lyricChallenge: null
+    lyricChallenge: null,
+    triviaChallenge: null
   };
 }
 
@@ -1512,7 +1526,8 @@ function publicRoomState(room) {
       ? { prompt: publicText(room.lastCallout.prompt, 240), at: publicNumber(room.lastCallout.at, 0, Number.MAX_SAFE_INTEGER) }
       : null,
     lastWrapup: publicHistoryEntry(room?.lastWrapup),
-    lyricChallenge: publicLyricChallenge(room?.lyricChallenge)
+    lyricChallenge: publicLyricChallenge(room?.lyricChallenge),
+    triviaChallenge: publicTriviaChallenge(room?.triviaChallenge)
   };
 }
 
@@ -1543,6 +1558,19 @@ function publicLyricChallenge(challenge) {
     sourceTitle: publicText(challenge.sourceTitle, 160),
     prompt: publicText(challenge.prompt, 240),
     choices: Array.isArray(challenge.choices) ? challenge.choices.slice(0, 4).map((choice) => publicText(choice, 240)) : [],
+    endsAt: publicNumber(challenge.endsAt, 0, Number.MAX_SAFE_INTEGER),
+    answeredCount: challenge.answers && typeof challenge.answers === 'object'
+      ? Object.keys(challenge.answers).length
+      : 0
+  };
+}
+
+function publicTriviaChallenge(challenge) {
+  if (!challenge || typeof challenge !== 'object' || Array.isArray(challenge)) return null;
+  return {
+    roundId: publicText(challenge.roundId, 80),
+    question: publicText(challenge.question, 240),
+    choices: Array.isArray(challenge.choices) ? challenge.choices.slice(0, 4).map((choice) => publicText(choice, 120)) : [],
     endsAt: publicNumber(challenge.endsAt, 0, Number.MAX_SAFE_INTEGER),
     answeredCount: challenge.answers && typeof challenge.answers === 'object'
       ? Object.keys(challenge.answers).length
@@ -3360,6 +3388,85 @@ function createServerInstance(options = {}) {
             type: 'LYRIC_CHALLENGE_ENDED',
             roundId: challenge.roundId,
             correctChoice: publicText(challenge.choices[challenge.answerIndex], 240),
+            results
+          });
+          broadcastRoomState(code);
+          break;
+        }
+
+        case 'START_TRIVIA_ROUND': {
+          if (room.settings.cozyMode) {
+            return sendJson(ws, { type: 'ERROR', message: 'Party Trivia is disabled in Cozy mode.' });
+          }
+          const requestedIndex = Number.isInteger(msg.questionIndex) ? msg.questionIndex : crypto.randomInt(0, TRIVIA_BANK.length);
+          const question = TRIVIA_BANK[requestedIndex];
+          if (!question) return sendJson(ws, { type: 'ERROR', message: 'That trivia question is not available.' });
+          const durationSec = Math.max(10, Math.min(60, Number(msg.durationSec || 20)));
+          room.triviaChallenge = {
+            roundId: `trivia_${crypto.randomBytes(6).toString('hex')}`,
+            question: question.question,
+            choices: question.choices,
+            answerIndex: question.answerIndex,
+            endsAt: Date.now() + durationSec * 1000,
+            answers: {}
+          };
+          persistRooms();
+          const trivia = publicTriviaChallenge(room.triviaChallenge);
+          broadcastRoom(code, { type: 'TRIVIA_STARTED', challenge: trivia });
+          broadcastRoomState(code);
+          break;
+        }
+
+        case 'SUBMIT_TRIVIA_ANSWER': {
+          const challenge = room.triviaChallenge;
+          if (!challenge || !publicTriviaChallenge(challenge)?.roundId) {
+            return sendJson(ws, { type: 'ERROR', message: 'There is no active Party Trivia round.' });
+          }
+          if (Date.now() >= challenge.endsAt) {
+            return sendJson(ws, { type: 'ERROR', message: 'That Party Trivia round has ended.' });
+          }
+          if (ws._role !== 'guest' || !guestId || !room.guests[guestId]) {
+            return sendJson(ws, { type: 'ERROR', message: 'Join as a guest to answer Party Trivia.' });
+          }
+          if (msg.roundId !== challenge.roundId) {
+            return sendJson(ws, { type: 'ERROR', message: 'That trivia round is no longer current.' });
+          }
+          if (challenge.answers[guestId]) {
+            return sendJson(ws, { type: 'ERROR', message: 'You already answered this trivia round.' });
+          }
+          const choiceIndex = Number(msg.choiceIndex);
+          if (!Number.isInteger(choiceIndex) || choiceIndex < 0 || choiceIndex >= challenge.choices.length) {
+            return sendJson(ws, { type: 'ERROR', message: 'Choose one of the trivia answers.' });
+          }
+          const correct = choiceIndex === challenge.answerIndex;
+          const points = correct ? 10 : 0;
+          challenge.answers[guestId] = { choiceIndex, correct, points, submittedAt: Date.now() };
+          room.guests[guestId].points = Math.min(1000000, Number(room.guests[guestId].points || 0) + points);
+          persistRooms();
+          sendJson(ws, { type: 'TRIVIA_RESULT', roundId: challenge.roundId, correct, points });
+          broadcastRoom(code, {
+            type: 'TRIVIA_PROGRESS',
+            roundId: challenge.roundId,
+            answeredCount: Object.keys(challenge.answers).length
+          });
+          broadcastRoomState(code);
+          break;
+        }
+
+        case 'END_TRIVIA_ROUND': {
+          const challenge = room.triviaChallenge;
+          if (!challenge) break;
+          const results = Object.entries(challenge.answers || {}).map(([id, answerRecord]) => ({
+            name: publicText(room.guests[id]?.name, 64, 'Guest'),
+            correct: answerRecord.correct === true,
+            points: publicNumber(answerRecord.points, 0, 100, 0)
+          })).sort((a, b) => Number(b.correct) - Number(a.correct) || b.points - a.points);
+          room.triviaChallenge = null;
+          persistRooms();
+          broadcastRoom(code, {
+            type: 'TRIVIA_ENDED',
+            roundId: challenge.roundId,
+            correctChoice: publicText(challenge.choices[challenge.answerIndex], 120),
             results
           });
           broadcastRoomState(code);
