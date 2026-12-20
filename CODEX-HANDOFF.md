@@ -33,6 +33,8 @@ The legacy Host Stage browser regression now queues a malformed authorized `.wav
 
 The primary Sing route and Road Trip Mode now have local-first shell recovery. Narrowly scoped service workers cache only the static Sing or Road Trip HTML/CSS/JavaScript shell; Road Trip separately caches an allowlisted copy of built-in song metadata and lyric fields. They never persist API responses, WebSocket state, authorized media, or provider URLs. A temporary host outage reopens the relevant shell and shows honest offline guidance with Retry instead of a blank or generic error page.
 
+Stem separation cancellation now has one cleanup path for HTTP cancellation and server shutdown. An in-progress worker is marked cancelled, terminated when present, and its temporary job directory is removed; a deterministic regression covers the in-progress case rather than only cancelling an already-ready job.
+
 The Android TV stage now reports `LOCAL MEDIA · loading`, `LOCAL MEDIA · TV playback enabled`, or `MEDIA UNAVAILABLE · Host Stage continues` instead of leaving a failed authorized track labeled playable. A failed media ID is not retried on every playback snapshot; the read-only stage waits for a different room track while keeping the browser Host Stage authoritative.
 
 The tvOS StageView now mirrors that truthful media hierarchy with AVPlayer failure observation. It labels authorized media while loading, marks decode failures as `MEDIA UNAVAILABLE · Host Stage continues`, pauses the local player, and never creates a second playback authority. Windows can run the static native contract check but cannot compile tvOS without Xcode on macOS.
@@ -151,7 +153,7 @@ Host microphone monitoring now defaults to OFF on a fresh browser and the initia
 
 ## Verification
 
-`npm test` passes `41/41` server tests and Docker Compose validation. Browser coverage passes all `10/10` tests with the repository's bounded `--test-concurrency=2` runner, including the malformed local-media decode recovery, Road Trip cached-catalog recovery, first-run offline guidance, legacy Guest Remote socket-drop recovery, the shared and legacy online duet partner picker flow, and Gift Night reveal/countdown. `npm run native:contract` passes all six native client contract checks plus the Apple TV media-recovery check. `npm run android:build` and `npm run androidtv:build` both pass; `node scripts/check-native-artifacts.mjs` validates both APKs, including the new Android request form. `npm run release:preflight -- http://localhost:3100` passes against the current SundayRoom process.
+`npm test` passes `42/42` server tests and Docker Compose validation. Browser coverage passes all `11/11` tests with the repository's bounded `--test-concurrency=2` runner, including the malformed local-media decode recovery, both offline shell recoveries, first-run offline guidance, legacy Guest Remote socket-drop recovery, the shared and legacy online duet partner picker flow, and Gift Night reveal/countdown. `npm run native:contract` passes all six native client contract checks plus the Apple TV media-recovery check. `npm run android:build` and `npm run androidtv:build` both pass; `node scripts/check-native-artifacts.mjs` validates both APKs, including the new Android request form. `npm run release:preflight -- http://localhost:3100` passes against the current SundayRoom process.
 
 Roadmap checkpoint currently reports:
 

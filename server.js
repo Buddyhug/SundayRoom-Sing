@@ -1893,6 +1893,21 @@ function createServerInstance(options = {}) {
     return process.platform === 'win32' ? 'python' : 'python3';
   }
 
+  const stemWorkerBin = options.stemWorkerBin || resolveStemPythonBin();
+  const stemWorkerScript = options.stemWorkerScript || path.join(__dirname, 'stem-worker', 'separate.py');
+
+  function cancelStemJob(job) {
+    if (!job || job.status !== 'processing') return false;
+    job.status = 'cancelled';
+    job.error = 'The stem job was cancelled.';
+    if (job.child && !job.child.killed) {
+      try { job.child.kill(); } catch {}
+    } else {
+      removeStemJobFiles(job);
+    }
+    return true;
+  }
+
   const app = express();
   app.use(express.json({ limit: '45mb' }));
   app.get('/favicon.ico', (req, res) => {
@@ -2309,9 +2324,7 @@ function createServerInstance(options = {}) {
       };
       stemJobs.set(jobId, job);
 
-      const workerScript = path.join(__dirname, 'stem-worker', 'separate.py');
-      const pyBin = resolveStemPythonBin();
-      const child = spawn(pyBin, [workerScript, inputPath, jobDir], { stdio: ['ignore', 'pipe', 'pipe'] });
+      const child = spawn(stemWorkerBin, [stemWorkerScript, inputPath, jobDir], { stdio: ['ignore', 'pipe', 'pipe'] });
 
       child.stderr.resume();
       job.child = child;
@@ -2361,12 +2374,7 @@ function createServerInstance(options = {}) {
     const job = stemJobs.get(req.params.jobId);
     if (!job) return res.status(404).json({ error: 'Stem job not found' });
     if (job.roomCode !== session.roomCode) return res.status(403).json({ error: 'Stem job belongs to another room.' });
-    if (job.status === 'processing') {
-      job.status = 'cancelled';
-      job.error = 'The stem job was cancelled.';
-      if (job.child && !job.child.killed) job.child.kill();
-      else removeStemJobFiles(job);
-    }
+    cancelStemJob(job);
     res.json(publicStemJob(job));
   });
 
@@ -4158,10 +4166,7 @@ function createServerInstance(options = {}) {
         clearInterval(decayTimer);
         if (mdns) mdns.close();
         for (const job of stemJobs.values()) {
-          if (job.status === 'processing') {
-            job.status = 'cancelled';
-            if (job.child && !job.child.killed) job.child.kill();
-          }
+          cancelStemJob(job);
         }
         downloader.close();
         const finish = () => {

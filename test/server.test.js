@@ -1734,6 +1734,57 @@ test('End-to-end stem separation API splits stereo WAV into playable vocals & in
   }
 });
 
+test('Stem cancellation stops an in-progress worker and removes its temporary files', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'karaoke-stems-cancel-test-'));
+  const inst = createServerInstance({
+    dataDir: tmpDir,
+    enableExperimentalFeatures: true,
+    stemWorkerBin: process.execPath,
+    stemWorkerScript: path.join(__dirname, 'fixtures', 'slow-stem-worker.js')
+  });
+  await new Promise((resolve) => inst.server.listen(0, '127.0.0.1', resolve));
+  const { port } = inst.server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const ws = new WebSocket(`ws://127.0.0.1:${port}`);
+  await new Promise((resolve) => ws.once('open', resolve));
+  const sessionP = waitForMessage(ws, (message) => message.type === 'SESSION' && message.role === 'host');
+  ws.send(JSON.stringify({ type: 'HOST_CREATE_ROOM', code: 'CANC' }));
+  const session = await sessionP;
+
+  try {
+    const start = await fetch(`${baseUrl}/api/stems/separate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'audio/wav',
+        'X-Filename': 'cancel-me.wav',
+        'X-SundayRoom-Session': session.token
+      },
+      body: buildTestStereoWav(0.25, 16000)
+    });
+    assert.equal(start.status, 202);
+    const { jobId } = await start.json();
+    const cancel = await fetch(`${baseUrl}/api/stems/${encodeURIComponent(jobId)}`, {
+      method: 'DELETE',
+      headers: { 'X-SundayRoom-Session': session.token }
+    });
+    assert.equal(cancel.status, 200);
+    const cancelled = await cancel.json();
+    assert.equal(cancelled.status, 'cancelled');
+    assert.match(cancelled.error, /cancelled/i);
+
+    let jobDir = path.join(tmpDir, 'stems', jobId);
+    for (let attempt = 0; attempt < 20; attempt++) {
+      if (!fs.existsSync(jobDir)) break;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    assert.equal(fs.existsSync(jobDir), false);
+  } finally {
+    ws.close();
+    await inst.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 test('Auto-generated self-signed HTTPS server serves /api/health and accepts WSS connections', async () => {
   const https = require('node:https');
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'karaoke-https-test-'));
