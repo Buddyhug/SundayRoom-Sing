@@ -31,15 +31,20 @@ test('Road Trip recovers with a cached catalog when the host is offline', { time
 
     await page.goto(`${origin}/roadtrip.html`, { waitUntil: 'domcontentloaded' });
     await page.locator('#rt-catalog-status').filter({ hasText: 'ONLINE' }).waitFor();
+    await page.evaluate(async () => {
+      if ('serviceWorker' in navigator) await navigator.serviceWorker.ready;
+    });
     assert.ok(await page.locator('#rt-song-select option').count() > 0);
     assert.equal(await page.locator('#rt-catalog-retry').isVisible(), false);
 
-    await page.route('**/api/catalog', (route) => route.abort());
+    await page.context().setOffline(true);
     await page.reload({ waitUntil: 'domcontentloaded' });
+    assert.equal(await page.evaluate(() => Boolean(navigator.serviceWorker.controller)), true);
     await page.locator('#rt-catalog-status').filter({ hasText: 'OFFLINE' }).waitFor();
     assert.match(await page.locator('#rt-catalog-status').textContent(), /cached local catalog/);
     assert.ok(await page.locator('#rt-song-select option').count() > 0);
     assert.equal(await page.locator('#rt-catalog-retry').isVisible(), true);
+    await page.context().setOffline(false);
 
     const freshPage = await browser.newPage();
     freshPage.setDefaultTimeout(8000);

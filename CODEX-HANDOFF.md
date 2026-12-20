@@ -31,7 +31,7 @@ Host Stage media failures now have a single recoverable path: library audio, imp
 
 The legacy Host Stage browser regression now queues a malformed authorized `.wav`, observes the browser decode error, verifies the honest `Playback unavailable` toast, and confirms the transport remains at `Play (Space)`.
 
-Road Trip Mode now has a local-first catalog recovery path. After a successful connection it caches only an allowlisted copy of built-in song metadata and lyric fields; it never persists authorized media or provider URLs. A temporary host outage shows `OFFLINE · using cached local catalog` with a Retry control, while a first-run offline visitor sees clear Host Stage guidance rather than a blank selector.
+Road Trip Mode now has a local-first shell and catalog recovery path. A narrowly scoped service worker caches only `roadtrip.html`, its CSS/audio-engine shell assets, and the page separately caches an allowlisted copy of built-in song metadata and lyric fields. It never persists API responses, authorized media, or provider URLs. A temporary host outage reopens the passenger shell, shows `OFFLINE · using cached local catalog` with a Retry control, and a first-run offline visitor sees clear Host Stage guidance rather than a blank selector.
 
 The Android TV stage now reports `LOCAL MEDIA · loading`, `LOCAL MEDIA · TV playback enabled`, or `MEDIA UNAVAILABLE · Host Stage continues` instead of leaving a failed authorized track labeled playable. A failed media ID is not retried on every playback snapshot; the read-only stage waits for a different room track while keeping the browser Host Stage authoritative.
 
@@ -120,9 +120,10 @@ Host microphone monitoring now defaults to OFF on a fresh browser and the initia
 ## Road Trip Offline Recovery Completed
 
 - `public/roadtrip.html` reports online, loading, and offline catalog states in a live status region.
+- `public/roadtrip-sw.js` caches only the Road Trip HTML/CSS/audio-engine shell and is scoped to the Road Trip path.
 - Cached catalog metadata keeps the passenger singalong selector and lyric fixtures usable during a temporary host outage.
 - A first-run offline state provides explicit `Start the Host Stage, then retry` guidance and a visible Retry control.
-- The cache allowlist excludes `mediaUrl`, `cdgUrl`, and other authorized-media fields.
+- The catalog and service-worker cache allowlists exclude API responses, `mediaUrl`, `cdgUrl`, other authorized-media fields, and provider URLs.
 
 ## Android TV Media Recovery Completed
 

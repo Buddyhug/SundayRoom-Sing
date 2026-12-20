@@ -388,6 +388,9 @@
       });
 
       catalogRetryEl.addEventListener('click', loadCatalog);
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/roadtrip-sw.js', { scope: '/roadtrip.html' }).catch(() => {});
+      }
       loadCatalog();
     })();
   </script>
