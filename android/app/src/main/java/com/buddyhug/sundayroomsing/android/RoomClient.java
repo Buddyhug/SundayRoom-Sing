@@ -67,6 +67,19 @@ final class RoomClient {
         connect(serverText, roomCode, "", "HOST_CREATE_ROOM");
     }
 
+    void resumeSaved(String serverText, String roomCode, String guestName) {
+        String savedAction = preferences.getString("action", "");
+        if (!"GUEST_JOIN".equals(savedAction) && !"HOST_CREATE_ROOM".equals(savedAction)) {
+            listener.onStatus("No saved room role; choose Join Room or Create Host Room first");
+            return;
+        }
+        if (preferences.getString("sessionToken", "").isEmpty()) {
+            listener.onStatus("No saved room session; choose Join Room or Create Host Room first");
+            return;
+        }
+        connect(serverText, roomCode, guestName, savedAction);
+    }
+
     void queueSong(String songId, String title, String artist, String singerName) {
         if (socket == null || !connected) {
             listener.onStatus("Join a room before queuing a song");
@@ -188,11 +201,12 @@ final class RoomClient {
         name = displayName.trim().isEmpty() ? "Singer" : displayName.trim();
         action = requestedAction;
         String savedRoom = preferences.getString("roomCode", "");
-        if (!room.equals(savedRoom)) {
+        String savedAction = preferences.getString("action", "");
+        if (!room.equals(savedRoom) || !requestedAction.equals(savedAction)) {
             preferences.edit().remove("sessionToken").apply();
             playbackRevision = -1;
         }
-        preferences.edit().putString("roomCode", room).apply();
+        preferences.edit().putString("roomCode", room).putString("action", requestedAction).apply();
         reconnectEnabled = true;
         connected = false;
         roomReady = false;

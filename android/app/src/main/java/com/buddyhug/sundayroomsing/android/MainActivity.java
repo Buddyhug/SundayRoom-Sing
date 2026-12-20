@@ -116,12 +116,7 @@ public final class MainActivity extends Activity {
         join.setOnClickListener(view -> {
             if (!validateConnectionFields(hostUrl, roomCode)) return;
             saveFields(hostUrl, roomCode, singerName);
-            if (roomClient == null) roomClient = new RoomClient(this, new RoomClient.Listener() {
-                @Override public void onStatus(String statusText) { runOnUiThread(() -> status.setText(statusText)); }
-                @Override public void onRoomState(String summary) { runOnUiThread(() -> status.setText(summary)); }
-                @Override public void onCatalog(List<RoomClient.Song> songs) { runOnUiThread(() -> updateSongResults(songs)); }
-            });
-            roomClient.joinGuest(hostUrl.getText().toString(), roomCode.getText().toString(), singerName.getText().toString());
+            ensureRoomClient().joinGuest(hostUrl.getText().toString(), roomCode.getText().toString(), singerName.getText().toString());
         });
         root.addView(join, fieldParams());
 
@@ -131,14 +126,19 @@ public final class MainActivity extends Activity {
         create.setOnClickListener(view -> {
             if (!validateConnectionFields(hostUrl, roomCode)) return;
             saveFields(hostUrl, roomCode, singerName);
-            if (roomClient == null) roomClient = new RoomClient(this, new RoomClient.Listener() {
-                @Override public void onStatus(String statusText) { runOnUiThread(() -> status.setText(statusText)); }
-                @Override public void onRoomState(String summary) { runOnUiThread(() -> status.setText(summary)); }
-                @Override public void onCatalog(List<RoomClient.Song> songs) { runOnUiThread(() -> updateSongResults(songs)); }
-            });
-            roomClient.createHost(hostUrl.getText().toString(), roomCode.getText().toString());
+            ensureRoomClient().createHost(hostUrl.getText().toString(), roomCode.getText().toString());
         });
         root.addView(create, fieldParams());
+
+        Button reconnect = new Button(this);
+        reconnect.setText("RECONNECT SAVED ROOM");
+        reconnect.setContentDescription("Reconnect to the saved SundayRoom session");
+        reconnect.setOnClickListener(view -> {
+            if (!validateConnectionFields(hostUrl, roomCode)) return;
+            saveFields(hostUrl, roomCode, singerName);
+            ensureRoomClient().resumeSaved(hostUrl.getText().toString(), roomCode.getText().toString(), singerName.getText().toString());
+        });
+        root.addView(reconnect, fieldParams());
 
         Button copyRoomCode = new Button(this);
         copyRoomCode.setText("COPY ROOM CODE");
@@ -255,6 +255,15 @@ public final class MainActivity extends Activity {
         if (roomClient != null) roomClient.disconnect();
         httpClient.dispatcher().executorService().shutdown();
         super.onDestroy();
+    }
+
+    private RoomClient ensureRoomClient() {
+        if (roomClient == null) roomClient = new RoomClient(this, new RoomClient.Listener() {
+            @Override public void onStatus(String statusText) { runOnUiThread(() -> status.setText(statusText)); }
+            @Override public void onRoomState(String summary) { runOnUiThread(() -> status.setText(summary)); }
+            @Override public void onCatalog(List<RoomClient.Song> songs) { runOnUiThread(() -> updateSongResults(songs)); }
+        });
+        return roomClient;
     }
 
     private void requestMicPermission() {

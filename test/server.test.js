@@ -1175,6 +1175,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(androidPhoneClient, /playbackRevision = -1/);
   assert.match(androidClient, /Math\.min\(30000L/);
   assert.match(androidClient, /reconnectScheduled/);
+  assert.match(androidPhoneClient, /resumeSaved/);
+  assert.match(androidPhoneClient, /putString\("action", requestedAction\)/);
   assert.match(androidClient, /void disconnect\(\)/);
   assert.match(androidClient, /remove\("session"\)/);
   assert.match(androidClient, /refresh stage session/);
@@ -1223,6 +1225,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(androidClient, /room requires setup/);
   assert.match(androidClient, /reconnectEnabled = false/);
   const androidPhoneActivity = fs.readFileSync(path.join(__dirname, '..', 'android', 'app', 'src', 'main', 'java', 'com', 'buddyhug', 'sundayroomsing', 'android', 'MainActivity.java'), 'utf8');
+  assert.match(androidPhoneActivity, /RECONNECT SAVED ROOM/);
   assert.match(androidPhoneActivity, /hostUrl\.setSelectAllOnFocus\(true\)/);
   assert.match(androidPhoneActivity, /getString\("hostUrl", ""\)/);
   assert.match(androidPhoneActivity, /roomCode\.setSelectAllOnFocus\(true\)/);
