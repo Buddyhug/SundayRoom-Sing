@@ -27,6 +27,8 @@ Ghost Duet now has an explicit in-tab retention lifecycle: recording status says
 
 Local media duration truthfulness now has a bounded WAV container probe. Valid WAV tracks carry `durationSource: container`; tracks derived from timed LRC lines carry `lyrics-estimate`; unsupported or unprobed formats carry `default`. Host Stage and the shared stage label those sources while the browser's loaded media metadata remains the runtime playback-clock authority.
 
+Host Stage media failures now have a single recoverable path: library audio, imported backing audio, and local video elements report `Playback unavailable` and return the transport to a stopped state rather than failing silently. This is browser decode/error handling; it does not claim that every listed container is supported by every browser.
+
 The Android phone/tablet client’s native request form now supports optional duet mode, partner name, and per-song dedication fields. These are sent through the existing signed `QUEUE_SONG` contract; single-song requests remain the default.
 
 The server also rejects direct `ROLE_SWAP` requests while Christmas Cozy mode is active, matching the legacy Guest Remote UI and preventing stale or untrusted clients from bypassing the safety setting.

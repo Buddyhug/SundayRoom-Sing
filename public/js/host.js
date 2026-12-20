@@ -145,6 +145,22 @@
     setTimeout(() => el.remove(), 3200);
   }
 
+  function reportPlaybackUnavailable(label = 'local media') {
+    playing = false;
+    audio.stopBeat();
+    audio.pauseBacking();
+    const stageVideoEl = document.getElementById('stage-video');
+    if (stageVideoEl) stageVideoEl.pause();
+    if (els.playPauseBtn) els.playPauseBtn.textContent = 'Play (Space)';
+    toast(`Playback unavailable: this ${label} could not be played by the browser.`);
+  }
+
+  function bindMediaError(mediaEl, label) {
+    if (!mediaEl || mediaEl.dataset.sundayroomErrorBound === 'true') return;
+    mediaEl.dataset.sundayroomErrorBound = 'true';
+    mediaEl.addEventListener('error', () => reportPlaybackUnavailable(label));
+  }
+
   function requireRecordingConsent() {
     const consent = document.getElementById('recording-consent');
     if (consent?.checked) return true;
@@ -427,6 +443,7 @@
       if (np.mediaUrl && np.mediaType === 'video' && stageVideoEl) {
         audio.stopBeat();
         audio.pauseBacking();
+        bindMediaError(stageVideoEl, 'local video');
         stageVideoEl.src = np.mediaUrl;
         stageVideoEl.currentTime = 0;
         stageVideoEl.classList.remove('hidden');
@@ -439,7 +456,8 @@
           stageVideoEl.classList.add('hidden');
         }
         if (np.mediaUrl && np.mediaType === 'audio') {
-          audio.loadMediaUrl(np.mediaUrl);
+          const backingAudio = audio.loadMediaUrl(np.mediaUrl);
+          bindMediaError(backingAudio, 'local audio');
           activeLocalLibraryId = np.id;
           loadedBackingFile = null;
           stemBtn.disabled = false;
@@ -2264,7 +2282,8 @@
     if (!file) return;
     loadedBackingFile = file;
     activeLocalLibraryId = null;
-    audio.loadBackingTrack(file);
+    const backingAudio = audio.loadBackingTrack(file);
+    bindMediaError(backingAudio, 'imported audio');
     stemBtn.disabled = false;
     stemStatus.textContent = 'Ready to separate';
     toast(`Loaded backing track: ${file.name}`);
