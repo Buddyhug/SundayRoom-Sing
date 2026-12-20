@@ -141,7 +141,7 @@ const WS_ACTION_FIELDS = Object.freeze({
   SET_ENCORE_SETTINGS: ['enabled', 'difficulty', 'tapMode'],
   SET_GIFT_MODE: ['enabled', 'honoreeName', 'honoreeAvatar', 'welcome', 'dedication', 'countdownSec'],
   REVEAL_GIFT: [],
-  ADD_GIFT_SONG: ['songId', 'libraryId', 'partnerName', 'mode'],
+  ADD_GIFT_SONG: ['songId', 'libraryId', 'partnerName', 'mode', 'dedication'],
   CLEAR_GIFT_QUEUE: [],
   REVEAL_GIFT_QUEUE: [],
   CROWD_EVENT: ['event', 'from', 'payload'],
@@ -1559,6 +1559,7 @@ function privateGiftState(room) {
         artist: publicText(song.artist, 120),
         partnerName: publicText(song.partnerName, 64),
         mode: ['single', 'duet'].includes(song.mode) ? song.mode : 'single',
+        dedication: publicText(song.dedication, 120),
         isLocalMedia: song.isLocalMedia === true
       }))
     }
@@ -3786,7 +3787,8 @@ function createServerInstance(options = {}) {
           room.gift.secretQueue.push({
             ...song,
             mode,
-            partnerName: mode === 'duet' ? sanitizeText(msg.partnerName || '', 32) : ''
+            partnerName: mode === 'duet' ? sanitizeText(msg.partnerName || '', 32) : '',
+            dedication: sanitizeText(msg.dedication || '', 120)
           });
           persistRooms();
           sendJson(ws, privateGiftState(room));
@@ -3814,7 +3816,7 @@ function createServerInstance(options = {}) {
              singerAvatar: normalizeGiftAvatar(room.gift.honoreeAvatar),
             partnerName: song.mode === 'duet' ? sanitizeText(song.partnerName || '', 32) : '',
             mode: ['single', 'duet'].includes(song.mode) ? song.mode : 'single',
-            dedication: room.gift.dedication || 'A song chosen especially for you.',
+            dedication: sanitizeText(song.dedication || room.gift.dedication || 'A song chosen especially for you.', 120),
             mystery: false,
             autoApproved: true,
             queuedAt: new Date().toISOString()

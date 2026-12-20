@@ -166,7 +166,7 @@
     if (els.giftQueueCount) els.giftQueueCount.textContent = `${planned.length} planned`;
     if (els.giftSecretQueue) {
       els.giftSecretQueue.innerHTML = planned.length
-        ? planned.map((song, index) => `<div>${index + 1}. <strong>${escapeHtml(song.title)}</strong> <span class="text-muted">— ${escapeHtml(song.artist || 'Unknown artist')}${song.mode === 'duet' ? ` · Duet${song.partnerName ? ` with ${escapeHtml(song.partnerName)}` : ''}` : ''}</span></div>`).join('')
+        ? planned.map((song, index) => `<div>${index + 1}. <strong>${escapeHtml(song.title)}</strong> <span class="text-muted">— ${escapeHtml(song.artist || 'Unknown artist')}${song.mode === 'duet' ? ` · Duet${song.partnerName ? ` with ${escapeHtml(song.partnerName)}` : ''}` : ''}${song.dedication ? ` · “${escapeHtml(song.dedication)}”` : ''}</span></div>`).join('')
         : 'No songs planned yet.';
     }
   }
@@ -2302,7 +2302,8 @@
     const songId = els.giftSongSelect?.value;
     const mode = document.getElementById('gift-song-mode')?.value === 'duet' ? 'duet' : 'single';
     const partnerName = document.getElementById('gift-song-partner')?.value.trim() || '';
-    if (songId) sendWs({ type: 'ADD_GIFT_SONG', songId, mode, partnerName });
+    const dedication = document.getElementById('gift-song-dedication')?.value.trim() || '';
+    if (songId) sendWs({ type: 'ADD_GIFT_SONG', songId, mode, partnerName, dedication });
   });
   document.getElementById('btn-clear-gift-queue').addEventListener('click', () => {
     if (confirm('Clear the private Our Songs setlist?')) sendWs({ type: 'CLEAR_GIFT_QUEUE' });

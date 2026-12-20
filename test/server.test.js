@@ -271,11 +271,12 @@ test('Christmas Gift setlist stays private until the host reveals it', async () 
     assert.equal(privateGift.honoreeAvatar, '🌟');
     assert.equal(privateGift.countdownSec, 5);
     const giftStateP = waitForMessage(hostWs, (msg) => msg.type === 'GIFT_STATE' && msg.gift.secretQueue?.length === 1);
-    hostWs.send(JSON.stringify({ type: 'ADD_GIFT_SONG', songId: 'despacito', mode: 'duet', partnerName: 'Host' }));
+    hostWs.send(JSON.stringify({ type: 'ADD_GIFT_SONG', songId: 'despacito', mode: 'duet', partnerName: 'Host', dedication: 'Our first dance.' }));
     await giftStateP;
     assert.equal(inst.state.rooms.get('GIFT').gift.secretQueue[0].id, 'despacito');
     assert.equal(inst.state.rooms.get('GIFT').gift.secretQueue[0].mode, 'duet');
     assert.equal(inst.state.rooms.get('GIFT').gift.secretQueue[0].partnerName, 'Host');
+    assert.equal(inst.state.rooms.get('GIFT').gift.secretQueue[0].dedication, 'Our first dance.');
     assert.equal(fs.existsSync(path.join(tmpDir, 'rooms.json')), true);
     const unauthorizedRecap = await fetch(`${baseUrl}/api/recap/GIFT`);
     assert.equal(unauthorizedRecap.status, 401);
@@ -293,6 +294,7 @@ test('Christmas Gift setlist stays private until the host reveals it', async () 
     assert.equal(revealed.room.nowPlaying?.singerAvatar, '🌟');
     assert.equal(revealed.room.nowPlaying?.mode, 'duet');
     assert.equal(revealed.room.nowPlaying?.partnerName, 'Host');
+    assert.equal(revealed.room.nowPlaying?.dedication, 'Our first dance.');
     const revealedRecap = await (await fetch(`${baseUrl}/api/recap/GIFT`, recapHeaders)).json();
     assert.equal(revealedRecap.gift.welcome, 'Tonight is your stage.');
     assert.equal(revealedRecap.gift.honoreeAvatar, '🌟');
@@ -928,12 +930,15 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(hostHtml, /id="gift-countdown"/);
   assert.match(hostHtml, /id="gift-song-mode"/);
   assert.match(hostHtml, /id="gift-song-partner"/);
+  assert.match(hostHtml, /id="gift-song-dedication"/);
   assert.match(hostJs, /countdownSec: Number/);
   assert.match(hostJs, /mode, partnerName/);
+  assert.match(hostJs, /partnerName, dedication/);
   assert.match(guestJs, /gift-welcome-countdown/);
   assert.match(protocolDts, /countdownSec\?: 0 \| 5 \| 10 \| 15/);
   assert.match(protocolDts, /ADD_GIFT_SONG.*partnerName/);
   assert.match(serverSource, /partnerName: mode === 'duet'/);
+  assert.match(serverSource, /dedication: sanitizeText\(msg\.dedication/);
   assert.match(singJs, /data-gift-field="honoreeAvatar"/);
   assert.match(singJs, /partyTriviaMarkup/);
   assert.match(singJs, /data-action="start-trivia"/);

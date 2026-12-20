@@ -238,8 +238,10 @@ test('Gift Night reveals its welcome and opening countdown only after host revea
     await host.locator('[data-gift-song] option').first().waitFor({ state: 'attached' });
     await host.getByLabel('Gift song performance mode').selectOption('duet');
     await host.getByLabel('Gift duet partner').fill('Host');
+    await host.getByLabel('Gift song dedication').fill('Our first dance.');
     await host.getByRole('button', { name: 'Add song', exact: true }).click();
     await host.getByText('Duet with Host', { exact: false }).waitFor();
+    await host.getByText('Our first dance.', { exact: false }).waitFor();
     host.once('dialog', (dialog) => dialog.accept());
     await host.getByRole('button', { name: 'Reveal', exact: true }).click();
     await guest.getByText('Christmas Gift Night', { exact: true }).waitFor();
