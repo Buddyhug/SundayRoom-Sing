@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const WebSocket = require('ws');
@@ -625,6 +626,76 @@ test('End-to-end REST API, WebSocket room lifecycle, cooldowns, and JSON persist
     guestWs.close();
   } finally {
     await inst.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('optional light cue webhook stays private and does not block local cue state', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'karaoke-light-webhook-test-'));
+  const received = [];
+  let failDelivery = false;
+  const webhookServer = http.createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (chunk) => chunks.push(chunk));
+    req.on('end', () => {
+      received.push({ headers: req.headers, body: Buffer.concat(chunks).toString('utf8') });
+      res.writeHead(failDelivery ? 503 : 204);
+      res.end();
+    });
+  });
+  let inst;
+  let hostWs;
+  try {
+    await new Promise((resolve) => webhookServer.listen(0, '127.0.0.1', resolve));
+    const webhookPort = webhookServer.address().port;
+    assert.throws(
+      () => createServerInstance({ dataDir: tmpDir, lightCueWebhookUrl: 'http://user:pass@127.0.0.1/cue' }),
+      /without credentials/
+    );
+    inst = createServerInstance({
+      dataDir: tmpDir,
+      lightCueWebhookUrl: `http://127.0.0.1:${webhookPort}/cue`,
+      lightCueWebhookToken: 'test-light-token'
+    });
+    await new Promise((resolve) => inst.server.listen(0, '127.0.0.1', resolve));
+    const port = inst.server.address().port;
+    const baseUrl = `http://127.0.0.1:${port}`;
+    const capabilities = await (await fetch(`${baseUrl}/api/capabilities`)).json();
+    assert.equal(capabilities.capabilities.smartHomeLightWebhookConfigured, true);
+    assert.doesNotMatch(JSON.stringify(capabilities), /test-light-token/);
+    assert.doesNotMatch(JSON.stringify(capabilities), /127\.0\.0\.1:\d+\/cue/);
+
+    hostWs = new WebSocket(`ws://127.0.0.1:${port}`);
+    await new Promise((resolve) => hostWs.once('open', resolve));
+    const roomP = waitForMessage(hostWs, (message) => message.type === 'ROOM_STATE' && message.room.code === 'LITE');
+    hostWs.send(JSON.stringify({ type: 'HOST_CREATE_ROOM', code: 'LITE' }));
+    await roomP;
+    const deliveryP = waitForMessage(hostWs, (message) => message.type === 'LIGHT_CUE_DELIVERY');
+    const cueStateP = waitForMessage(hostWs, (message) => message.type === 'ROOM_STATE' && message.room.settings.lightCue === 'cozy');
+    hostWs.send(JSON.stringify({ type: 'SET_LIGHT_CUE', cue: 'cozy' }));
+    const cueState = await cueStateP;
+    const delivery = await deliveryP;
+    assert.equal(cueState.room.settings.lightCue, 'cozy');
+    assert.equal(delivery.configured, true);
+    assert.equal(delivery.delivered, true);
+    assert.equal(received.length, 1);
+    assert.equal(received[0].headers.authorization, 'Bearer test-light-token');
+    const payload = JSON.parse(received[0].body);
+    assert.deepEqual(payload.source, 'sundayroom');
+    assert.equal(payload.cue, 'cozy');
+    assert.equal(typeof payload.sentAt, 'string');
+    assert.doesNotMatch(received[0].body, /test-light-token/);
+    failDelivery = true;
+    const failedCueStateP = waitForMessage(hostWs, (message) => message.type === 'ROOM_STATE' && message.room.settings.lightCue === 'warm');
+    const failedDeliveryP = waitForMessage(hostWs, (message) => message.type === 'LIGHT_CUE_DELIVERY' && message.delivered === false);
+    hostWs.send(JSON.stringify({ type: 'SET_LIGHT_CUE', cue: 'warm' }));
+    await failedCueStateP;
+    await failedDeliveryP;
+    assert.equal(received.length, 2);
+  } finally {
+    hostWs?.close();
+    if (inst) await inst.close();
+    await new Promise((resolve) => webhookServer.close(resolve));
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

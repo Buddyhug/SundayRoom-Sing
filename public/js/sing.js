@@ -887,7 +887,11 @@
       ['spotlight', 'Spotlight'],
       ['cozy', 'Cozy glow']
     ];
-    return `<section class="panel section-gap" data-light-cue-panel><div class="panel-header"><div><div class="eyebrow">Milestone 7 · local cue bridge</div><h2>Stage light cue</h2></div><span class="pill">${escapeHtml(activeCue)}</span></div><div class="light-cue-note">Visual cue only in this build. It synchronizes the Host Stage and Guest Remote; no smart-home hardware or credentials are connected.</div><div class="stage-controls">${cues.map(([cue, label]) => `<button class="${cue === activeCue ? 'primary-button' : 'ghost-button'}" data-action="set-light-cue" data-light-cue="${cue}" type="button">${label}</button>`).join('')}</div></section>`;
+    const webhookConfigured = state.serverCapabilities?.capabilities?.smartHomeLightWebhookConfigured === true;
+    const note = webhookConfigured
+      ? 'Visual cues synchronize the Host Stage and Guest Remote. An optional host-configured local webhook is also receiving cue changes; credentials stay server-side.'
+      : 'Visual cue only in this build. It synchronizes the Host Stage and Guest Remote; no smart-home hardware or credentials are connected.';
+    return `<section class="panel section-gap" data-light-cue-panel><div class="panel-header"><div><div class="eyebrow">Milestone 7 · local cue bridge</div><h2>Stage light cue</h2></div><span class="pill">${escapeHtml(activeCue)}</span></div><div class="light-cue-note">${escapeHtml(note)}</div><div class="stage-controls">${cues.map(([cue, label]) => `<button class="${cue === activeCue ? 'primary-button' : 'ghost-button'}" data-action="set-light-cue" data-light-cue="${cue}" type="button">${label}</button>`).join('')}</div></section>`;
   }
 
   function advancedHostToolsMarkup() {

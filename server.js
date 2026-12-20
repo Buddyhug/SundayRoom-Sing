@@ -30,6 +30,7 @@ const MAX_WS_PAYLOAD_BYTES = 128 * 1024;
 const MAX_WS_MESSAGES_PER_SECOND = 120;
 const MAX_STEM_JOBS = 50;
 const MAX_CONCURRENT_STEM_JOBS = 2;
+const LIGHT_CUE_WEBHOOK_TIMEOUT_MS = 1500;
 
 const ALLOWED_AVATARS = new Set(['🎤', '🎸', '👑', '🌟', '🔥', '🎧', '🦊', '🚀', '⚡', '🎷']);
 const ALLOWED_BADGE_COLORS = new Set(['gold', 'coral', 'teal', 'emerald', 'amber']);
@@ -1286,6 +1287,41 @@ function getLanIp() {
   return 'localhost';
 }
 
+function createLightCueWebhook(options = {}) {
+  const configuredUrl = options.lightCueWebhookUrl ?? process.env.SUNDAYROOM_LIGHT_CUE_WEBHOOK_URL;
+  if (!configuredUrl || !String(configuredUrl).trim()) return null;
+  const url = URL.canParse(configuredUrl) ? new URL(configuredUrl) : null;
+  if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.hash) {
+    throw new Error('SUNDAYROOM_LIGHT_CUE_WEBHOOK_URL must be an HTTP or HTTPS URL without credentials or a fragment.');
+  }
+  const configuredToken = options.lightCueWebhookToken ?? process.env.SUNDAYROOM_LIGHT_CUE_WEBHOOK_TOKEN;
+  const token = configuredToken ? String(configuredToken).trim() : '';
+  return {
+    configured: true,
+    deliver(cue) {
+      return new Promise((resolve) => {
+        const body = JSON.stringify({ source: 'sundayroom', cue, sentAt: new Date().toISOString() });
+        const transport = url.protocol === 'https:' ? https : http;
+        const request = transport.request(url, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'content-length': Buffer.byteLength(body),
+            ...(token ? { authorization: `Bearer ${token}` } : {})
+          },
+          timeout: LIGHT_CUE_WEBHOOK_TIMEOUT_MS
+        }, (response) => {
+          response.resume();
+          response.on('end', () => resolve({ delivered: response.statusCode >= 200 && response.statusCode < 300 }));
+        });
+        request.on('timeout', () => request.destroy());
+        request.on('error', () => resolve({ delivered: false }));
+        request.end(body);
+      });
+    }
+  };
+}
+
 function createPlaybackState(nowPlaying = null, revision = 0) {
   return {
     revision: Number.isInteger(revision) && revision >= 0 ? revision : 0,
@@ -1634,6 +1670,7 @@ function createServerInstance(options = {}) {
   const hofFile = path.join(dataDir, 'hall-of-fame.json');
   const enableExperimentalFeatures = options.enableExperimentalFeatures === true;
   const allowUnverifiedScoring = options.allowUnverifiedScoring === true;
+  const lightCueWebhook = createLightCueWebhook(options);
   const sessions = createSessionManager({ dataDir });
   const startedAt = Date.now();
 
@@ -1911,6 +1948,7 @@ function createServerInstance(options = {}) {
         downloader: enableExperimentalFeatures,
         downloaderAvailable: enableExperimentalFeatures && downloader.getStatus().available,
         stemSeparation: enableExperimentalFeatures,
+        smartHomeLightWebhookConfigured: lightCueWebhook?.configured === true,
         importedTrackPitchShift: false,
         validatedVocalTwin: false,
         rawAudioStorage: false
@@ -2587,6 +2625,17 @@ function createServerInstance(options = {}) {
         client.send(data);
       }
     }
+  }
+
+  function deliverLightCueWebhook(code, cue) {
+    if (!lightCueWebhook) return;
+    lightCueWebhook.deliver(cue).then(({ delivered }) => {
+      broadcastRoom(code, {
+        type: 'LIGHT_CUE_DELIVERY',
+        configured: true,
+        delivered: delivered === true
+      });
+    });
   }
 
   function broadcastRoomToGuest(code, guestId, payload) {
@@ -3557,8 +3606,9 @@ function createServerInstance(options = {}) {
           }
           room.settings.lightCue = cue;
           persistRooms();
-          broadcastRoom(code, { type: 'LIGHT_CUE', cue, hardware: 'not-connected' });
+          broadcastRoom(code, { type: 'LIGHT_CUE', cue, hardware: lightCueWebhook ? 'webhook-configured' : 'not-connected' });
           broadcastRoomState(code);
+          deliverLightCueWebhook(code, cue);
           break;
         }
 

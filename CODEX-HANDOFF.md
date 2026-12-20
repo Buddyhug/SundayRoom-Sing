@@ -45,7 +45,8 @@ Android acceptance documentation now uses PowerShell variables for device serial
 
 - Host-only shared Sing controls provide `off`, `warm`, `party`, `spotlight`, and `cozy` cues.
 - Cue state is bounded, persisted with the room, broadcast to guests, and rendered as synchronized local stage ambience.
-- The UI explicitly labels this as a visual/local bridge; no smart-home hardware, external webhook, or provider credential is connected or claimed.
+- The UI explicitly labels this as a visual/local bridge when no adapter is configured; no smart-home hardware is claimed.
+- Optional local bridge adapter: set `SUNDAYROOM_LIGHT_CUE_WEBHOOK_URL` and, if required, `SUNDAYROOM_LIGHT_CUE_WEBHOOK_TOKEN` before starting Node or Docker. The host sends only `{ source, cue, sentAt }` over a short-timeout HTTP POST, does not follow redirects, and never persists or exposes the URL/token. Failed delivery does not interrupt local playback; `/api/capabilities` exposes only the boolean `smartHomeLightWebhookConfigured`.
 
 ## Android Session Resume Completed
 
