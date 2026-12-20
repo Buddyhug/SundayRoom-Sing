@@ -5,7 +5,7 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest feature commit: `30f7f5f` (`Harden stem job cancellation`)
+- Latest feature commit: `9b87254` (`Enable compatible audio key shifting`)
 
 ## Current State
 
