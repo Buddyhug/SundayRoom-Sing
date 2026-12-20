@@ -129,7 +129,7 @@
     <div id="recap-content" class="hidden">
       <section id="gift-keepsake" class="panel hidden" style="border-color:rgba(231,184,92,.55);background:linear-gradient(135deg,rgba(107,28,37,.28),rgba(13,63,45,.28));">
         <div class="eyebrow">Christmas Gift Night</div>
-        <h2 id="gift-keepsake-title" style="margin-top:8px;"></h2>
+        <h2 style="margin-top:8px;"><span id="gift-keepsake-avatar" aria-hidden="true"></span> <span id="gift-keepsake-title"></span></h2>
         <p id="gift-keepsake-welcome" class="mt-sm"></p>
         <div id="gift-keepsake-dedication" class="muted-box mt-sm"></div>
         <div class="small-note mt-sm">Local keepsake · performances remain unscored unless measured evidence exists.</div>
@@ -232,6 +232,7 @@
           contentBox.classList.remove('hidden');
 
           if (data.gift?.revealed) {
+            document.getElementById('gift-keepsake-avatar').textContent = data.gift.honoreeAvatar || '🎁';
             document.getElementById('gift-keepsake-title').textContent = `For ${data.gift.honoreeName || 'Guest of Honor'}`;
             document.getElementById('gift-keepsake-welcome').textContent = data.gift.welcome || 'Tonight was your stage.';
             document.getElementById('gift-keepsake-dedication').textContent = data.gift.dedication || 'A night made especially for you.';
@@ -336,7 +337,7 @@
         if (!recapData?.gift?.revealed) return;
         const gift = recapData.gift;
         const songs = (recapData.history || []).map((song, index) => `${index + 1}. ${song.title} — ${song.artist} (${song.singerName})`).join('\n');
-        const text = `SundayRoom Christmas Gift Night\nFor ${gift.honoreeName || 'Guest of Honor'}\n\n${gift.welcome || 'Tonight was your stage.'}\n\n${gift.dedication || 'A night made especially for you.'}\n\nSetlist\n${songs || 'No finished songs recorded.'}\n\nLocal keepsake. Scores are shown only when measured evidence exists.\n`;
+        const text = `SundayRoom Christmas Gift Night\n${gift.honoreeAvatar || '🎁'} For ${gift.honoreeName || 'Guest of Honor'}\n\n${gift.welcome || 'Tonight was your stage.'}\n\n${gift.dedication || 'A night made especially for you.'}\n\nSetlist\n${songs || 'No finished songs recorded.'}\n\nLocal keepsake. Scores are shown only when measured evidence exists.\n`;
         const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');

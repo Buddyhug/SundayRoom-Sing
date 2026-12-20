@@ -2281,6 +2281,7 @@ function createServerInstance(options = {}) {
         enabled: room.gift?.enabled === true,
         revealed: room.gift?.revealed === true,
         honoreeName: room.gift?.revealed ? publicText(room.gift.honoreeName, 64) : '',
+        honoreeAvatar: room.gift?.revealed ? normalizeGiftAvatar(room.gift.honoreeAvatar) : '',
         welcome: room.gift?.revealed ? publicText(room.gift.welcome, 240) : '',
         dedication: room.gift?.revealed ? publicText(room.gift.dedication, 240) : ''
       },
