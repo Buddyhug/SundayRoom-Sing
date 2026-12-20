@@ -5,7 +5,7 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest feature commit: `c2986d6` (`Add guest recovery reconnect flow`)
+- Latest feature commit: `88eb674` (`Mute host mic monitoring by default`)
 
 ## Current State
 
