@@ -621,6 +621,59 @@ test('Favorite moments survive a host restart and remain in the local recap', as
   }
 });
 
+test('Host-only recap reset clears room history without stopping the active room', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'karaoke-recap-reset-test-'));
+  const inst = createServerInstance({ dataDir: tmpDir });
+  let hostWs;
+  try {
+    await new Promise((resolve) => inst.server.listen(0, '127.0.0.1', resolve));
+    const { port } = inst.server.address();
+    const baseUrl = `http://127.0.0.1:${port}`;
+    hostWs = new WebSocket(`ws://127.0.0.1:${port}`);
+    await new Promise((resolve) => hostWs.once('open', resolve));
+
+    const sessionP = waitForMessage(hostWs, (message) => message.type === 'SESSION' && message.role === 'host');
+    const createdP = waitForMessage(hostWs, (message) => message.type === 'ROOM_STATE' && message.room.code === 'RSET');
+    hostWs.send(JSON.stringify({ type: 'HOST_CREATE_ROOM', code: 'RSET' }));
+    const session = await sessionP;
+    await createdP;
+
+    const queuedP = waitForMessage(hostWs, (message) => message.type === 'ROOM_STATE' && message.room.nowPlaying?.id === 'despacito');
+    hostWs.send(JSON.stringify({ type: 'QUEUE_SONG', songId: 'despacito', singerName: 'Reset Singer', dedication: 'Clear after tonight' }));
+    await queuedP;
+    const wrapP = waitForMessage(hostWs, (message) => message.type === 'SONG_WRAPUP');
+    hostWs.send(JSON.stringify({ type: 'SONG_WRAPUP', hype: 91 }));
+    await wrapP;
+
+    const before = await fetch(`${baseUrl}/api/recap/RSET`).then((response) => response.json());
+    assert.equal(before.totalSongs, 1);
+    assert.equal(before.canReset, false);
+
+    const denied = await fetch(`${baseUrl}/api/recap/RSET/reset`, { method: 'POST' });
+    assert.equal(denied.status, 401);
+
+    const resetResponse = await fetch(`${baseUrl}/api/recap/RSET/reset`, {
+      method: 'POST',
+      headers: { 'X-SundayRoom-Session': session.token }
+    });
+    assert.equal(resetResponse.status, 200);
+    assert.deepEqual(await resetResponse.json(), { code: 'RSET', reset: true });
+
+    const after = await fetch(`${baseUrl}/api/recap/RSET`, {
+      headers: { 'X-SundayRoom-Session': session.token }
+    }).then((response) => response.json());
+    assert.equal(after.canReset, true);
+    assert.equal(after.totalSongs, 0);
+    assert.deepEqual(after.history, []);
+    assert.deepEqual(after.superlatives, []);
+    assert.equal(inst.state.rooms.get('RSET').nowPlaying.title, 'Despacito');
+  } finally {
+    hostWs?.close();
+    await inst.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 test('mDNS packet builder encodes karaoke.local Type-A response accurately', () => {
   const { buildMdnsAResponse, parseDnsQuestionName } = require('../lib/mdns');
   const pkt = buildMdnsAResponse('karaoke.local', '192.168.1.234');
@@ -799,7 +852,9 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(hostJs, /MARK_FAVORITE/);
   assert.match(hostJs, /wrapup\.dedication/);
   assert.match(serverSource, /favoriteMoment/);
+  assert.match(serverSource, /api\/recap\/:code\/reset/);
   assert.match(recapHtml, /Favorite moment/);
+  assert.match(recapHtml, /btn-reset-recap/);
   assert.match(hostHtml, /15s Highlight · Stage \+ Audio/);
   assert.match(hostHtml, /id="recording-consent"/);
   assert.match(hostHtml, /id="btn-toggle-crowd"/);

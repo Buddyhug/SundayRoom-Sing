@@ -2265,8 +2265,8 @@ function createServerInstance(options = {}) {
     if (!room) {
       return res.status(404).json({ error: `Room "${code}" not found` });
     }
+    const session = sessions.verify(req.get('X-SundayRoom-Session') || '');
     if (room.gift?.enabled === true) {
-      const session = sessions.verify(req.get('X-SundayRoom-Session') || '');
       if (!session || !['host', 'guest'].includes(session.role) || session.roomCode !== code) {
         return res.status(401).json({ error: 'A signed room session is required for a Gift Night keepsake.' });
       }
@@ -2292,8 +2292,42 @@ function createServerInstance(options = {}) {
       averageHype: publicNumber(avgHype, 0, 100, 0),
       history: history.slice(-200).map(publicHistoryEntry).filter(Boolean),
       guestStats: Object.values(room.guests || {}).slice(0, 500).map(publicGuest).filter(Boolean),
-      superlatives: computeSuperlatives(room)
+      superlatives: computeSuperlatives(room),
+      canReset: session?.role === 'host' && session.roomCode === code
     });
+  });
+
+  app.post('/api/recap/:code/reset', (req, res) => {
+    const code = sanitizeText(req.params.code, 10).toUpperCase();
+    const room = state.rooms.get(code);
+    if (!room) return res.status(404).json({ error: `Room "${code}" not found` });
+    const session = sessions.verify(req.get('X-SundayRoom-Session') || '');
+    if (!session || session.role !== 'host' || session.roomCode !== code) {
+      return res.status(401).json({ error: 'A valid host session is required to reset this recap.' });
+    }
+
+    room.history = [];
+    room.dedications = [];
+    room.madLibs = [];
+    room.bracket = { round: 1, contenders: [], matchups: [], winner: null };
+    room.lastWrapup = null;
+    room.lastCallout = null;
+    room.battleVotes = { teamA: 0, teamB: 0 };
+    room.skipVotes = [];
+    room.chairsTurned = [];
+    room.choirSwell = 0;
+    room.hotPotatoHolder = null;
+    room.hype = 50;
+    for (const guest of Object.values(room.guests || {})) {
+      guest.points = 0;
+      guest.sabotagesUsed = 0;
+      guest.hypeSent = 0;
+      guest.lastFxAt = 0;
+    }
+    persistRooms();
+    broadcastRoomState(code);
+    broadcastRoom(code, { type: 'RECAP_RESET' });
+    res.json({ code, reset: true });
   });
 
   // REST: Cross-room battle leaderboard sorted by score

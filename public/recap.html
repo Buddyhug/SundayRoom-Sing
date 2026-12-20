@@ -118,6 +118,7 @@
         <button class="btn" id="btn-export-recap" disabled>Export JSON</button>
         <button class="btn btn-gold" id="btn-export-keepsake" disabled>Export Keepsake</button>
         <button class="btn btn-ghost" id="btn-print-poster">Print Poster</button>
+        <button class="btn btn-coral hidden" id="btn-reset-recap">Reset Room Recap</button>
       </div>
     </header>
 
@@ -185,6 +186,7 @@
       const contentBox = document.getElementById('recap-content');
       const exportButton = document.getElementById('btn-export-recap');
       const keepsakeButton = document.getElementById('btn-export-keepsake');
+      const resetButton = document.getElementById('btn-reset-recap');
       const giftKeepsake = document.getElementById('gift-keepsake');
       let recapData = null;
 
@@ -204,6 +206,7 @@
       async function loadRecap(code) {
         const clean = (code || '').trim().toUpperCase();
         if (!clean) {
+          resetButton.classList.add('hidden');
           errorBox.classList.remove('hidden');
           contentBox.classList.add('hidden');
           errorMsg.textContent = 'Enter a room code (for example from the TV Host screen) to load the party recap.';
@@ -226,6 +229,7 @@
           }
           const data = await res.json();
           recapData = data;
+          resetButton.classList.toggle('hidden', data.canReset !== true);
           exportButton.disabled = false;
           document.documentElement.setAttribute('data-vibe', data.vibe || 'gold');
           errorBox.classList.add('hidden');
@@ -310,6 +314,7 @@
           }
         } catch (err) {
           recapData = null;
+          resetButton.classList.add('hidden');
           exportButton.disabled = true;
           contentBox.classList.add('hidden');
           errorBox.classList.remove('hidden');
@@ -324,6 +329,23 @@
           .catch(() => toast(window.location.href));
       });
       document.getElementById('btn-print-poster').addEventListener('click', () => window.print());
+      resetButton.addEventListener('click', async () => {
+        if (!recapData?.canReset) return;
+        if (!window.confirm('Reset this room recap? This clears performances, dedications, standings, and party counters. The active queue, Gift setup, and all-time Hall of Fame stay intact.')) return;
+        const sessionToken = localStorage.getItem('sundayroom.sing.host.token') || '';
+        try {
+          const response = await fetch(`/api/recap/${encodeURIComponent(recapData.code)}/reset`, {
+            method: 'POST',
+            headers: { 'X-SundayRoom-Session': sessionToken }
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(data.error || 'Recap reset failed');
+          toast('Room recap reset locally.');
+          loadRecap(recapData.code);
+        } catch (err) {
+          toast(err.message);
+        }
+      });
       exportButton.addEventListener('click', () => {
         if (!recapData) return;
         const blob = new Blob([JSON.stringify(recapData, null, 2)], { type: 'application/json' });
