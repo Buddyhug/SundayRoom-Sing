@@ -5,7 +5,7 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest feature commit: `56990c5` (`Make Road Trip shell available offline`)
+- Latest feature commit: `6e48aec` (`Make Sing shell recover offline`)
 
 ## Current State
 
