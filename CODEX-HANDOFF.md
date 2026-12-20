@@ -5,13 +5,20 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest commit: `8666e60` (`Verify Gift restart privacy`)
+- Latest commit: `97149c4` (`Add Android saved session resume`)
 
 ## Current State
 
-The local-first karaoke app includes a Host Stage, Guest Remote, Android phone and Android TV clients, Apple client scaffolds, local media playback, synchronized lyrics, QR joining, signed room sessions, queue approval, Christmas Gift Mode, honest unscored behavior, optional Encore gameplay, shared-route Finish the Lyrics and Party Trivia, shared Gift Night preflight, Cozy mode controls, and a shared song wrap-up handoff.
+The local-first karaoke app includes a Host Stage, Guest Remote, Android phone and Android TV clients, Apple client scaffolds, local media playback, synchronized lyrics, QR joining, signed room sessions, queue approval, Christmas Gift Mode, honest unscored behavior, optional Encore gameplay, shared-route Finish the Lyrics and Party Trivia, shared Gift Night preflight, Cozy mode controls, a shared song wrap-up handoff, and explicit Android saved-session resume.
 
 The active `/sing.html` route now keeps Host Stage as the only playback authority, shows Cozy status on Guest Remote, emits a wrap-up when the host ends a song, labels unverified results as `Unscored` / `Crowd hype`, preserves dedications, and presents a dismissible next-singer handoff card.
+
+## Android Session Resume Completed
+
+- Android phone/tablet clients persist the selected room role alongside the signed session token.
+- `RECONNECT SAVED ROOM` resumes the last host or guest session after the app is relaunched.
+- Switching rooms or switching between host and guest clears the stale token before reconnecting.
+- The existing in-process reconnect backoff remains unchanged; this adds explicit relaunch recovery.
 
 ## Encore Mode Completed
 
@@ -27,7 +34,7 @@ The active `/sing.html` route now keeps Host Stage as the only playback authorit
 
 ## Verification
 
-`npm run verify` passes `38/38` server tests and Docker Compose validation. `npm run test:browser` passes all `6/6` browser tests. `npm run native:contract` passes all six client contract checks. `npm run native:build` compiles both Android debug APKs and validates their artifacts. `npm run release:preflight -- http://localhost:3100` passes against the current SundayRoom process.
+`npm run verify` passes `38/38` server tests and Docker Compose validation. `npm run test:browser` passes all `6/6` browser tests. `npm run native:contract` passes all six client contract checks. `npm run android:build` compiles the Android phone/tablet debug APK after the resume change. `npm run native:build` compiles both Android debug APKs and validates their artifacts. `npm run release:preflight -- http://localhost:3100` passes against the current SundayRoom process.
 
 Roadmap checkpoint currently reports:
 
@@ -53,7 +60,7 @@ Physical phone/tablet LAN acceptance still needs a real phone or tablet. Shield/
 cd "C:\Users\dtrue\Documents\Codex\2026-12-13\http-localhost-3000-host-html"
 npm test
 npm run roadmap:checkpoint
-npm run release:preflight -- http://localhost:3000
+npm run release:preflight -- http://localhost:3100
 npm run androidtv:acceptance -- -RoomCode KVCV -Serial 1320323000803
 ```
 
