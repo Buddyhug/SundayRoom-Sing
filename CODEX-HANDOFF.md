@@ -5,7 +5,7 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest commit: `e210661` (`Expose duet guidance on Sing Stage`)
+- Latest commit: `68c4e00` (`Add synchronized local light cues`)
 
 ## Current State
 
