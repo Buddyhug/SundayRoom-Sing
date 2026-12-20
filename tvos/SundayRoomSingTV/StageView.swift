@@ -6,6 +6,7 @@ struct StageView: View {
     @StateObject private var client = RoomClient()
     @State private var player = AVPlayer()
     @State private var selectedLyric = "Waiting for the room to start."
+    @State private var mediaStatus = "Waiting for authorized local media"
 
     private let clock = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
@@ -22,6 +23,10 @@ struct StageView: View {
         .onReceive(clock) { _ in updateClock() }
         .onChange(of: client.nowPlaying?.queueId) { _ in loadCurrentMedia() }
         .onChange(of: client.playback) { _ in syncPlayerToRoomClock() }
+        .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemFailedToPlayToEndTime)) { notification in
+            guard let item = notification.object as? AVPlayerItem, item === player.currentItem else { return }
+            markMediaUnavailable()
+        }
         .alert("SundayRoom Sing", isPresented: Binding(get: { client.errorMessage != nil }, set: { if !$0 { client.errorMessage = nil } })) {
             Button("OK") { client.errorMessage = nil }
         } message: {
@@ -74,10 +79,10 @@ struct StageView: View {
                 .foregroundStyle(.secondary)
                 .accessibilityLabel("Current song artist")
             Text(client.nowPlaying?.isLocalMedia == true
-                 ? "LOCAL MEDIA · TV playback enabled"
+                 ? mediaStatus
                  : "METADATA ONLY · Host Stage playback remains authoritative")
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(client.nowPlaying?.isLocalMedia == true ? .green : .secondary)
+                .foregroundStyle(mediaStatus.contains("UNAVAILABLE") ? .orange : client.nowPlaying?.isLocalMedia == true ? .green : .secondary)
                 .accessibilityLabel("Media playback availability")
             Text(client.nowPlaying?.singerName.map { "Now singing: \($0)" } ?? "Waiting for the next singer")
                 .font(.headline)
@@ -110,22 +115,33 @@ struct StageView: View {
               current.isLocalMedia == true,
               let id = current.id,
               let baseURL = URL(string: client.serverURLText.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+            mediaStatus = "Metadata only · Host Stage playback remains authoritative"
             player.pause()
             player.replaceCurrentItem(with: nil)
             return
         }
         let encodedId = id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? id
+        mediaStatus = "LOCAL MEDIA · loading"
         player.replaceCurrentItem(with: AVPlayerItem(url: baseURL.appendingPathComponent("media/\(encodedId)")))
         syncPlayerToRoomClock()
     }
 
     private func syncPlayerToRoomClock() {
         guard client.nowPlaying?.isLocalMedia == true else { return }
+        if player.currentItem?.status == .failed {
+            markMediaUnavailable()
+            return
+        }
         let target = client.playback.positionSec + (client.playback.isPlaying ? max(0, Date().timeIntervalSince1970 * 1000 - client.playback.updatedAt) / 1000 : 0)
         if target.isFinite, abs(player.currentTime().seconds - target) > 0.35 {
             player.seek(to: CMTime(seconds: max(0, target), preferredTimescale: 600))
         }
         if client.playback.isPlaying { player.play() } else { player.pause() }
+    }
+
+    private func markMediaUnavailable() {
+        mediaStatus = "MEDIA UNAVAILABLE · Host Stage continues"
+        player.pause()
     }
 
     private func updateClock() {

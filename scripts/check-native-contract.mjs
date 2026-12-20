@@ -9,7 +9,8 @@ const checks = [
   ['Android TV client', 'androidtv/app/src/main/java/com/buddyhug/sundayroomsing/tv/MainActivity.java', ['/api/health', '/api/capabilities', 'cdgPlayback', 'MEDIA UNAVAILABLE', 'setOnErrorListener']],
   ['Apple phone client', 'apple/SundayRoomSing/RoomClient.swift', ['/api/health', '/api/capabilities', 'GUEST_JOIN', 'HOST_CREATE_ROOM']],
   ['Apple phone catalog/import client', 'apple/SundayRoomSing/RoomClient.swift', ['QUEUE_SONG', '/api/downloader/search', '/api/downloader/fetch', 'X-SundayRoom-Session']],
-  ['Apple TV client', 'tvos/SundayRoomSingTV/RoomClient.swift', ['/api/health', '/api/capabilities', 'STAGE_JOIN']]
+  ['Apple TV client', 'tvos/SundayRoomSingTV/RoomClient.swift', ['/api/health', '/api/capabilities', 'STAGE_JOIN']],
+  ['Apple TV media recovery', 'tvos/SundayRoomSingTV/StageView.swift', ['AVPlayerItemFailedToPlayToEndTime', 'LOCAL MEDIA · loading', 'MEDIA UNAVAILABLE · Host Stage continues']]
 ];
 
 for (const [label, relativePath, requiredTokens] of checks) {

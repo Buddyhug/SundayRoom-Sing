@@ -35,6 +35,8 @@ Road Trip Mode now has a local-first catalog recovery path. After a successful c
 
 The Android TV stage now reports `LOCAL MEDIA · loading`, `LOCAL MEDIA · TV playback enabled`, or `MEDIA UNAVAILABLE · Host Stage continues` instead of leaving a failed authorized track labeled playable. A failed media ID is not retried on every playback snapshot; the read-only stage waits for a different room track while keeping the browser Host Stage authoritative.
 
+The tvOS StageView now mirrors that truthful media hierarchy with AVPlayer failure observation. It labels authorized media while loading, marks decode failures as `MEDIA UNAVAILABLE · Host Stage continues`, pauses the local player, and never creates a second playback authority. Windows can run the static native contract check but cannot compile tvOS without Xcode on macOS.
+
 The Android phone/tablet client’s native request form now supports optional duet mode, partner name, and per-song dedication fields. These are sent through the existing signed `QUEUE_SONG` contract; single-song requests remain the default.
 
 The server also rejects direct `ROLE_SWAP` requests while Christmas Cozy mode is active, matching the legacy Guest Remote UI and preventing stale or untrusted clients from bypassing the safety setting.
@@ -126,9 +128,15 @@ Host microphone monitoring now defaults to OFF on a fresh browser and the initia
 - A failed track releases the local player, shows `MEDIA UNAVAILABLE · Host Stage continues`, and does not create a second playback authority.
 - Repeated room clock snapshots do not endlessly retry the same failed media ID; a new track can prepare normally.
 
+## tvOS Media Recovery Completed
+
+- Apple TV now distinguishes local media loading, ready playback, and AVPlayer decode failure in the stage view.
+- `AVPlayerItemFailedToPlayToEndTime` and failed item status pause the local player and show `MEDIA UNAVAILABLE · Host Stage continues`.
+- The tvOS target remains read-only and requires Xcode/Apple TV hardware validation before release claims.
+
 ## Verification
 
-`npm test` passes `41/41` server tests and Docker Compose validation. Browser coverage passes all `10/10` tests, including the malformed local-media decode recovery, Road Trip cached-catalog recovery, first-run offline guidance, legacy Guest Remote socket-drop recovery, the shared and legacy online duet partner picker flow, and Gift Night reveal/countdown. `npm run native:contract` passes all six client contract checks. `npm run android:build` and `npm run androidtv:build` both pass; `node scripts/check-native-artifacts.mjs` validates both APKs, including the new Android request form. `npm run release:preflight -- http://localhost:3100` passes against the current SundayRoom process.
+`npm test` passes `41/41` server tests and Docker Compose validation. Browser coverage passes all `10/10` tests, including the malformed local-media decode recovery, Road Trip cached-catalog recovery, first-run offline guidance, legacy Guest Remote socket-drop recovery, the shared and legacy online duet partner picker flow, and Gift Night reveal/countdown. `npm run native:contract` passes all six native client contract checks plus the Apple TV media-recovery check. `npm run android:build` and `npm run androidtv:build` both pass; `node scripts/check-native-artifacts.mjs` validates both APKs, including the new Android request form. `npm run release:preflight -- http://localhost:3100` passes against the current SundayRoom process.
 
 Roadmap checkpoint currently reports:
 

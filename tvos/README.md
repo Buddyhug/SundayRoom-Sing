@@ -4,6 +4,7 @@ This folder is the native Apple TV Stage starting point. It is intentionally sep
 
 - `SundayRoomSingTV/RoomClient.swift` connects to the existing room WebSocket as a read-only stage client and consumes `ROOM_STATE` plus revisioned `PLAYBACK_STATE` messages.
 - `SundayRoomSingTV/StageView.swift` provides a Siri Remote-friendly stage shell and uses `AVPlayer` for authorized local media.
+- The stage labels authorized media as `LOCAL MEDIA · loading`, `LOCAL MEDIA · TV playback enabled`, or `MEDIA UNAVAILABLE · Host Stage continues` when the Apple TV player cannot decode a track; it never becomes a second playback authority.
 - `SundayRoomSingTV/SundayRoomSingTVApp.swift` is the SwiftUI app entry point.
 
 ## Local setup
