@@ -40,7 +40,7 @@ self.addEventListener('fetch', (event) => {
   if (!isSingPage && !isShellAsset) return;
 
   event.respondWith(
-    caches.match(request).then((cached) => {
+    caches.match(request, { ignoreSearch: isSingPage }).then((cached) => {
       if (cached) return cached;
       return fetch(request).then((response) => {
         if (response.ok) {

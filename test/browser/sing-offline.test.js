@@ -36,11 +36,11 @@ test('Sing shell reopens offline and shows the server recovery card', { timeout:
     await page.reload({ waitUntil: 'domcontentloaded' });
     assert.equal(await page.evaluate(() => Boolean(navigator.serviceWorker.controller)), true);
     await page.context().setOffline(true);
-    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.goto(`${origin}/sing.html?mode=guest&room=ABCD`, { waitUntil: 'domcontentloaded' });
     assert.equal(await page.evaluate(() => Boolean(navigator.serviceWorker.controller)), true);
     await page.locator('#connection-recovery').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#connection-recovery-title').textContent(), 'Karaoke Server is offline');
-    assert.match(await page.locator('#connection-recovery-message').textContent(), /Start .*server/);
+    assert.match(await page.locator('#connection-recovery-message').textContent(), /Ask the host/);
     assert.deepEqual(errors, []);
     await page.context().setOffline(false);
   } finally {
