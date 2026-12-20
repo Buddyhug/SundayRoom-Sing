@@ -5,7 +5,7 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest feature commit: `e9ee45d` (`Report honest highlight recording capability`)
+- Latest feature commit: `412f2b1` (`Require approval for guest media imports`)
 
 ## Current State
 
