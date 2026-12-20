@@ -5,13 +5,15 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest commit: `5463e23` (`Show saved snapshot during reconnect recovery`)
+- Latest commit: `500502e` (`Enforce Cozy mode role swap safety`)
 
 ## Current State
 
 The local-first karaoke app includes a Host Stage, Guest Remote, Android phone and Android TV clients, Apple client scaffolds, local media playback, synchronized lyrics, QR joining, signed room sessions, queue approval, Christmas Gift Mode, honest unscored behavior, optional Encore gameplay, shared-route Finish the Lyrics and Party Trivia, shared Gift Night preflight, Cozy mode controls, a shared song wrap-up handoff, explicit Android saved-session resume, and a local reconnect snapshot.
 
 The active `/sing.html` route now keeps Host Stage as the only playback authority, shows Cozy status on Guest Remote, emits a wrap-up when the host ends a song, labels unverified results as `Unscored` / `Crowd hype`, preserves dedications, and presents a dismissible next-singer handoff card.
+
+The server also rejects direct `ROLE_SWAP` requests while Christmas Cozy mode is active, matching the legacy Guest Remote UI and preventing stale or untrusted clients from bypassing the safety setting.
 
 ## Android Session Resume Completed
 
@@ -40,7 +42,7 @@ The active `/sing.html` route now keeps Host Stage as the only playback authorit
 
 ## Verification
 
-`npm run verify` passes `38/38` server tests and Docker Compose validation. Browser coverage passes all `6/6` tests when run in bounded files (`4/4` guest links, playback, and recap reset); the aggregate command can exceed the 124-second shell window because those tests run sequentially. `npm run native:contract` passes all six client contract checks. `npm run android:build` compiles the Android phone/tablet debug APK after the resume change. `npm run native:build` compiles both Android debug APKs and validates their artifacts. `npm run release:preflight -- http://localhost:3100` passes against the current SundayRoom process.
+`npm run verify` passes `38/38` server tests and Docker Compose validation. Browser coverage passes all `6/6` tests when run in bounded files (`4/4` guest links, playback, and recap reset); the aggregate command can exceed the 124-second shell window because those tests run sequentially. `npm run native:contract` passes all six client contract checks. `npm run android:build` and `npm run androidtv:build` both pass; `node scripts/check-native-artifacts.mjs` validates both APKs. `npm run release:preflight -- http://localhost:3100` passes against the current SundayRoom process.
 
 Roadmap checkpoint currently reports:
 
