@@ -5,7 +5,7 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest commit: `a5bc928` (`Show Gift dedications on Sing stage`)
+- Latest commit: `7dfaadf` (`Harden Cozy mode controls`)
 
 ## Current State
 
@@ -14,6 +14,8 @@ The local-first karaoke app includes a Host Stage, Guest Remote, Android phone a
 The active `/sing.html` route now keeps Host Stage as the only playback authority, shows Cozy status on Guest Remote, emits a wrap-up when the host ends a song, labels unverified results as `Unscored` / `Crowd hype`, preserves dedications, and presents a dismissible next-singer handoff card.
 
 The server also rejects direct `ROLE_SWAP` requests while Christmas Cozy mode is active, matching the legacy Guest Remote UI and preventing stale or untrusted clients from bypassing the safety setting.
+
+Cozy mode now also rejects stale-client `TURN_CHAIR` requests, forces Blind Audition off when a host tries to re-enable it, and rejects Battle Vote requests. Legacy Host and Guest controls are disabled with explanatory labels while Cozy is active; supportive reactions and dedications remain available.
 
 Gift Night now supports a bounded `0`, `5`, `10`, or `15` second “Tonight is your stage” opening countdown. The countdown starts only when the host reveals the gift, remains private before reveal, and is rendered on both shared and legacy Guest Remote routes. Each private planned song can also be marked solo or duet with a named host/partner and can carry its own short dedication/memory; the plan stays private until reveal and then carries into the authoritative queue, shared Sing stage card, legacy Host banner, and local recap.
 
