@@ -5,7 +5,7 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest commit: `0d69491` (`Add explicit next lyric stage line`)
+- Latest commit: `637bc5d` (`Add Android duet request fields`)
 
 ## Current State
 
@@ -14,6 +14,8 @@ The local-first karaoke app includes a Host Stage, Guest Remote, Android phone a
 The active `/sing.html` route now keeps Host Stage as the only playback authority, shows Cozy status on Guest Remote, emits a wrap-up when the host ends a song, labels unverified results as `Unscored` / `Crowd hype`, preserves dedications, and presents a dismissible next-singer handoff card.
 
 The shared stage now includes a high-contrast, clock-driven `Next:` lyric line below the active lyric block on both Host Stage and Guest Remote, while the existing active/past lyric highlighting remains unchanged.
+
+The Android phone/tablet client’s native request form now supports optional duet mode, partner name, and per-song dedication fields. These are sent through the existing signed `QUEUE_SONG` contract; single-song requests remain the default.
 
 The server also rejects direct `ROLE_SWAP` requests while Christmas Cozy mode is active, matching the legacy Guest Remote UI and preventing stale or untrusted clients from bypassing the safety setting.
 
@@ -52,7 +54,7 @@ Android acceptance documentation now uses PowerShell variables for device serial
 
 ## Verification
 
-`npm run verify` passes `38/38` server tests and Docker Compose validation. Browser coverage passes all `7/7` tests when run in bounded files (`5/5` guest links, playback, and recap reset); the aggregate command can exceed the 124-second shell window because those tests run sequentially. The Gift browser flow covers private duet planning, per-song dedication cards, stage reveal, and opening countdown. `npm run native:contract` passes all six client contract checks. `npm run android:build` and `npm run androidtv:build` both pass; `node scripts/check-native-artifacts.mjs` validates both APKs. `npm run release:preflight -- http://localhost:3100` passes against the current SundayRoom process.
+`npm run verify` passes `38/38` server tests and Docker Compose validation. Browser coverage passes all `7/7` tests when run in bounded files (`5/5` guest links, playback, and recap reset); the aggregate command can exceed the 124-second shell window because those tests run sequentially. The Gift browser flow covers private duet planning, per-song dedication cards, stage reveal, and opening countdown. `npm run native:contract` passes all six client contract checks. `npm run android:build` and `npm run androidtv:build` both pass; `node scripts/check-native-artifacts.mjs` validates both APKs, including the new Android request form. `npm run release:preflight -- http://localhost:3100` passes against the current SundayRoom process.
 
 Roadmap checkpoint currently reports:
 
