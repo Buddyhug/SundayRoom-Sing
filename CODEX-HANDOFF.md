@@ -5,7 +5,7 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest commit: `500502e` (`Enforce Cozy mode role swap safety`)
+- Latest commit: `b4e3778` (`Make Android acceptance commands PowerShell safe`)
 
 ## Current State
 
@@ -14,6 +14,8 @@ The local-first karaoke app includes a Host Stage, Guest Remote, Android phone a
 The active `/sing.html` route now keeps Host Stage as the only playback authority, shows Cozy status on Guest Remote, emits a wrap-up when the host ends a song, labels unverified results as `Unscored` / `Crowd hype`, preserves dedications, and presents a dismissible next-singer handoff card.
 
 The server also rejects direct `ROLE_SWAP` requests while Christmas Cozy mode is active, matching the legacy Guest Remote UI and preventing stale or untrusted clients from bypassing the safety setting.
+
+Android acceptance documentation now uses PowerShell variables for device serials and explicitly warns not to paste angle-bracket placeholders, preventing the parser error caused by commands such as `<phone-serial>`.
 
 ## Android Session Resume Completed
 
