@@ -5,7 +5,7 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest feature commit: `af26a43` (`Add Road Trip offline catalog recovery`)
+- Latest feature commit: `933ddcb` (`Cover Host Stage media failure recovery`)
 
 ## Current State
 
