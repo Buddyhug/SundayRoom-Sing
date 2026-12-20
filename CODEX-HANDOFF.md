@@ -5,7 +5,7 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest commit: `7dfaadf` (`Harden Cozy mode controls`)
+- Latest commit: `095a2dc` (`Keep Cozy recaps noncompetitive`)
 
 ## Current State
 
@@ -16,6 +16,8 @@ The active `/sing.html` route now keeps Host Stage as the only playback authorit
 The server also rejects direct `ROLE_SWAP` requests while Christmas Cozy mode is active, matching the legacy Guest Remote UI and preventing stale or untrusted clients from bypassing the safety setting.
 
 Cozy mode now also rejects stale-client `TURN_CHAIR` requests, forces Blind Audition off when a host tries to re-enable it, and rejects Battle Vote requests. Legacy Host and Guest controls are disabled with explanatory labels while Cozy is active; supportive reactions and dedications remain available.
+
+Cozy recap output now preserves the private local setlist and memories while omitting public guest standings and superlatives. The recap still reports the guest count and shows a clear supportive-only notice; normal non-Cozy recap ranking behavior is unchanged.
 
 Gift Night now supports a bounded `0`, `5`, `10`, or `15` second “Tonight is your stage” opening countdown. The countdown starts only when the host reveals the gift, remains private before reveal, and is rendered on both shared and legacy Guest Remote routes. Each private planned song can also be marked solo or duet with a named host/partner and can carry its own short dedication/memory; the plan stays private until reveal and then carries into the authoritative queue, shared Sing stage card, legacy Host banner, and local recap.
 
