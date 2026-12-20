@@ -299,6 +299,77 @@ test('Christmas Gift setlist stays private until the host reveals it', async () 
   }
 });
 
+test('Christmas Gift private setup survives a host restart without leaking its queue', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'karaoke-gift-restart-test-'));
+  const first = createServerInstance({ dataDir: tmpDir });
+  let firstHost;
+  let firstHostSession;
+  try {
+    await new Promise((resolve) => first.server.listen(0, '127.0.0.1', resolve));
+    const firstPort = first.server.address().port;
+    firstHost = new WebSocket(`ws://127.0.0.1:${firstPort}`);
+    await new Promise((resolve) => firstHost.once('open', resolve));
+    const firstSession = waitForMessage(firstHost, (message) => message.type === 'SESSION' && message.role === 'host');
+    const firstGiftState = waitForMessage(firstHost, (message) => message.type === 'GIFT_STATE');
+    firstHost.send(JSON.stringify({ type: 'HOST_CREATE_ROOM', code: 'GIFT2' }));
+    firstHostSession = await firstSession;
+    await firstGiftState;
+    const queuedGiftState = waitForMessage(firstHost, (message) => message.type === 'GIFT_STATE' && message.gift.secretQueue?.length === 1);
+    firstHost.send(JSON.stringify({
+      type: 'SET_GIFT_MODE',
+      enabled: true,
+      honoreeName: 'Restart Guest',
+      honoreeAvatar: '💖',
+      welcome: 'Your stage survives a restart.',
+      dedication: 'Still private.'
+    }));
+    await waitForMessage(firstHost, (message) => message.type === 'GIFT_STATE' && message.gift.welcome === 'Your stage survives a restart.');
+    firstHost.send(JSON.stringify({ type: 'ADD_GIFT_SONG', songId: 'despacito' }));
+    await queuedGiftState;
+  } finally {
+    firstHost?.close();
+    await first.close();
+  }
+
+  const recovered = createServerInstance({ dataDir: tmpDir });
+  let hostWs;
+  let guestWs;
+  try {
+    const recoveredRoom = recovered.state.rooms.get('GIFT2');
+    assert.equal(recoveredRoom.gift.enabled, true);
+    assert.equal(recoveredRoom.gift.revealed, false);
+    assert.equal(recoveredRoom.gift.honoreeName, 'Restart Guest');
+    assert.equal(recoveredRoom.gift.secretQueue[0].id, 'despacito');
+
+    await new Promise((resolve) => recovered.server.listen(0, '127.0.0.1', resolve));
+    const recoveredPort = recovered.server.address().port;
+    hostWs = new WebSocket(`ws://127.0.0.1:${recoveredPort}`);
+    guestWs = new WebSocket(`ws://127.0.0.1:${recoveredPort}`);
+    await Promise.all([
+      new Promise((resolve) => hostWs.once('open', resolve)),
+      new Promise((resolve) => guestWs.once('open', resolve))
+    ]);
+    const privateGiftState = waitForMessage(hostWs, (message) => message.type === 'GIFT_STATE' && message.gift.secretQueue?.length === 1);
+    hostWs.send(JSON.stringify({ type: 'HOST_CREATE_ROOM', code: 'GIFT2', sessionToken: firstHostSession.token }));
+    const hostGift = await privateGiftState;
+    assert.equal(hostGift.gift.honoreeAvatar, '💖');
+    assert.equal(hostGift.gift.secretQueue[0].id, 'despacito');
+
+    const guestRoom = waitForMessage(guestWs, (message) => message.type === 'ROOM_STATE' && message.room.code === 'GIFT2');
+    guestWs.send(JSON.stringify({ type: 'GUEST_JOIN', code: 'GIFT2', guestId: 'restart_guest', name: 'Restart Guest' }));
+    const publicRoom = await guestRoom;
+    assert.equal(publicRoom.room.gift.enabled, true);
+    assert.equal(publicRoom.room.gift.revealed, false);
+    assert.equal(publicRoom.room.gift.welcome, '');
+    assert.equal(Object.prototype.hasOwnProperty.call(publicRoom.room.gift, 'secretQueue'), false);
+  } finally {
+    hostWs?.close();
+    guestWs?.close();
+    await recovered.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 test('End-to-end REST API, WebSocket room lifecycle, cooldowns, and JSON persistence', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'karaoke-mvp-test-'));
   const inst = createServerInstance({ dataDir: tmpDir, allowUnverifiedScoring: true });
