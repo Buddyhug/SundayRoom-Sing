@@ -799,7 +799,13 @@
       if (targetColumn) {
         const youtubePanel = document.createElement('div');
         youtubePanel.innerHTML = youtubeSearchMarkup();
-        targetColumn.prepend(youtubePanel.firstElementChild);
+        const advancedImport = document.createElement('details');
+        advancedImport.className = 'panel section-gap';
+        const importSummary = document.createElement('summary');
+        importSummary.className = 'panel-header';
+        importSummary.textContent = 'Advanced local media import';
+        advancedImport.append(importSummary, youtubePanel.firstElementChild);
+        targetColumn.prepend(advancedImport);
       }
     }
     if (state.mode === 'host') {
@@ -926,7 +932,13 @@
     resetRangeButton.dataset.action = 'reset-soundcheck-range';
     resetRangeButton.textContent = 'Reset range snapshots';
     panel.querySelector('[data-action="measure-latency"]')?.after(resetRangeButton);
-    aside.appendChild(panel);
+    const advancedSoundcheck = document.createElement('details');
+    advancedSoundcheck.className = 'panel section-gap';
+    const soundcheckSummary = document.createElement('summary');
+    soundcheckSummary.className = 'panel-header';
+    soundcheckSummary.textContent = 'Advanced soundcheck & device diagnostics';
+    advancedSoundcheck.append(soundcheckSummary, panel);
+    aside.appendChild(advancedSoundcheck);
   }
 
   function getHostAudioEngine() {
