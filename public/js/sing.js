@@ -32,6 +32,7 @@
     guestJoinError: '',
     guestOpenDetails: new Set(),
     advancedToolsOpen: false,
+    lightCueStatus: '',
     genre: '',
     language: '',
     difficulty: '',
@@ -311,6 +312,13 @@
         }
         updateStageControls();
         updateStageClock();
+      }
+      if (message.type === 'LIGHT_CUE_DELIVERY' && state.mode === 'host') {
+        state.lightCueStatus = message.delivered === true
+          ? 'Local light bridge delivered the cue.'
+          : 'Local light bridge unavailable; the visual cue remains active.';
+        const status = screen.querySelector('[data-light-cue-status]');
+        if (status) status.textContent = state.lightCueStatus;
       }
       if (message.type === 'PHONE_MIC_STATE' && state.mode === 'host') {
         state.remoteMic = message.active ? message : null;
@@ -891,7 +899,8 @@
     const note = webhookConfigured
       ? 'Visual cues synchronize the Host Stage and Guest Remote. An optional host-configured local webhook is also receiving cue changes; credentials stay server-side.'
       : 'Visual cue only in this build. It synchronizes the Host Stage and Guest Remote; no smart-home hardware or credentials are connected.';
-    return `<section class="panel section-gap" data-light-cue-panel><div class="panel-header"><div><div class="eyebrow">Milestone 7 · local cue bridge</div><h2>Stage light cue</h2></div><span class="pill">${escapeHtml(activeCue)}</span></div><div class="light-cue-note">${escapeHtml(note)}</div><div class="stage-controls">${cues.map(([cue, label]) => `<button class="${cue === activeCue ? 'primary-button' : 'ghost-button'}" data-action="set-light-cue" data-light-cue="${cue}" type="button">${label}</button>`).join('')}</div></section>`;
+    const deliveryStatus = webhookConfigured ? `<div class="small-note section-gap" data-light-cue-status role="status" aria-live="polite">${escapeHtml(state.lightCueStatus || 'Waiting for bridge delivery.')}</div>` : '';
+    return `<section class="panel section-gap" data-light-cue-panel><div class="panel-header"><div><div class="eyebrow">Milestone 7 · local cue bridge</div><h2>Stage light cue</h2></div><span class="pill">${escapeHtml(activeCue)}</span></div><div class="light-cue-note">${escapeHtml(note)}</div>${deliveryStatus}<div class="stage-controls">${cues.map(([cue, label]) => `<button class="${cue === activeCue ? 'primary-button' : 'ghost-button'}" data-action="set-light-cue" data-light-cue="${cue}" type="button">${label}</button>`).join('')}</div></section>`;
   }
 
   function advancedHostToolsMarkup() {

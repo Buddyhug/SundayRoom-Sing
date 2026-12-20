@@ -1074,6 +1074,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(guestHtml, /id="queue-partner-picker"/);
   assert.match(guestJs, /queue-partner-picker/);
   assert.match(singJs, /set-light-cue/);
+  assert.match(singJs, /data-light-cue-status/);
+  assert.match(singJs, /Local light bridge unavailable; the visual cue remains active/);
   assert.match(serverSource, /VALID_LIGHT_CUES/);
   assert.match(singJs, /duetFitForSong/);
   assert.match(singJs, /set-light-cue/);

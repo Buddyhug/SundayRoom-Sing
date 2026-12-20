@@ -5,7 +5,7 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest feature commit: `74d13ee` (`Sync runtime protocol contract`)
+- Latest feature commit: pending (`Show light bridge delivery status`)
 
 ## Current State
 
@@ -51,6 +51,11 @@ Android acceptance documentation now uses PowerShell variables for device serial
 
 - `types/protocol.d.ts` now covers the runtime light-cue enum and `SET_LIGHT_CUE`, Music Trivia category, Gift/duet fields, `RoomSettings.lightCue`, health metadata, and the safe `smartHomeLightWebhookConfigured` capability flag.
 - Static regression assertions prevent future native clients from silently drifting from the live WebSocket and capability contracts.
+
+## Light Bridge Delivery Status Completed
+
+- Host Stage now reports whether the optional light webhook delivered the cue or failed while leaving the synchronized visual cue active.
+- Guests still receive only the room cue state and never see the webhook URL, token, or adapter diagnostics.
 
 ## Local Light Cue Bridge Completed
 
