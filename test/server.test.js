@@ -1065,6 +1065,10 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(singJs, /data-action="trivia-answer"/);
   assert.match(singJs, /TRIVIA_RESULT/);
   assert.match(singJs, /duetFitForSong/);
+  assert.match(singJs, /guest-duet-partner-picker/);
+  assert.match(singJs, /Invite a singer currently in the room/);
+  assert.match(guestHtml, /id="queue-partner-picker"/);
+  assert.match(guestJs, /queue-partner-picker/);
   assert.match(singJs, /set-light-cue/);
   assert.match(serverSource, /VALID_LIGHT_CUES/);
   assert.match(singJs, /duetFitForSong/);

@@ -210,6 +210,13 @@ test('mobile guests recover from an invalid code and follow requests from search
     await legacy.getByRole('searchbox', { name: 'Find a song' }).waitFor();
     await legacy.getByRole('button', { name: 'Duet picks', exact: true }).click();
     await legacy.locator('.duet-fit-badge').first().waitFor();
+    await guest.getByRole('button', { name: 'Songs', exact: true }).click();
+    await guest.locator('summary').filter({ hasText: 'Request options' }).click();
+    await guest.getByLabel('Choose a current duet partner').selectOption({ label: 'TV Guest' });
+    assert.equal(await guest.locator('#guest-duet-partner').inputValue(), 'TV Guest');
+    await legacy.locator('details.guest-request-options summary').click();
+    await legacy.getByLabel('Choose a current duet partner').selectOption({ label: 'Mobile Singer' });
+    assert.equal(await legacy.getByLabel('Custom duet partner name').inputValue(), 'Mobile Singer');
 
     for (const page of [guest, legacy]) {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth));

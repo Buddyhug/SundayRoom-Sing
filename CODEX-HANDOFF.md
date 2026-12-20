@@ -5,11 +5,11 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest feature commit: `f7c5f09` (`Add optional smart-home light cue webhook`)
+- Latest feature commit: pending (`Add online duet partner picker`)
 
 ## Current State
 
-The local-first karaoke app includes a Host Stage, Guest Remote, Android phone and Android TV clients, Apple client scaffolds, local media playback, synchronized lyrics, QR joining, signed room sessions, queue approval, Christmas Gift Mode, honest unscored behavior, optional Encore gameplay, transparent Guest Remote Duet picks, shared-route Finish the Lyrics, Party Trivia, and Music Trivia, shared Gift Night preflight, Cozy mode controls, a shared song wrap-up handoff, explicit Android saved-session resume, a local reconnect snapshot, and a private Gift Night opening countdown.
+The local-first karaoke app includes a Host Stage, Guest Remote, Android phone and Android TV clients, Apple client scaffolds, local media playback, synchronized lyrics, QR joining, signed room sessions, queue approval, Christmas Gift Mode, honest unscored behavior, optional Encore gameplay, transparent Guest Remote Duet picks with online partner selection, shared-route Finish the Lyrics, Party Trivia, and Music Trivia, shared Gift Night preflight, Cozy mode controls, a shared song wrap-up handoff, explicit Android saved-session resume, a local reconnect snapshot, and a private Gift Night opening countdown.
 
 The active `/sing.html` route now keeps Host Stage as the only playback authority, shows Cozy status on Guest Remote, emits a wrap-up when the host ends a song, labels unverified results as `Unscored` / `Crowd hype`, preserves dedications, and presents a dismissible next-singer handoff card.
 
@@ -40,6 +40,12 @@ Android acceptance documentation now uses PowerShell variables for device serial
 - Each duet-ready track shows `Duet-ready`, `Strong range fit`, `Good range fit`, or `Stretch range` guidance when the guest has at least three locally observed vocal-range samples.
 - The fit is derived in the browser from public pitch targets and the saved observed range; it never claims scoring, Vocal Twin matching, or a validated vocal assessment.
 - The active `/sing.html` Guest Remote now shows the same guidance on duet-ready song cards, while Host Stage cards remain unchanged.
+
+## Duet Partner Picker Completed
+
+- Both Guest Remote surfaces now list currently online room singers as optional duet partners.
+- The shared `/sing.html` picker lives inside the existing Request options disclosure; the legacy `/guest.html` picker lives beside the existing custom partner field.
+- Custom names remain supported, and both surfaces continue sending the existing bounded `partnerName` field without introducing automatic assignment or scoring claims.
 
 ## Local Light Cue Bridge Completed
 
@@ -75,7 +81,7 @@ Android acceptance documentation now uses PowerShell variables for device serial
 
 ## Verification
 
-`npm test` passes `38/38` server tests and Docker Compose validation. Browser coverage passes all `7/7` tests when run in bounded files (`5/5` guest links, playback, and recap reset); the aggregate command can exceed the 124-second shell window because those tests run sequentially. The Gift browser flow covers private duet planning, per-song dedication cards, stage reveal, and opening countdown. `npm run native:contract` passes all six client contract checks. `npm run android:build` and `npm run androidtv:build` both pass; `node scripts/check-native-artifacts.mjs` validates both APKs, including the new Android request form. `npm run release:preflight -- http://localhost:3100` passes against the current SundayRoom process.
+`npm test` passes `39/39` server tests and Docker Compose validation. Browser coverage passes all `7/7` tests, including the shared and legacy online duet partner picker flow; the aggregate command can exceed the 124-second shell window because those tests run sequentially, so the explicit-origin case was also rerun successfully in isolation after one transient timeout. The Gift browser flow covers private duet planning, per-song dedication cards, stage reveal, and opening countdown. `npm run native:contract` passes all six client contract checks. `npm run android:build` and `npm run androidtv:build` both pass; `node scripts/check-native-artifacts.mjs` validates both APKs, including the new Android request form. `npm run release:preflight -- http://localhost:3100` passes against the current SundayRoom process.
 
 Roadmap checkpoint currently reports:
 

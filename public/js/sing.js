@@ -1163,9 +1163,6 @@
     if (state.mode !== 'guest') return;
     const fields = screen.querySelector('.guest-request-fields');
     if (!fields) return;
-    const label = document.createElement('label');
-    label.className = 'field-label';
-    label.textContent = 'Duet partner (optional)';
     const input = document.createElement('input');
     input.type = 'text';
     input.id = 'guest-duet-partner';
@@ -1173,7 +1170,33 @@
     input.placeholder = 'Leave blank for a crowd partner';
     input.value = state.partnerName;
     input.dataset.duetPartner = 'true';
+    const label = document.createElement('label');
+    label.className = 'field-label';
+    label.textContent = 'Duet partner (optional)';
     label.appendChild(input);
+
+    const myGuestId = state.profile?.guestId || localStorage.getItem(`${storageKey}guest.id`) || '';
+    const onlineGuests = Object.values(state.room?.guests || {})
+      .filter((guest) => guest?.online === true && guest.guestId && guest.guestId !== myGuestId && guest.name)
+      .sort((left, right) => String(left.name).localeCompare(String(right.name)))
+      .slice(0, 24);
+    if (onlineGuests.length) {
+      const pickerLabel = document.createElement('label');
+      pickerLabel.className = 'field-label';
+      pickerLabel.textContent = 'Invite a singer currently in the room';
+      const picker = document.createElement('select');
+      picker.id = 'guest-duet-partner-picker';
+      picker.setAttribute('aria-label', 'Choose a current duet partner');
+      picker.innerHTML = `<option value="">Choose a current singer…</option>${onlineGuests.map((guest) => `<option value="${escapeHtml(guest.name)}" ${guest.name === state.partnerName ? 'selected' : ''}>${escapeHtml(guest.name)}</option>`).join('')}`;
+      picker.addEventListener('change', () => {
+        if (!picker.value) return;
+        input.value = picker.value;
+        state.partnerName = picker.value.slice(0, 32);
+        localStorage.setItem(`${storageKey}guest.partner`, state.partnerName);
+      });
+      pickerLabel.appendChild(picker);
+      fields.appendChild(pickerLabel);
+    }
     fields.appendChild(label);
   }
 

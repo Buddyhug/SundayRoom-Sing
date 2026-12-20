@@ -218,6 +218,18 @@
       els.hdrNowPlaying.textContent = 'Stage open — queue the next song!';
     }
 
+    const partnerPicker = document.getElementById('queue-partner-picker');
+    const partnerInput = document.getElementById('queue-partner-input');
+    if (partnerPicker && partnerInput) {
+      const currentPartner = partnerInput.value.trim();
+      const onlineGuests = Object.values(roomState.guests || {})
+        .filter((guest) => guest?.online === true && guest.guestId && guest.guestId !== guestId && guest.name)
+        .sort((left, right) => String(left.name).localeCompare(String(right.name)))
+        .slice(0, 24);
+      partnerPicker.innerHTML = `<option value="">Choose a singer currently in the room…</option>${onlineGuests.map((guest) => `<option value="${escapeHtml(guest.name)}">${escapeHtml(guest.name)}</option>`).join('')}`;
+      partnerPicker.value = onlineGuests.some((guest) => guest.name === currentPartner) ? currentPartner : '';
+    }
+
     // Blind Audition chair button visibility
     const cozyMode = roomState.settings?.cozyMode === true;
     els.cozyBanner?.classList.toggle('hidden', !cozyMode);
@@ -738,6 +750,11 @@
   document.getElementById('btn-vote-b').addEventListener('click', () => {
     sendWs({ type: 'BATTLE_VOTE', team: 'B' });
     toast('Voted for Team B (+5 pts)!');
+  });
+
+  document.getElementById('queue-partner-picker')?.addEventListener('change', (event) => {
+    const input = document.getElementById('queue-partner-input');
+    if (input && event.currentTarget.value) input.value = event.currentTarget.value;
   });
 
   els.lyricChallengeChoices?.addEventListener('click', (event) => {

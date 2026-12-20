@@ -352,7 +352,8 @@
               <option value="duet">Duet (A/B)</option>
               <option value="multi">Group / Multi</option>
             </select>
-            <input type="text" id="queue-partner-input" placeholder="Partner (optional)" />
+            <select id="queue-partner-picker" aria-label="Choose a current duet partner"><option value="">Choose a singer currently in the room…</option></select>
+            <input type="text" id="queue-partner-input" placeholder="Custom partner name (optional)" aria-label="Custom duet partner name" />
           </div>
           <div class="mt-sm">
             <input type="text" id="queue-dedication-input" maxlength="100" placeholder="Add a song dedication (optional)" />
