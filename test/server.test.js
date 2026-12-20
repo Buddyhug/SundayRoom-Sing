@@ -831,6 +831,9 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(singJs, /data-action="dismiss-wrapup"/);
   assert.match(singJs, /Crowd hype \/ unscored/);
   assert.match(singJs, /type: 'SONG_WRAPUP'/);
+  assert.match(singJs, /Optional party tools &amp; device diagnostics/);
+  assert.match(singJs, /Advanced timing &amp; output/);
+  assert.match(singJs, /Host-approved imports/);
   assert.match(serverSource, /Enable Gift Mode before planning a private setlist/);
   assert.match(serverSource, /Set up Gift Mode before revealing its setlist/);
   assert.match(serverSource, /honoreeName: room\?\.gift\?\.revealed/);

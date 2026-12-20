@@ -252,6 +252,11 @@ select option { background: var(--surface); color: var(--ink); }
 .shared-wrapup-grid div { border: 1px solid var(--edge); border-radius: 12px; padding: 12px; }
 .shared-wrapup-grid strong, .shared-wrapup-grid small { display: block; }
 .shared-wrapup-grid small { color: var(--muted); margin-top: 4px; }
+.advanced-stage-tools { margin-top: 16px; }
+.advanced-stage-tools summary, .advanced-host-tools > summary { color: var(--muted); cursor: pointer; font-weight: 700; list-style-position: inside; }
+.advanced-stage-tools[open] summary { margin-bottom: 16px; }
+.advanced-host-tools-body > .panel:first-child { margin-top: 18px; }
+.advanced-host-tools-body > .panel + .panel { margin-top: 18px; }
 .sing-guest .guest-stage {
   background: radial-gradient(ellipse at 100% 0, #402759, transparent 74%), #21172f;
   padding: 20px 22px;
