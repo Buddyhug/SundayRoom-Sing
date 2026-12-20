@@ -5,7 +5,7 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest feature commit: `95cce93` (`Add manual lyric import review`)
+- Latest feature commit: `0506940` (`Expand host authorization regression coverage`)
 
 ## Current State
 
