@@ -47,7 +47,7 @@ try {
   const pages = [
     ['/', 'SundayRoom'],
     ['/sing.html', 'SundayRoom'],
-    ['/host.html', 'SundayRoom'],
+    ['/host.html', 'TV Host Stage'],
     ['/guest.html', 'SundayRoom'],
     ['/music.html', 'Music Server'],
     ['/recap.html', 'Party Recap']
