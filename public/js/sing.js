@@ -66,6 +66,7 @@
   const toast = document.getElementById('toast');
   const recoveryPanel = document.getElementById('connection-recovery');
   const recoveryMessage = document.getElementById('connection-recovery-message');
+  const recoverySnapshot = document.getElementById('connection-recovery-snapshot');
   let toastTimer = null;
   let syncTestContext = null;
   let connectionAttempt = 0;
@@ -153,11 +154,24 @@
     connectionBadge.innerHTML = `<span class="status-dot"></span><span>${escapeHtml(label)}</span>`;
     const offline = status === 'offline';
     recoveryPanel?.classList.toggle('hidden', !offline);
+    updateRecoverySnapshot();
     if (offline && recoveryMessage) {
       recoveryMessage.textContent = state.mode === 'host'
         ? 'Start node server.js on this computer, then retry. Your host room will be recreated or restored from local storage.'
         : 'Ask the host to start SundayRoom on the same network, then retry. Your room code and reconnect details are preserved.';
     }
+  }
+
+  function updateRecoverySnapshot() {
+    if (!recoverySnapshot) return;
+    const roomCode = state.room?.code || state.code;
+    const nowPlaying = state.room?.nowPlaying;
+    const stage = nowPlaying?.title
+      ? `Last stage: ${nowPlaying.title}${nowPlaying.singerName ? ` · ${nowPlaying.singerName}` : ''}`
+      : '';
+    const details = [roomCode ? `Room ${roomCode}` : '', stage].filter(Boolean);
+    recoverySnapshot.textContent = details.length ? `Saved snapshot · ${details.join(' · ')}` : '';
+    recoverySnapshot.classList.toggle('hidden', !details.length);
   }
 
   function showToast(message) {

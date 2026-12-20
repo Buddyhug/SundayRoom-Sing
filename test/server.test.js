@@ -927,8 +927,11 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(singJs, /Advanced soundcheck & device diagnostics/);
   assert.match(singHtml, /id="connection-recovery"/);
   assert.match(singHtml, /id="btn-retry-connection"/);
+  assert.match(singHtml, /id="connection-recovery-snapshot"/);
   assert.match(singHtml, /Karaoke Server is offline/);
   assert.match(singJs, /recoveryPanel/);
+  assert.match(singJs, /updateRecoverySnapshot/);
+  assert.match(singJs, /Saved snapshot/);
   assert.match(singJs, /hostGiftMarkup/);
   assert.match(singJs, /REVEAL_GIFT_QUEUE/);
   assert.match(singJs, /Private preview for/);

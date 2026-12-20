@@ -49,6 +49,7 @@ body {
 }
 
 .connection-recovery-card h1 { margin: 8px 0 12px; }
+.recovery-snapshot { border: 1px solid var(--border, #26304a); border-radius: 12px; margin: 18px 0 0; padding: 12px 14px; }
 .connection-recovery-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 button, input, select { font: inherit; }
 button { cursor: pointer; }
