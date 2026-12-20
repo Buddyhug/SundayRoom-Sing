@@ -22,6 +22,8 @@
   let triviaExpiryTimer = null;
   let giftCountdownTimer = null;
   let reconnectTimer = null;
+  let reconnectAttempts = 0;
+  const maxReconnectAttempts = 5;
 
   let guestId = localStorage.getItem('karaoke_guest_id');
   if (!guestId) {
@@ -159,7 +161,8 @@
   }
 
   function scheduleReconnect() {
-    if (reconnectTimer || !currentCode || !profile.displayName) return;
+    if (reconnectTimer || reconnectAttempts >= maxReconnectAttempts || !currentCode || !profile.displayName) return;
+    reconnectAttempts += 1;
     reconnectTimer = setTimeout(() => {
       reconnectTimer = null;
       connectAndJoin(currentCode, profile.displayName);
@@ -462,6 +465,7 @@
         roomState = msg.room;
         if (Array.isArray(msg.catalog)) catalog = msg.catalog;
         if (Array.isArray(msg.library)) localLibrary = msg.library;
+        reconnectAttempts = 0;
         hideRecovery();
         els.joinScreen.classList.add('hidden');
         els.remoteScreen.classList.remove('hidden');
@@ -538,6 +542,9 @@
       if (!els.remoteScreen.classList.contains('hidden') || roomState) {
         showRecovery();
         scheduleReconnect();
+        if (reconnectAttempts >= maxReconnectAttempts) {
+          showRecovery('SundayRoom is still offline. Keep the host server running and use Retry connection when it is ready.');
+        }
       } else {
         els.joinError.textContent = 'Karaoke Server is offline or unreachable. Check the host computer and try again.';
         els.joinError.classList.remove('hidden');
@@ -566,6 +573,7 @@
       clearTimeout(reconnectTimer);
       reconnectTimer = null;
     }
+    reconnectAttempts = 0;
     connectAndJoin(currentCode, profile.displayName);
   });
 
