@@ -312,7 +312,9 @@ public final class MainActivity extends Activity implements RoomStageClient.List
 
     private void syncMediaPlayerClock() {
         if (mediaPlayer == null || !playerPrepared) return;
-        int target = (int) Math.max(0, snapshot.positionSec * 1000);
+        double position = snapshot.positionSec;
+        if (snapshot.isPlaying && snapshot.updatedAt > 0) position += Math.max(0, System.currentTimeMillis() - snapshot.updatedAt) / 1000.0;
+        int target = (int) Math.max(0, position * 1000);
         if (Math.abs(mediaPlayer.getCurrentPosition() - target) > 1200) mediaPlayer.seekTo(target);
         if (snapshot.isPlaying && !mediaPlayer.isPlaying()) mediaPlayer.start();
         if (!snapshot.isPlaying && mediaPlayer.isPlaying()) mediaPlayer.pause();
@@ -399,6 +401,7 @@ public final class MainActivity extends Activity implements RoomStageClient.List
         stageNextLyric.setText(nextLyric);
         stageClock.setText(String.format(Locale.US, "Room %s · %s · %.1fs · %s", snapshot.roomCode, snapshot.isPlaying ? "Playback live" : "Paused", position, connectionStatus));
         stageClock.setContentDescription("Playback and connection state: " + stageClock.getText());
+        syncMediaPlayerClock();
     }
 
     @Override

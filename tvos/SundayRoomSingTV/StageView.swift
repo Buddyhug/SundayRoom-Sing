@@ -143,7 +143,10 @@ struct StageView: View {
 
     private var nextLyric: String {
         guard let current = client.nowPlaying else { return "" }
-        let position = client.playback.positionSec
+        let calculatedPosition = client.playback.positionSec + (client.playback.isPlaying ? max(0, Date().timeIntervalSince1970 * 1000 - client.playback.updatedAt) / 1000 : 0)
+        let position = current.isLocalMedia == true && player.currentTime().seconds.isFinite
+            ? player.currentTime().seconds
+            : calculatedPosition
         return current.lines?.first(where: { $0.time > position + 0.25 })?.text.map { "Next: \($0)" } ?? "Next lyric will appear here"
     }
 }
