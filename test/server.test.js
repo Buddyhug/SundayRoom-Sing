@@ -744,6 +744,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(hostHtml, /Gift Mode saved and previewed privately/);
   assert.match(hostHtml, /btn-favorite-moment/);
   assert.match(hostJs, /outputPreflightTested === true/);
+  assert.match(hostJs, /function getPreflightChecks\(\)/);
+  assert.match(hostJs, /Finish preflight first/);
   assert.match(hostJs, /giftState\.enabled === true && giftState\.revealed === false && giftPreviewed/);
   assert.match(hostJs, /if \(beat >= total\)/);
   assert.match(hostJs, /renderGiftQueue\(\);\s*updatePreflightChecklist\(\);/);

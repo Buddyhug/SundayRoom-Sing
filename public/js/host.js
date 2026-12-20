@@ -572,20 +572,31 @@
     }
   }
 
-  function updatePreflightChecklist() {
-    const checks = {
+  const PREFLIGHT_LABELS = Object.freeze({
+    media: 'Authorized local track ready',
+    mic: 'Microphone selected and tested',
+    output: 'Speaker / HDMI output tested',
+    qr: 'Guest QR room link visible',
+    gift: 'Gift Mode saved and previewed privately'
+  });
+
+  function getPreflightChecks() {
+    return {
       media: localLibrary.length > 0,
       mic: audio.micActive === true,
       output: outputPreflightTested === true,
       qr: Boolean(roomState?.code),
       gift: giftState.enabled === true && giftState.revealed === false && giftPreviewed
     };
+  }
+
+  function updatePreflightChecklist() {
+    const checks = getPreflightChecks();
     let complete = 0;
     Object.entries(checks).forEach(([key, passed]) => {
       const item = document.querySelector(`[data-preflight="${key}"]`);
       if (!item) return;
-      const label = item.textContent.slice(2);
-      item.textContent = `${passed ? '✓' : '○'} ${label}`;
+      item.textContent = `${passed ? '✓' : '○'} ${PREFLIGHT_LABELS[key]}`;
       item.style.color = passed ? 'var(--teal)' : '';
       if (passed) complete += 1;
     });
@@ -2201,6 +2212,13 @@
     if (confirm('Reveal and queue the private Our Songs setlist for guests?')) sendWs({ type: 'REVEAL_GIFT_QUEUE' });
   });
   document.getElementById('btn-start-christmas').addEventListener('click', () => {
+    const checks = getPreflightChecks();
+    const missing = Object.keys(checks).filter((key) => !checks[key]).map((key) => PREFLIGHT_LABELS[key]);
+    if (missing.length > 0) {
+      toast(`Finish preflight first: ${missing.join(' · ')}`);
+      updatePreflightChecklist();
+      return;
+    }
     sendWs({ type: 'SET_VIBE', vibe: 'christmas' });
     sendWs({ type: 'TOGGLE_COZY_MODE', enabled: true });
     sendWs({ type: 'TOGGLE_APPROVAL', enabled: true });
