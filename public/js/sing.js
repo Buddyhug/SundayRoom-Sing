@@ -733,7 +733,8 @@
     const measured = wrapup.scoringStatus === 'measured' && Number.isFinite(Number(wrapup.score));
     const scoreLabel = measured ? `${Number(wrapup.score)} / 100` : 'Unscored';
     const scoreNote = measured ? 'Measured vocal result' : 'Crowd hype / unscored';
-    const next = state.room?.queue?.[0];
+    const current = state.room?.nowPlaying;
+    const next = current && current.queueId !== wrapup.queueId ? current : state.room?.queue?.[0];
     const nextMarkup = next
       ? `Next up: <strong>${escapeHtml(next.title || 'Untitled')}</strong> · ${escapeHtml(next.singerName || 'Singer')}`
       : 'Queue is clear — the next singer can choose a song.';

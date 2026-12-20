@@ -112,11 +112,13 @@ test('guests follow the Host Stage WAV clock and lyrics through pause, seek, and
     await host.getByRole('button', { name: 'Play local track' }).click();
     await guestStage.getByText('Host Stage is playing.', { exact: true }).waitFor();
     await guestStage.getByText('0:11 / 0:30', { exact: true }).waitFor();
+    await guest.getByRole('button', { name: 'Request local track', exact: true }).click();
     await host.getByRole('button', { name: 'End song', exact: true }).click();
     const wrapup = guest.getByRole('status', { name: 'Song wrap-up' });
     await wrapup.waitFor();
     await wrapup.getByText('Unscored', { exact: true }).waitFor();
-    await wrapup.getByText('Queue is clear', { exact: false }).waitFor();
+    await wrapup.getByText('Next up:', { exact: false }).waitFor();
+    await wrapup.getByRole('heading', { name: 'Playback Fixture', exact: true }).waitFor();
     await wrapup.getByRole('button', { name: 'Dismiss wrap-up', exact: true }).click();
     await wrapup.waitFor({ state: 'hidden' });
     assert.deepEqual(errors, []);
