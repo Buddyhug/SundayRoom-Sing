@@ -18,6 +18,7 @@
   let activeTrivia = null;
   let triviaAnsweredRoundId = '';
   let triviaResultText = '';
+  let triviaExpiryTimer = null;
 
   let guestId = localStorage.getItem('karaoke_guest_id');
   if (!guestId) {
@@ -262,6 +263,10 @@
 
   function renderTrivia(challenge) {
     if (!els.triviaPanel || !els.triviaChoices) return;
+    if (triviaExpiryTimer) {
+      clearTimeout(triviaExpiryTimer);
+      triviaExpiryTimer = null;
+    }
     activeTrivia = challenge || null;
     if (!challenge) {
       els.triviaPanel.classList.add('hidden');
@@ -271,12 +276,21 @@
     els.triviaQuestion.textContent = challenge.question || 'Choose an answer.';
     els.triviaCount.textContent = `${challenge.answeredCount || 0} answered`;
     const answered = triviaAnsweredRoundId === challenge.roundId;
-    els.triviaStatus.textContent = answered
-      ? triviaResultText || 'Answer submitted.'
-      : 'Choose one answer before the host ends the round.';
+    const remainingMs = Number(challenge.endsAt || 0) - Date.now();
+    const expired = remainingMs <= 0;
+    els.triviaStatus.textContent = expired
+      ? 'Round expired — waiting for the host to reveal the answer.'
+      : answered
+        ? triviaResultText || 'Answer submitted.'
+        : 'Choose one answer before the host ends the round.';
     els.triviaChoices.innerHTML = (challenge.choices || []).map((choice, index) => `
-      <button type="button" class="btn btn-sm" data-trivia-choice="${index}" ${answered ? 'disabled' : ''} style="display:block;width:100%;text-align:left;margin-top:6px;">${escapeHtml(choice)}</button>
+      <button type="button" class="btn btn-sm" data-trivia-choice="${index}" ${answered || expired ? 'disabled' : ''} style="display:block;width:100%;text-align:left;margin-top:6px;">${escapeHtml(choice)}</button>
     `).join('');
+    if (!expired) {
+      triviaExpiryTimer = setTimeout(() => {
+        if (activeTrivia?.roundId === challenge.roundId) renderTrivia(activeTrivia);
+      }, Math.min(remainingMs + 50, 2147483647));
+    }
   }
 
   function renderProfileForm() {

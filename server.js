@@ -3316,7 +3316,10 @@ function createServerInstance(options = {}) {
             const swapIndex = crypto.randomInt(0, index + 1);
             [choices[index], choices[swapIndex]] = [choices[swapIndex], choices[index]];
           }
-          const durationSec = Math.max(10, Math.min(60, Number(msg.durationSec || 20)));
+          const requestedDuration = Number(msg.durationSec);
+          const durationSec = Number.isFinite(requestedDuration)
+            ? Math.max(10, Math.min(60, requestedDuration))
+            : 20;
           room.lyricChallenge = {
             roundId: `lc_${crypto.randomBytes(6).toString('hex')}`,
             sourceTitle: sanitizeText(source.title, 160),

@@ -429,9 +429,31 @@ test('End-to-end REST API, WebSocket room lifecycle, cooldowns, and JSON persist
       choiceIndex: triviaAnswerIndex
     }));
     assert.equal((await triviaResultP).correct, true);
+    const duplicateTriviaP = waitForMessage(guestWs, (m) => m.type === 'ERROR' && /already answered/i.test(m.message));
+    guestWs.send(JSON.stringify({
+      type: 'SUBMIT_TRIVIA_ANSWER',
+      roundId: triviaRound.challenge.roundId,
+      choiceIndex: triviaAnswerIndex
+    }));
+    await duplicateTriviaP;
     const triviaEndP = waitForMessage(hostWs, (m) => m.type === 'TRIVIA_ENDED');
     hostWs.send(JSON.stringify({ type: 'END_TRIVIA_ROUND' }));
     assert.ok((await triviaEndP).correctChoice);
+
+    const expiredTriviaStartP = waitForMessage(hostWs, (m) => m.type === 'TRIVIA_STARTED');
+    hostWs.send(JSON.stringify({ type: 'START_TRIVIA_ROUND', questionIndex: 1, durationSec: 10 }));
+    const expiredTriviaRound = await expiredTriviaStartP;
+    inst.state.rooms.get('GOLD').triviaChallenge.endsAt = Date.now() - 1;
+    const expiredTriviaP = waitForMessage(guestWs, (m) => m.type === 'ERROR' && /round has ended/i.test(m.message));
+    guestWs.send(JSON.stringify({
+      type: 'SUBMIT_TRIVIA_ANSWER',
+      roundId: expiredTriviaRound.challenge.roundId,
+      choiceIndex: 0
+    }));
+    await expiredTriviaP;
+    const expiredTriviaEndP = waitForMessage(hostWs, (m) => m.type === 'TRIVIA_ENDED');
+    hostWs.send(JSON.stringify({ type: 'END_TRIVIA_ROUND' }));
+    await expiredTriviaEndP;
 
     // 6. Mad Libs + Hot Potato + Blind Audition + Wrap-Up
     const madlibP = waitForMessage(hostWs, (m) => m.type === 'ROOM_STATE' && m.room.madLibs.length === 1);
