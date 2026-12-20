@@ -5,7 +5,7 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest feature commit: `6b5c3e3` (`Guard native phone actions until room ready`)
+- Latest feature commit: `56990c5` (`Make Road Trip shell available offline`)
 
 ## Current State
 
