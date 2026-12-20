@@ -6,6 +6,8 @@ export type RoomVibe = 'gold' | 'club' | 'lounge' | 'arena' | 'retro' | 'neon-su
 export type McStyle = 'toast' | 'roast' | 'hype';
 export type PerformanceMode = 'single' | 'duet' | 'multi';
 export type DuetPart = 'A' | 'B' | 'ALL';
+export type LightCue = 'off' | 'warm' | 'party' | 'spotlight' | 'cozy';
+export type TriviaCategory = 'party' | 'music';
 export type ScoringStatus = 'unscored' | 'unscored-cozy' | 'legacy-unverified' | 'measured';
 
 export type ClientMessageType =
@@ -26,6 +28,7 @@ export type ClientMessageType =
   | 'SONG_WRAPUP'
   | 'REACTION_BURST'
   | 'SET_VIBE'
+  | 'SET_LIGHT_CUE'
   | 'TOGGLE_APPROVAL'
   | 'APPROVE_SONG'
   | 'REJECT_SONG'
@@ -105,6 +108,7 @@ export type ClientMessage =
   | (ClientMessageBase & { type: 'SONG_WRAPUP'; score?: number; hype?: number; pitchAccuracy?: number; pitchSamplesTotal?: number; pitchSamplesHit?: number; heatmap?: Array<number | null>; vocalTwin?: { name?: string; matchPct?: number } | null })
   | (ClientMessageBase & { type: 'REACTION_BURST'; emoji?: string; from?: string })
   | (ClientMessageBase & { type: 'SET_VIBE'; vibe: RoomVibe })
+  | (ClientMessageBase & { type: 'SET_LIGHT_CUE'; cue: LightCue })
   | (ClientMessageBase & { type: 'TOGGLE_APPROVAL'; enabled?: boolean })
   | (ClientMessageBase & { type: 'APPROVE_SONG'; queueId: string })
   | (ClientMessageBase & { type: 'REJECT_SONG'; queueId: string })
@@ -137,7 +141,7 @@ export type ClientMessage =
   | (ClientMessageBase & { type: 'START_LYRIC_CHALLENGE'; songId?: string; durationSec?: number })
   | (ClientMessageBase & { type: 'SUBMIT_LYRIC_ANSWER'; roundId: string; choiceIndex: number })
   | (ClientMessageBase & { type: 'END_LYRIC_CHALLENGE' })
-  | (ClientMessageBase & { type: 'START_TRIVIA_ROUND'; questionIndex?: number; durationSec?: number })
+  | (ClientMessageBase & { type: 'START_TRIVIA_ROUND'; questionIndex?: number; durationSec?: number; category?: TriviaCategory })
   | (ClientMessageBase & { type: 'SUBMIT_TRIVIA_ANSWER'; roundId: string; choiceIndex: number })
   | (ClientMessageBase & { type: 'END_TRIVIA_ROUND' });
 
@@ -243,6 +247,7 @@ export interface PerformanceWrapup {
   singerAvatar?: string;
   partnerName: string;
   mode: PerformanceMode;
+  dedication: string;
   score: number | null;
   hype: number;
   pitchAccuracy: number | null;
@@ -267,6 +272,7 @@ export interface RoomSettings {
   bilingual: boolean;
   crowdEventsEnabled: boolean;
   cozyMode: boolean;
+  lightCue: LightCue;
   encore: { enabled: boolean; difficulty: 'Easy' | 'Normal' | 'Expert'; tapMode: boolean };
 }
 
@@ -327,6 +333,7 @@ export interface LyricChallenge {
 
 export interface TriviaChallenge {
   roundId: string;
+  category: TriviaCategory;
   question: string;
   choices: string[];
   endsAt: number;
@@ -400,6 +407,11 @@ export interface HealthResponse {
   hostname: string;
   mdnsHost: string;
   roomCodes: string[];
+  guestOrigin?: string | null;
+  httpsPort?: number;
+  localLibraryCount?: number;
+  hallOfFameCount?: number;
+  ytDlpAvailable?: boolean;
 }
 
 export interface CapabilitiesResponse {
@@ -414,7 +426,9 @@ export interface CapabilitiesResponse {
     appleTVStage: boolean;
     experimentalMediaJobs: boolean;
     downloader: boolean;
+    downloaderAvailable: boolean;
     stemSeparation: boolean;
+    smartHomeLightWebhookConfigured: boolean;
     importedTrackPitchShift: boolean;
     validatedVocalTwin: boolean;
     rawAudioStorage: boolean;

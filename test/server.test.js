@@ -980,6 +980,10 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(singJs, /api\/capabilities/);
   assert.match(singJs, /Server capability contract unavailable/);
   assert.match(protocolDts, /export interface CapabilitiesResponse/);
+  assert.match(protocolDts, /export type LightCue = 'off' \| 'warm' \| 'party' \| 'spotlight' \| 'cozy'/);
+  assert.match(protocolDts, /type: 'SET_LIGHT_CUE'; cue: LightCue/);
+  assert.match(protocolDts, /category\?: TriviaCategory/);
+  assert.match(protocolDts, /smartHomeLightWebhookConfigured: boolean/);
   assert.match(singJs, /samplePitch\(\)/);
   assert.match(singJs, /data-soundcheck-mic1/);
   assert.match(singJs, /data-soundcheck-mic2/);

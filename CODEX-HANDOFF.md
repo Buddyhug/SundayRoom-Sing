@@ -5,7 +5,7 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest feature commit: `53f2b95` (`Add online duet partner picker`)
+- Latest feature commit: pending (`Sync runtime protocol contract`)
 
 ## Current State
 
@@ -46,6 +46,11 @@ Android acceptance documentation now uses PowerShell variables for device serial
 - Both Guest Remote surfaces now list currently online room singers as optional duet partners.
 - The shared `/sing.html` picker lives inside the existing Request options disclosure; the legacy `/guest.html` picker lives beside the existing custom partner field.
 - Custom names remain supported, and both surfaces continue sending the existing bounded `partnerName` field without introducing automatic assignment or scoring claims.
+
+## Runtime Protocol Contract Sync Completed
+
+- `types/protocol.d.ts` now covers the runtime light-cue enum and `SET_LIGHT_CUE`, Music Trivia category, Gift/duet fields, `RoomSettings.lightCue`, health metadata, and the safe `smartHomeLightWebhookConfigured` capability flag.
+- Static regression assertions prevent future native clients from silently drifting from the live WebSocket and capability contracts.
 
 ## Local Light Cue Bridge Completed
 
