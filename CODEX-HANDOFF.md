@@ -21,6 +21,8 @@ Downloader safety now rejects unapproved direct HTTP inputs and invalid modes be
 
 Host `.lrc` imports now require a local manual review before queueing. The browser performs a bounded summary of authorized lyric text, shows title/artist, timed-line count, enhanced-word timing presence, and sample lines, rejects files with no timed timestamps, and queues only after the host presses `Queue Reviewed Lyrics`; this is review-only and does not claim automatic alignment.
 
+The authorization regression now exercises guest attempts against playback, advance, vibe/light controls, queue approval/rejection, Cozy, Gift Mode, Encore, and trivia controls. The shared `HOST_ONLY_COMMANDS` gate remains the single server-side role check, and the test confirms every attempted mutation returns the host-only error before execution.
+
 The Android phone/tablet client’s native request form now supports optional duet mode, partner name, and per-song dedication fields. These are sent through the existing signed `QUEUE_SONG` contract; single-song requests remain the default.
 
 The server also rejects direct `ROLE_SWAP` requests while Christmas Cozy mode is active, matching the legacy Guest Remote UI and preventing stale or untrusted clients from bypassing the safety setting.

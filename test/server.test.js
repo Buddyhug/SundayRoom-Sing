@@ -2167,6 +2167,25 @@ test('Milestone-one sessions isolate rooms and reject guest privilege escalation
     const guestEncoreErrorP = waitForMessage(aliceWs, (m) => m.type === 'ERROR');
     aliceWs.send(JSON.stringify({ type: 'SET_ENCORE_SETTINGS', enabled: true, difficulty: 'Expert', tapMode: true }));
     assert.match((await guestEncoreErrorP).message, /host/i);
+
+    for (const action of [
+      { type: 'ADVANCE_SONG' },
+      { type: 'PLAYBACK_UPDATE', revision: 0, isPlaying: true, positionSec: 0 },
+      { type: 'SET_VIBE', vibe: 'club' },
+      { type: 'SET_LIGHT_CUE', cue: 'party' },
+      { type: 'TOGGLE_APPROVAL', enabled: true },
+      { type: 'APPROVE_SONG', queueId: 'not-owned' },
+      { type: 'REJECT_SONG', queueId: 'not-owned' },
+      { type: 'TOGGLE_COZY_MODE', enabled: true },
+      { type: 'SET_GIFT_MODE', enabled: true, honoreeName: 'Guest', honoreeAvatar: '🎁', welcome: 'Welcome', dedication: 'Tonight is yours', countdownSec: 0 },
+      { type: 'START_TRIVIA_ROUND', durationSec: 20 },
+      { type: 'END_TRIVIA_ROUND' }
+    ]) {
+      const deniedActionP = waitForMessage(aliceWs, (m) => m.type === 'ERROR' && /Only the host stage can perform this action/i.test(m.message));
+      aliceWs.send(JSON.stringify(action));
+      await deniedActionP;
+    }
+
     const encoreStateP = waitForMessage(hostWs, (m) => m.type === 'ROOM_STATE' && m.room.settings?.encore?.enabled === true);
     const guestEncoreStateP = waitForMessage(aliceWs, (m) => m.type === 'ROOM_STATE' && m.room.settings?.encore?.enabled === true);
     hostWs.send(JSON.stringify({ type: 'SET_ENCORE_SETTINGS', enabled: true, difficulty: 'Expert', tapMode: true }));
