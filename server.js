@@ -141,7 +141,7 @@ const WS_ACTION_FIELDS = Object.freeze({
   SET_ENCORE_SETTINGS: ['enabled', 'difficulty', 'tapMode'],
   SET_GIFT_MODE: ['enabled', 'honoreeName', 'honoreeAvatar', 'welcome', 'dedication', 'countdownSec'],
   REVEAL_GIFT: [],
-  ADD_GIFT_SONG: ['songId', 'libraryId'],
+  ADD_GIFT_SONG: ['songId', 'libraryId', 'partnerName', 'mode'],
   CLEAR_GIFT_QUEUE: [],
   REVEAL_GIFT_QUEUE: [],
   CROWD_EVENT: ['event', 'from', 'payload'],
@@ -1557,6 +1557,8 @@ function privateGiftState(room) {
         id: publicText(song.id, 80),
         title: publicText(song.title, 160),
         artist: publicText(song.artist, 120),
+        partnerName: publicText(song.partnerName, 64),
+        mode: ['single', 'duet'].includes(song.mode) ? song.mode : 'single',
         isLocalMedia: song.isLocalMedia === true
       }))
     }
@@ -3780,7 +3782,12 @@ function createServerInstance(options = {}) {
           const song = resolveSongInput(msg);
           if (!song || !song.id) return sendJson(ws, { type: 'ERROR', message: 'Choose a valid catalog or local-library song.' });
           if (room.gift.secretQueue.some((item) => item.id === song.id)) return sendJson(ws, { type: 'ERROR', message: 'That song is already in the private Gift setlist.' });
-          room.gift.secretQueue.push(song);
+          const mode = ['single', 'duet'].includes(msg.mode) ? msg.mode : 'single';
+          room.gift.secretQueue.push({
+            ...song,
+            mode,
+            partnerName: mode === 'duet' ? sanitizeText(msg.partnerName || '', 32) : ''
+          });
           persistRooms();
           sendJson(ws, privateGiftState(room));
           break;
@@ -3805,8 +3812,8 @@ function createServerInstance(options = {}) {
             guestId: 'gift-honoree',
             singerName,
              singerAvatar: normalizeGiftAvatar(room.gift.honoreeAvatar),
-            partnerName: '',
-            mode: 'single',
+            partnerName: song.mode === 'duet' ? sanitizeText(song.partnerName || '', 32) : '',
+            mode: ['single', 'duet'].includes(song.mode) ? song.mode : 'single',
             dedication: room.gift.dedication || 'A song chosen especially for you.',
             mystery: false,
             autoApproved: true,

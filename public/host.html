@@ -811,6 +811,11 @@
           </div>
           <div class="flex gap-xs mt-sm">
             <select id="gift-song-select" aria-label="Add a private gift song"></select>
+            <select id="gift-song-mode" aria-label="Gift song performance mode">
+              <option value="single">Solo for guest of honor</option>
+              <option value="duet">Sing with me / partner</option>
+            </select>
+            <input id="gift-song-partner" maxlength="32" placeholder="Duet partner (optional)" aria-label="Gift duet partner" />
             <button id="btn-add-gift-song" class="btn btn-sm" type="button">Add</button>
           </div>
           <div id="gift-secret-queue" class="mt-sm text-xs text-dim" aria-live="polite">No songs planned yet.</div>

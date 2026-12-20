@@ -122,7 +122,7 @@ export type ClientMessage =
   | (ClientMessageBase & { type: 'SET_ENCORE_SETTINGS'; enabled?: boolean; difficulty?: 'Easy' | 'Normal' | 'Expert'; tapMode?: boolean })
   | (ClientMessageBase & { type: 'SET_GIFT_MODE'; enabled?: boolean; honoreeName?: string; honoreeAvatar?: string; welcome?: string; dedication?: string; countdownSec?: 0 | 5 | 10 | 15 })
   | (ClientMessageBase & { type: 'REVEAL_GIFT' })
-  | (ClientMessageBase & { type: 'ADD_GIFT_SONG'; songId?: string; libraryId?: string })
+  | (ClientMessageBase & { type: 'ADD_GIFT_SONG'; songId?: string; libraryId?: string; partnerName?: string; mode?: 'single' | 'duet' })
   | (ClientMessageBase & { type: 'CLEAR_GIFT_QUEUE' })
   | (ClientMessageBase & { type: 'REVEAL_GIFT_QUEUE' })
   | (ClientMessageBase & { type: 'CROWD_EVENT'; event: CrowdEventType; from?: string; payload?: Record<string, unknown> | null })
