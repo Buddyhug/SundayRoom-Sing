@@ -853,8 +853,11 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(hostJs, /wrapup\.dedication/);
   assert.match(serverSource, /favoriteMoment/);
   assert.match(serverSource, /api\/recap\/:code\/reset/);
+  assert.match(serverSource, /api\/hall-of-fame/);
   assert.match(recapHtml, /Favorite moment/);
   assert.match(recapHtml, /btn-reset-recap/);
+  assert.match(hostHtml, /btn-reset-hall-of-fame/);
+  assert.match(hostJs, /resetHallOfFame/);
   assert.match(hostHtml, /15s Highlight · Stage \+ Audio/);
   assert.match(hostHtml, /id="recording-consent"/);
   assert.match(hostHtml, /id="btn-toggle-crowd"/);
@@ -1639,8 +1642,10 @@ test('Floating reactions, singer avatars, All-Time Hall of Fame, and downloader 
 
     const hostWs = new WebSocket(wsUrl);
     await new Promise((r) => hostWs.once('open', r));
+    const sessionP = waitForMessage(hostWs, (m) => m.type === 'SESSION' && m.role === 'host');
     const createdP = waitForMessage(hostWs, (m) => m.type === 'ROOM_STATE');
     hostWs.send(JSON.stringify({ type: 'HOST_CREATE_ROOM', code: 'FAME' }));
+    const hostSession = await sessionP;
     await createdP;
 
     // Guest joins with custom avatar & badge color
@@ -1682,6 +1687,17 @@ test('Floating reactions, singer avatars, All-Time Hall of Fame, and downloader 
     assert.equal(hof.entries[0].singerAvatar, '👑');
     assert.equal(hof.entries[0].score, 97);
     assert.ok(fs.existsSync(path.join(tmpDir, 'hall-of-fame.json')));
+
+    const deniedReset = await fetch(`${baseUrl}/api/hall-of-fame`, { method: 'DELETE' });
+    assert.equal(deniedReset.status, 401);
+    const reset = await fetch(`${baseUrl}/api/hall-of-fame`, {
+      method: 'DELETE',
+      headers: { 'X-SundayRoom-Session': hostSession.token }
+    });
+    assert.equal(reset.status, 200);
+    assert.deepEqual(await reset.json(), { reset: true, entries: 0 });
+    const clearedHof = await (await fetch(`${baseUrl}/api/hall-of-fame`)).json();
+    assert.deepEqual(clearedHof.entries, []);
 
     hostWs.close();
     guestWs.close();

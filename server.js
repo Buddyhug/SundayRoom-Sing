@@ -1834,6 +1834,17 @@ function createServerInstance(options = {}) {
     res.json({ version: VERSION, entries: state.hallOfFame });
   });
 
+  app.delete('/api/hall-of-fame', (req, res) => {
+    const session = sessions.verify(req.get('X-SundayRoom-Session') || '');
+    if (!session || session.role !== 'host' || !state.rooms.has(session.roomCode)) {
+      return res.status(401).json({ error: 'A valid host session is required to clear the Hall of Fame.' });
+    }
+    state.hallOfFame = [];
+    persistHallOfFame();
+    broadcastRoom(session.roomCode, { type: 'HALL_OF_FAME_RESET' });
+    res.json({ reset: true, entries: 0 });
+  });
+
   // REST: On-Demand yt-dlp Downloader
   app.get('/api/downloader/status', (req, res) => {
     res.json({ ...downloader.getStatus(), enabled: enableExperimentalFeatures });

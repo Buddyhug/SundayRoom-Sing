@@ -1375,6 +1375,24 @@
     } catch {}
   }
 
+  async function resetHallOfFame() {
+    if (!sessionToken) return toast('Reconnect the Host Stage before clearing Hall of Fame records.');
+    if (!confirm('Clear all-time Hall of Fame records for this SundayRoom server? This cannot be undone.')) return;
+    try {
+      const response = await fetch('/api/hall-of-fame', {
+        method: 'DELETE',
+        headers: { 'X-SundayRoom-Session': sessionToken }
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Hall of Fame reset failed');
+      toast('All-time Hall of Fame cleared.');
+      refreshHallOfFame();
+      refreshCrossRoomBattle();
+    } catch (err) {
+      toast(err.message);
+    }
+  }
+
   async function refreshCrossRoomBattle() {
     refreshHallOfFame();
     try {
@@ -2242,6 +2260,7 @@
     }
   });
   document.getElementById('btn-refresh-battle').addEventListener('click', refreshCrossRoomBattle);
+  document.getElementById('btn-reset-hall-of-fame').addEventListener('click', resetHallOfFame);
 
   // Concert Fullscreen & Wrap-Up Modal controls
   function toggleConcertMode() {
