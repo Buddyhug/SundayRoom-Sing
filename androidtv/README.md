@@ -38,6 +38,7 @@ The local-development manifest permits cleartext HTTP. Use the HTTPS host URL fo
 - Follows the Host Stage clock and labels itself read-only.
 - Uses the same signed stage-session reconnect behavior as the Apple TV starter.
 - Plays authorized local media IDs through Android `MediaPlayer`, while demo lyric fixtures remain metadata-only. The Host Stage remains the only playback writer.
+- Shows an explicit `LOCAL MEDIA · loading`, `LOCAL MEDIA · TV playback enabled`, or `MEDIA UNAVAILABLE · Host Stage continues` state when Android TV media preparation changes; a decode failure does not create a second playback authority.
 - LAN HTTP range streaming and TV audio output still require an end-to-end session on the private network; the APK build, installation, launch, and read-only stage screen are validated.
 - The checked-in Gradle wrapper downloads Gradle 9.9.4 on first use; Android SDK licenses and network access are still required.
 

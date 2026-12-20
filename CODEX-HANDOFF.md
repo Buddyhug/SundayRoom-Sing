@@ -33,6 +33,8 @@ The legacy Host Stage browser regression now queues a malformed authorized `.wav
 
 Road Trip Mode now has a local-first catalog recovery path. After a successful connection it caches only an allowlisted copy of built-in song metadata and lyric fields; it never persists authorized media or provider URLs. A temporary host outage shows `OFFLINE · using cached local catalog` with a Retry control, while a first-run offline visitor sees clear Host Stage guidance rather than a blank selector.
 
+The Android TV stage now reports `LOCAL MEDIA · loading`, `LOCAL MEDIA · TV playback enabled`, or `MEDIA UNAVAILABLE · Host Stage continues` instead of leaving a failed authorized track labeled playable. A failed media ID is not retried on every playback snapshot; the read-only stage waits for a different room track while keeping the browser Host Stage authoritative.
+
 The Android phone/tablet client’s native request form now supports optional duet mode, partner name, and per-song dedication fields. These are sent through the existing signed `QUEUE_SONG` contract; single-song requests remain the default.
 
 The server also rejects direct `ROLE_SWAP` requests while Christmas Cozy mode is active, matching the legacy Guest Remote UI and preventing stale or untrusted clients from bypassing the safety setting.
@@ -117,6 +119,12 @@ Host microphone monitoring now defaults to OFF on a fresh browser and the initia
 - Cached catalog metadata keeps the passenger singalong selector and lyric fixtures usable during a temporary host outage.
 - A first-run offline state provides explicit `Start the Host Stage, then retry` guidance and a visible Retry control.
 - The cache allowlist excludes `mediaUrl`, `cdgUrl`, and other authorized-media fields.
+
+## Android TV Media Recovery Completed
+
+- Android TV updates its media status as the authorized track prepares, becomes playable, or fails to decode.
+- A failed track releases the local player, shows `MEDIA UNAVAILABLE · Host Stage continues`, and does not create a second playback authority.
+- Repeated room clock snapshots do not endlessly retry the same failed media ID; a new track can prepare normally.
 
 ## Verification
 

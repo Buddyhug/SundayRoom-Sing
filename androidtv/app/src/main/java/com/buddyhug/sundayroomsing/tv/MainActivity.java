@@ -47,6 +47,7 @@ public final class MainActivity extends Activity implements RoomStageClient.List
     private boolean acceptanceMode;
     private boolean launchStartStage;
     private String loadedMediaId = "";
+    private String mediaStatus = "Waiting for authorized local media";
     private final OkHttpClient healthClient = new OkHttpClient.Builder()
             .connectTimeout(5, TimeUnit.SECONDS)
             .readTimeout(5, TimeUnit.SECONDS)
@@ -236,7 +237,8 @@ public final class MainActivity extends Activity implements RoomStageClient.List
         stageTitle.setContentDescription("Current song title");
         stageArtist = text("Choose a song from the Host Stage.", 24, Color.LTGRAY);
         stageArtist.setContentDescription("Current song artist");
-        stageMedia = text("Waiting for authorized local media", 15, Color.rgb(160, 170, 190));
+        mediaStatus = "Waiting for authorized local media";
+        stageMedia = text(mediaStatus, 15, Color.rgb(160, 170, 190));
         stageMedia.setContentDescription("Media playback availability");
         stageSinger = text("Waiting for the next singer", 18, Color.rgb(102, 217, 255));
         stageSinger.setContentDescription("Current singer");
@@ -281,20 +283,28 @@ public final class MainActivity extends Activity implements RoomStageClient.List
 
     private void syncMediaPlayer() {
         if (snapshot == null || !snapshot.isLocalMedia || snapshot.mediaId.isEmpty()) {
+            mediaStatus = "Metadata only · Host Stage playback remains authoritative";
             releasePlayer();
             return;
         }
         if (!snapshot.mediaId.equals(loadedMediaId)) {
             releasePlayer();
             loadedMediaId = snapshot.mediaId;
+            mediaStatus = "LOCAL MEDIA · loading";
             mediaPlayer = new MediaPlayer();
             mediaPlayer.setOnPreparedListener(player -> {
                 playerPrepared = true;
+                mediaStatus = "LOCAL MEDIA · TV playback enabled";
+                updateStage();
                 syncMediaPlayerClock();
             });
             mediaPlayer.setOnErrorListener((player, what, extra) -> {
-                onStatus("Android TV media error");
+                String failedMediaId = snapshot.mediaId;
+                mediaStatus = "MEDIA UNAVAILABLE · Host Stage continues";
+                onStatus("Android TV media error · check the authorized track");
                 releasePlayer();
+                loadedMediaId = failedMediaId;
+                updateStage();
                 return true;
             });
             try {
@@ -302,8 +312,11 @@ public final class MainActivity extends Activity implements RoomStageClient.List
                 mediaPlayer.setDataSource(this, Uri.parse(base + "/media/" + Uri.encode(snapshot.mediaId)));
                 mediaPlayer.prepareAsync();
             } catch (Exception error) {
-                onStatus("Could not load local media");
+                String failedMediaId = snapshot.mediaId;
+                mediaStatus = "MEDIA UNAVAILABLE · Host Stage continues";
+                onStatus("Could not load local media · check the authorized track");
                 releasePlayer();
+                loadedMediaId = failedMediaId;
             }
             return;
         }
@@ -380,9 +393,7 @@ public final class MainActivity extends Activity implements RoomStageClient.List
         }
         stageTitle.setText(snapshot.title);
         stageArtist.setText(snapshot.artist);
-        stageMedia.setText(snapshot.isLocalMedia
-                ? "LOCAL MEDIA · TV playback enabled"
-                : "METADATA ONLY · Host Stage playback remains authoritative");
+        stageMedia.setText(snapshot.isLocalMedia ? mediaStatus : "METADATA ONLY · Host Stage playback remains authoritative");
         double position = snapshot.positionSec;
         if (snapshot.isPlaying && snapshot.updatedAt > 0) position += Math.max(0, System.currentTimeMillis() - snapshot.updatedAt) / 1000.0;
         String lyric = "Take the stage.";
