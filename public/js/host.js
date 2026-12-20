@@ -20,6 +20,8 @@
   let lastTickTs = 0;
   let lagOffsetMs = 0;
   let audioOutputProfile = localStorage.getItem('karaoke_audio_output_profile') || 'direct';
+  let outputPreflightTested = false;
+  let giftPreviewed = false;
   const savedAudioDevices = {
     mic1: localStorage.getItem('karaoke_mic1_device') || '',
     mic2: localStorage.getItem('karaoke_mic2_device') || '',
@@ -574,9 +576,9 @@
     const checks = {
       media: localLibrary.length > 0,
       mic: audio.micActive === true,
-      output: Boolean(document.getElementById('output-device-select')?.value),
+      output: outputPreflightTested === true,
       qr: Boolean(roomState?.code),
-      gift: giftState.enabled === true && giftState.revealed === false
+      gift: giftState.enabled === true && giftState.revealed === false && giftPreviewed
     };
     let complete = 0;
     Object.entries(checks).forEach(([key, passed]) => {
@@ -1244,8 +1246,9 @@
           if (field && document.activeElement !== field) field.value = value;
         });
         const status = document.getElementById('gift-mode-status');
-        if (status) status.textContent = giftState.revealed ? 'Revealed' : giftState.enabled ? 'Private setup' : 'Off';
-        renderGiftQueue();
+         if (status) status.textContent = giftState.revealed ? 'Revealed' : giftState.enabled ? 'Private setup' : 'Off';
+         renderGiftQueue();
+         updatePreflightChecklist();
       } else if (msg.type === 'CROWD_EVENT') {
         handleCrowdEvent(msg);
       } else if (msg.type === 'REACTION_BURST') {
@@ -1529,6 +1532,7 @@
   });
 
   document.getElementById('output-device-select')?.addEventListener('change', async (e) => {
+    outputPreflightTested = false;
     updatePreflightChecklist();
     savedAudioDevices.output = e.target.value;
     localStorage.setItem('karaoke_output_device', e.target.value);
@@ -1541,6 +1545,7 @@
   });
 
   document.getElementById('audio-output-profile')?.addEventListener('change', (e) => {
+    outputPreflightTested = false;
     audioOutputProfile = e.target.value === 'network' ? 'network' : 'direct';
     localStorage.setItem('karaoke_audio_output_profile', audioOutputProfile);
     applyAudioOutputProfile(true);
@@ -1585,6 +1590,10 @@
   document.getElementById('btn-sync-beeps')?.addEventListener('click', () => {
     try {
       audio.playSyncTestBeeps((beat, total) => {
+        if (beat >= total) {
+          outputPreflightTested = true;
+          updatePreflightChecklist();
+        }
         showCrowdBanner(beat < total ? `SYNC TEST BEAT ${beat} / ${total}` : 'SYNC HIT! Adjust Lyric Offset until the stage and singer agree.');
       });
     } catch (error) {
@@ -2128,6 +2137,7 @@
   document.getElementById('btn-toggle-sip').addEventListener('click', () => sendWs({ type: 'TOGGLE_SIP' }));
   document.getElementById('btn-toggle-cozy').addEventListener('click', () => sendWs({ type: 'TOGGLE_COZY_MODE' }));
   document.getElementById('btn-save-gift').addEventListener('click', () => {
+    giftPreviewed = false;
     sendWs({
       type: 'SET_GIFT_MODE',
       enabled: true,
@@ -2149,6 +2159,14 @@
     const planned = Array.isArray(giftState.secretQueue) ? giftState.secretQueue : [];
     preview.innerHTML = `<strong>Private preview for ${escapeHtml(name)}</strong><div class="mt-sm">${escapeHtml(welcome)}</div><div class="text-xs text-muted mt-sm">${escapeHtml(dedication)}</div><div class="text-xs text-dim mt-sm">${planned.length ? `${planned.length} private song${planned.length === 1 ? '' : 's'} planned.` : 'No private songs planned yet.'} Nothing is revealed by preview.</div>`;
     preview.classList.remove('hidden');
+    giftPreviewed = true;
+    updatePreflightChecklist();
+  });
+  ['gift-honoree-name', 'gift-welcome', 'gift-dedication'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('input', () => {
+      giftPreviewed = false;
+      updatePreflightChecklist();
+    });
   });
   document.getElementById('btn-add-gift-song').addEventListener('click', () => {
     const songId = els.giftSongSelect?.value;
