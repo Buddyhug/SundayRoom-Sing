@@ -66,6 +66,8 @@ test('the TV Host advertises the HTTP LAN address and both guests follow Encore 
 
     await host.goto(`http://localhost:${httpPort}/host.html`);
     await host.locator('#stage-room-code').filter({ hasText: /^[A-Z0-9]{4}$/ }).waitFor();
+    await host.locator('#btn-mic-monitor').waitFor({ state: 'attached' });
+    assert.equal(await host.locator('#btn-mic-monitor').textContent(), 'Mic monitor: OFF');
     await host.waitForFunction((origin) => document.getElementById('btn-open-guest-tab').href.startsWith(origin + '/'), guestOrigin);
     const joinUrl = await readJoinLink(host, '#btn-open-guest-tab', guestOrigin, '/guest.html', null);
     assert.equal(await host.locator('#qr-join-url').textContent(), joinUrl.href);

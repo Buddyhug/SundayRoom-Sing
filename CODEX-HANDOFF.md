@@ -91,6 +91,8 @@ Android acceptance documentation now uses PowerShell variables for device serial
 
 The legacy `public/guest.html` remote now has the same recovery polish for live socket drops: it shows a friendly offline card, retains the room/last-song snapshot in page state, schedules bounded reconnect attempts, and exposes an explicit Retry connection button. It still has no playback controls.
 
+Host microphone monitoring now defaults to OFF on a fresh browser and the initial button label also says `Mic monitor: OFF`. A saved explicit `true` preference can enable it on a later visit; network-speaker mode still forces monitoring off to avoid delayed echo.
+
 ## Encore Mode Completed
 
 - Opt-in Host Stage mode; traditional karaoke remains the default.

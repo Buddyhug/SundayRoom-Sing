@@ -27,7 +27,7 @@
     mic2: localStorage.getItem('karaoke_mic2_device') || '',
     output: localStorage.getItem('karaoke_output_device') || ''
   };
-  let micMonitorEnabled = localStorage.getItem('karaoke_mic_monitor_enabled') !== 'false';
+  let micMonitorEnabled = localStorage.getItem('karaoke_mic_monitor_enabled') === 'true';
   let practiceLoopActive = false;
   let practiceLoopStart = 0;
   let lastSongQueueId = null;

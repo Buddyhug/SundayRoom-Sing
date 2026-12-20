@@ -1266,6 +1266,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(hostJs, /karaoke_mic1_device/);
   assert.match(hostJs, /karaoke_mic2_device/);
   assert.match(hostJs, /karaoke_output_device/);
+  assert.match(hostJs, /localStorage\.getItem\('karaoke_mic_monitor_enabled'\) === 'true'/);
+  assert.match(hostHtml, /id="btn-mic-monitor"[^>]*>Mic monitor: OFF/);
   assert.match(hostJs, /karaoke_auto_dj_enabled/);
   assert.match(singJs, /data-soundcheck-status role="status" aria-live="polite"/);
   assert.match(hostJs, /const payload = \{\s*type: 'SONG_WRAPUP',\s*hype/);
