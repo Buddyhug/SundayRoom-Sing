@@ -644,9 +644,11 @@
         const job = await jr.json();
         if (st) st.textContent = `Downloading on PC: ${job.progress || 0}%`;
         if (job.status === 'ready') {
-          if (st) st.textContent = `Queued onto TV stage: ${job.title}`;
+          if (st) st.textContent = job.requiresHostApproval
+            ? `Downloaded locally; waiting for host approval: ${job.title}`
+            : `Queued onto TV stage: ${job.title}`;
           if (inp) inp.value = '';
-          toast(`Downloaded & queued: ${job.title}`);
+          toast(job.requiresHostApproval ? `Downloaded locally; host approval is still required: ${job.title}` : `Downloaded & queued: ${job.title}`);
           btn.disabled = false;
           return;
         }

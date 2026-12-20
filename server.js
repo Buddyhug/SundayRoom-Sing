@@ -1792,6 +1792,7 @@ function createServerInstance(options = {}) {
       title: sanitizeText(job.title || '', 120),
       roomCode: job.roomCode,
       track: job.track ? toPublicTrack(job.track) : null,
+      requiresHostApproval: job.requiresHostApproval === true,
       error: job.status === 'cancelled'
         ? 'The download was cancelled.'
         : job.status === 'error' ? 'The download could not be completed.' : null,
@@ -1847,7 +1848,7 @@ function createServerInstance(options = {}) {
 
   const downloader = createDownloadManager({
     songsDir,
-    onTrackDownloaded: ({ finalPath, roomCode, singerName, autoQueue, requesterRole, requesterGuestId }) => {
+    onTrackDownloaded: ({ finalPath, roomCode, singerName, autoQueue, requesterRole, requesterGuestId, requiresHostApproval }) => {
       rescanLibrary();
       let matched = null;
       if (finalPath) {
@@ -1872,6 +1873,7 @@ function createServerInstance(options = {}) {
           dedication: 'Downloaded via yt-dlp',
           mystery: false,
           autoApproved: requesterRole === 'host',
+          requiresHostApproval: requiresHostApproval === true,
           queuedAt: new Date().toISOString()
         });
         persistRooms();
@@ -2785,7 +2787,7 @@ function createServerInstance(options = {}) {
   }
 
   function enqueueSong(room, entry) {
-    if (room.settings.approvalRequired && !entry.autoApproved) {
+    if ((room.settings.approvalRequired || entry.requiresHostApproval === true) && !entry.autoApproved) {
       room.pendingQueue.push(entry);
     } else {
       room.queue.push(entry);

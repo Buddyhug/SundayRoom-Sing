@@ -17,6 +17,8 @@ The shared stage now includes a high-contrast, clock-driven `Next:` lyric line b
 
 The Host Stage now reports highlight recording capability before the user opts in: browser `MediaRecorder`, `MediaStream`, canvas capture, compatible WebM MIME type, and the mixed Web Audio destination are checked separately. The 15-second `.webm` download remains local-only and is explicitly described as a composited canvas of the visible stage layers rather than an automatic upload or cross-device recording.
 
+Downloader safety now rejects unapproved direct HTTP inputs and invalid modes before spawning `yt-dlp`. Guest-imported media carries a private `requiresHostApproval` flag through the job callback and remains in the host’s pending queue even when ordinary queue approval is disabled; the Guest Remote reports “downloaded locally; waiting for host approval” instead of claiming the song is already on stage. Search remains local-download-only with no embedded YouTube player or feed ads.
+
 The Android phone/tablet client’s native request form now supports optional duet mode, partner name, and per-song dedication fields. These are sent through the existing signed `QUEUE_SONG` contract; single-song requests remain the default.
 
 The server also rejects direct `ROLE_SWAP` requests while Christmas Cozy mode is active, matching the legacy Guest Remote UI and preventing stale or untrusted clients from bypassing the safety setting.

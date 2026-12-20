@@ -22,7 +22,7 @@ const {
   scanLocalLibrary,
   toPublicTrack
 } = require('../lib/library');
-const { isSafeHttpUrl, isPathInside, isPrivateIp } = require('../lib/downloader');
+const { isSafeHttpUrl, isPathInside, isPrivateIp, normalizeDownloadRequest } = require('../lib/downloader');
 const encore = require('../lib/encore');
 
 // Load offline QR module in Node context
@@ -307,6 +307,16 @@ test('Christmas Gift setlist stays private until the host reveals it', async () 
     await inst.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('downloader normalizes modes and rejects unapproved direct URLs', () => {
+  assert.deepEqual(normalizeDownloadRequest({ queryOrUrl: '  holiday karaoke  ', mode: 'video' }), {
+    cleanInput: 'holiday karaoke',
+    mode: 'video'
+  });
+  assert.equal(normalizeDownloadRequest({ queryOrUrl: 'https://example.com/song.mp4', mode: 'video' }).statusCode, 400);
+  assert.equal(normalizeDownloadRequest({ queryOrUrl: 'https://www.youtube.com/watch?v=demo', mode: 'text' }).statusCode, 400);
+  assert.equal(normalizeDownloadRequest({ queryOrUrl: '', mode: 'video' }).statusCode, 400);
 });
 
 test('Christmas Gift private setup survives a host restart without leaking its queue', async () => {
@@ -954,6 +964,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   const guestHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'guest.html'), 'utf8');
   const hostJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'host.js'), 'utf8');
   const guestJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'guest.js'), 'utf8');
+  const downloaderJs = fs.readFileSync(path.join(__dirname, '..', 'lib', 'downloader.js'), 'utf8');
   const protocolDts = fs.readFileSync(path.join(__dirname, '..', 'types', 'protocol.d.ts'), 'utf8');
   const indexHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
   const recapHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'recap.html'), 'utf8');
@@ -1012,8 +1023,14 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(hostJs, /method: 'DELETE'/);
   assert.match(hostJs, /job\.status === 'cancelled'/);
   assert.match(hostHtml, /id="btn-youtube-search"/);
+  assert.match(hostHtml, /Guest imports require host approval/);
   assert.match(hostJs, /api\/downloader\/search\?q=/);
   assert.match(guestJs, /btn-guest-youtube-search/);
+  assert.match(guestJs, /waiting for host approval/);
+  assert.match(serverSource, /requiresHostApproval/);
+  assert.match(serverSource, /room\.settings\.approvalRequired \|\| entry\.requiresHostApproval/);
+  assert.match(downloaderJs, /normalizeDownloadRequest/);
+  assert.match(downloaderJs, /Direct downloads must use an approved public media host/);
   assert.match(guestJs, /Fair rotation/);
   assert.match(guestJs, /blockedByCozy/);
   assert.match(guestJs, /Christmas Cozy mode keeps the room supportive/);
