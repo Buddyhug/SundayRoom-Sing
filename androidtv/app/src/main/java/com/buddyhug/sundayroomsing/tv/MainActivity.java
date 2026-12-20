@@ -45,6 +45,7 @@ public final class MainActivity extends Activity implements RoomStageClient.List
     private boolean playerPrepared;
     private boolean stageActive;
     private boolean acceptanceMode;
+    private boolean launchStartStage;
     private String loadedMediaId = "";
     private final OkHttpClient healthClient = new OkHttpClient.Builder()
             .connectTimeout(5, TimeUnit.SECONDS)
@@ -59,6 +60,7 @@ public final class MainActivity extends Activity implements RoomStageClient.List
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
         client = new RoomStageClient(this, this);
         acceptanceMode = getIntent().getBooleanExtra("acceptanceMode", false);
+        launchStartStage = getIntent().getBooleanExtra("startStage", false);
         showSetup();
     }
 
@@ -127,8 +129,15 @@ public final class MainActivity extends Activity implements RoomStageClient.List
         root.addView(connect);
         root.addView(clear);
         root.addView(status);
+        boolean shouldStart = launchStartStage
+                && !serverInput.getText().toString().trim().isEmpty()
+                && !roomInput.getText().toString().trim().isEmpty();
+        launchStartStage = false;
         setContentView(root);
-        root.post(connect::requestFocus);
+        root.post(() -> {
+            if (shouldStart) showStage();
+            else connect.requestFocus();
+        });
     }
 
     private void testConnection() {

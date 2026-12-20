@@ -2,7 +2,8 @@ param(
     [string]$Serial = "",
     [string]$HostUrl = "",
     [string]$RoomCode = "",
-    [switch]$AcceptanceMode
+    [switch]$AcceptanceMode,
+    [switch]$StartStage
 )
 
 $adb = Join-Path $env:LOCALAPPDATA "Android\Sdk\platform-tools\adb.exe"
@@ -26,6 +27,7 @@ $launchArguments = @('-s', $Serial, 'shell', 'am', 'start', '-n', 'com.buddyhug.
 if ($HostUrl) { $launchArguments += @('--es', 'hostUrl', $HostUrl) }
 if ($RoomCode) { $launchArguments += @('--es', 'roomCode', $RoomCode) }
 if ($AcceptanceMode) { $launchArguments += @('--ez', 'acceptanceMode', 'true') }
+if ($StartStage) { $launchArguments += @('--ez', 'startStage', 'true') }
 & $adb @launchArguments
 if ($LASTEXITCODE -ne 0) {
     throw "Could not launch SundayRoom Sing on $Serial"

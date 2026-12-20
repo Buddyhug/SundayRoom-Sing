@@ -763,6 +763,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(androidLaunchScript, /platform-tools\\adb\.exe/);
   assert.match(androidLaunchScript, /com\.buddyhug\.sundayroomsing\.tv\/\.MainActivity/);
   assert.match(androidLaunchScript, /ADB was not found/);
+  assert.match(androidLaunchScript, /StartStage/);
+  assert.match(androidLaunchScript, /startStage/);
   assert.match(androidInstallScript, /platform-tools\\adb\.exe/);
   assert.match(androidInstallScript, /install -r/);
   assert.match(androidInstallScript, /ApkPath/);
@@ -777,6 +779,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(androidTvActivity, /\/api\/capabilities/);
   assert.match(androidTvActivity, /roomSessions/);
   assert.match(androidTvActivity, /cdgPlayback/);
+  assert.match(androidTvActivity, /getBooleanExtra\("startStage", false\)/);
+  assert.match(androidTvActivity, /if \(shouldStart\) showStage\(\)/);
   const appleRoomClient = fs.readFileSync(path.join(__dirname, '..', 'apple', 'SundayRoomSing', 'RoomClient.swift'), 'utf8');
   assert.match(appleRoomClient, /\/api\/health/);
   assert.match(appleRoomClient, /\/api\/capabilities/);
