@@ -53,4 +53,12 @@ YouTube search is an approved-media import helper, not an embedded YouTube feed 
 
 The development manifest permits cleartext HTTP for private-LAN URLs such as `http://192.168.1.234:3100`. Enter the current Windows LAN address in the phone setup field; fresh installs intentionally do not assume a stale address. Use HTTPS for any deployment outside the trusted home network.
 
-Before the two-device gate, run `./scripts/check-android-lan.ps1 -BaseUrl http://192.168.1.234:3100 -RoomCode KVCV -Serial PHONE_SERIAL,SHIELD_SERIAL` in PowerShell from the repository root. The two selected ADB targets must be a physical phone or tablet and a physical Shield or Android TV. Use the [physical LAN checklist](../androidtv/VALIDATION-CHECKLIST.md#308-physical-lan-and-shield-acceptance) to exercise the devices.
+Before the two-device gate, replace the serial variables and run the following from the repository root in PowerShell:
+
+```powershell
+$phoneSerial = 'YOUR_PHONE_SERIAL'
+$shieldSerial = 'YOUR_SHIELD_SERIAL'
+./scripts/check-android-lan.ps1 -BaseUrl http://192.168.1.234:3100 -RoomCode KVCV -Serial "$phoneSerial,$shieldSerial"
+```
+
+Do not type `<phone-serial>` or `<shield-serial>` literally; PowerShell treats angle brackets as syntax. The two selected ADB targets must be a physical phone or tablet and a physical Shield or Android TV. Use the [physical LAN checklist](../androidtv/VALIDATION-CHECKLIST.md#308-physical-lan-and-shield-acceptance) to exercise the devices.

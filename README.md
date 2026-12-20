@@ -98,7 +98,16 @@ Run `npm run native:contract` in any environment to verify that Android, Android
 
 Run `npm run release:preflight -- http://localhost:3000` before a handoff to check the active roadmap checkpoint, native protocol contracts, live server and Docker Compose configuration. Use the URL printed by the SundayRoom server and add the active room code as a second argument. If another service uses port `3000`, start SundayRoom on a free port (for example, `$env:PORT = '3100'; npm start` in PowerShell) and run `npm run release:preflight -- http://localhost:3100 ROOM_CODE` in a second terminal. For Docker, use the published host port.
 
-After joining two Android clients to the same room, verify their live state with `npm run android:acceptance -- -RoomCode DSTA -SongTitle "Bohemian Rhapsody"`. Pass `-Serial emulator-5554,emulator-5556` when other Android devices, such as a Shield, are connected.
+After joining two Android clients to the same room, verify their live state with `npm run android:acceptance -- -RoomCode DSTA -SongTitle "Bohemian Rhapsody"`. Pass `-Serial emulator-5554,emulator-5556` when other Android devices, such as a Shield, are connected. In PowerShell, replace placeholder values before running the command; do not type angle-bracket placeholders such as `<phone-serial>` because `<` is PowerShell syntax, not a placeholder marker.
+
+For the physical LAN gate, use variables so the command remains copy-safe:
+
+```powershell
+$phoneSerial = 'YOUR_PHONE_SERIAL'
+$shieldSerial = 'YOUR_SHIELD_SERIAL'
+npm run android:lan-check -- http://192.168.1.234:3100 KVCV -Serial "$phoneSerial,$shieldSerial"
+npm run android:acceptance -- -RoomCode KVCV -Serial "$phoneSerial,$shieldSerial"
+```
 
 For an Android TV stage target, verify the visible room and playback state with `npm run androidtv:acceptance -- -RoomCode DSTA -SongTitle "Bohemian Rhapsody" -Serial emulator-5556`. The TV verifier is read-only and does not send queue or playback commands.
 
