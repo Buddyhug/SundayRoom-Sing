@@ -47,7 +47,10 @@ export type ClientMessageType =
   | 'SEND_DEDICATION'
   | 'ADD_MADLIB'
   | 'CLEAR_MADLIBS'
-  | 'CALLOUT_PROMPT';
+  | 'CALLOUT_PROMPT'
+  | 'START_LYRIC_CHALLENGE'
+  | 'SUBMIT_LYRIC_ANSWER'
+  | 'END_LYRIC_CHALLENGE';
 
 export interface ClientMessageBase {
   sessionToken?: string;
@@ -113,7 +116,10 @@ export type ClientMessage =
   | (ClientMessageBase & { type: 'SEND_DEDICATION'; text: string; from?: string })
   | (ClientMessageBase & { type: 'ADD_MADLIB'; target: string; replacement: string })
   | (ClientMessageBase & { type: 'CLEAR_MADLIBS' })
-  | (ClientMessageBase & { type: 'CALLOUT_PROMPT'; prompt: string });
+  | (ClientMessageBase & { type: 'CALLOUT_PROMPT'; prompt: string })
+  | (ClientMessageBase & { type: 'START_LYRIC_CHALLENGE'; songId?: string; durationSec?: number })
+  | (ClientMessageBase & { type: 'SUBMIT_LYRIC_ANSWER'; roundId: string; choiceIndex: number })
+  | (ClientMessageBase & { type: 'END_LYRIC_CHALLENGE' });
 
 export interface LyricWord {
   time: number;
@@ -272,6 +278,16 @@ export interface RoomState {
   };
   lastCallout: { prompt: string; at: number } | null;
   lastWrapup: PerformanceWrapup | null;
+  lyricChallenge: LyricChallenge | null;
+}
+
+export interface LyricChallenge {
+  roundId: string;
+  sourceTitle: string;
+  prompt: string;
+  choices: string[];
+  endsAt: number;
+  answeredCount: number;
 }
 
 export interface PlaybackState {

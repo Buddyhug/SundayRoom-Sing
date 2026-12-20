@@ -75,7 +75,7 @@ const HOST_ONLY_COMMANDS = new Set([
   'TOGGLE_APPROVAL', 'APPROVE_SONG', 'REJECT_SONG', 'TOGGLE_MC_STYLE',
   'TOGGLE_BLIND_AUDITION', 'SPIN_HOT_POTATO', 'TOGGLE_HOT_POTATO',
   'TOGGLE_ACAPPELLA', 'TOGGLE_SIP', 'TOGGLE_BILINGUAL', 'CLEAR_MADLIBS',
-  'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'SET_ENCORE_SETTINGS', 'SET_GIFT_MODE', 'REVEAL_GIFT', 'ADD_GIFT_SONG', 'CLEAR_GIFT_QUEUE', 'REVEAL_GIFT_QUEUE', 'CALLOUT_PROMPT', 'PLAYBACK_UPDATE', 'MARK_FAVORITE'
+  'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'SET_ENCORE_SETTINGS', 'SET_GIFT_MODE', 'REVEAL_GIFT', 'ADD_GIFT_SONG', 'CLEAR_GIFT_QUEUE', 'REVEAL_GIFT_QUEUE', 'CALLOUT_PROMPT', 'PLAYBACK_UPDATE', 'MARK_FAVORITE', 'START_LYRIC_CHALLENGE', 'END_LYRIC_CHALLENGE'
 ]);
 
 const WS_MESSAGE_TYPES = new Set([
@@ -85,7 +85,7 @@ const WS_MESSAGE_TYPES = new Set([
   'ADVANCE_SONG', 'SONG_WRAPUP', 'REACTION_BURST', 'SET_VIBE', 'TOGGLE_APPROVAL',
   'APPROVE_SONG', 'REJECT_SONG', 'VOTE_SKIP', 'TOGGLE_MC_STYLE',
   'TOGGLE_BLIND_AUDITION', 'TURN_CHAIR', 'TOGGLE_HOT_POTATO', 'SPIN_HOT_POTATO',
-  'TOGGLE_ACAPPELLA', 'TOGGLE_SIP', 'TOGGLE_BILINGUAL', 'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'SET_ENCORE_SETTINGS', 'SET_GIFT_MODE', 'REVEAL_GIFT', 'ADD_GIFT_SONG', 'CLEAR_GIFT_QUEUE', 'REVEAL_GIFT_QUEUE', 'CROWD_EVENT', 'ROLE_SWAP', 'MARK_FAVORITE',
+  'TOGGLE_ACAPPELLA', 'TOGGLE_SIP', 'TOGGLE_BILINGUAL', 'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'SET_ENCORE_SETTINGS', 'SET_GIFT_MODE', 'REVEAL_GIFT', 'ADD_GIFT_SONG', 'CLEAR_GIFT_QUEUE', 'REVEAL_GIFT_QUEUE', 'CROWD_EVENT', 'ROLE_SWAP', 'MARK_FAVORITE', 'START_LYRIC_CHALLENGE', 'SUBMIT_LYRIC_ANSWER', 'END_LYRIC_CHALLENGE',
   'BATTLE_VOTE', 'RHYTHM_HIT', 'CHOIR_SWELL', 'SEND_DEDICATION', 'ADD_MADLIB',
   'CLEAR_MADLIBS', 'CALLOUT_PROMPT'
 ]);
@@ -105,6 +105,9 @@ const WS_ACTION_FIELDS = Object.freeze({
   REMOVE_QUEUED_SONG: ['queueId'],
   PLAYBACK_UPDATE: ['revision', 'isPlaying', 'positionSec', 'durationSec'],
   MARK_FAVORITE: ['queueId', 'favorite'],
+  START_LYRIC_CHALLENGE: ['songId', 'durationSec'],
+  SUBMIT_LYRIC_ANSWER: ['roundId', 'choiceIndex'],
+  END_LYRIC_CHALLENGE: [],
   ADVANCE_SONG: ['skipRecord'],
   SONG_WRAPUP: ['score', 'hype', 'pitchAccuracy', 'pitchSamplesTotal', 'pitchSamplesHit', 'heatmap', 'vocalTwin'],
   REACTION_BURST: ['emoji', 'from'],
@@ -163,6 +166,7 @@ const WS_STRING_LIMITS = {
   songId: 80,
   libraryId: 80,
   queueId: 80,
+  roundId: 80,
   team: 40,
   teamA: 40,
   teamB: 40,
@@ -254,7 +258,8 @@ function validateWsMessage(msg) {
     ['pitchSamplesTotal', 0, 100000, true],
     ['pitchSamplesHit', 0, 100000, true],
     ['preferredTempo', 0.7, 1.4, false],
-    ['preferredKey', -6, 6, true]
+    ['preferredKey', -6, 6, true],
+    ['choiceIndex', 0, 3, true]
   ]) {
     const error = optionalNumber(field, min, max, integer);
     if (error) return error;
@@ -1316,7 +1321,8 @@ function createRoomState(code) {
       winner: null
     },
     lastCallout: null,
-    lastWrapup: null
+    lastWrapup: null,
+    lyricChallenge: null
   };
 }
 
@@ -1505,7 +1511,8 @@ function publicRoomState(room) {
     lastCallout: room?.lastCallout && typeof room.lastCallout === 'object'
       ? { prompt: publicText(room.lastCallout.prompt, 240), at: publicNumber(room.lastCallout.at, 0, Number.MAX_SAFE_INTEGER) }
       : null,
-    lastWrapup: publicHistoryEntry(room?.lastWrapup)
+    lastWrapup: publicHistoryEntry(room?.lastWrapup),
+    lyricChallenge: publicLyricChallenge(room?.lyricChallenge)
   };
 }
 
@@ -1526,6 +1533,20 @@ function privateGiftState(room) {
         isLocalMedia: song.isLocalMedia === true
       }))
     }
+  };
+}
+
+function publicLyricChallenge(challenge) {
+  if (!challenge || typeof challenge !== 'object' || Array.isArray(challenge)) return null;
+  return {
+    roundId: publicText(challenge.roundId, 80),
+    sourceTitle: publicText(challenge.sourceTitle, 160),
+    prompt: publicText(challenge.prompt, 240),
+    choices: Array.isArray(challenge.choices) ? challenge.choices.slice(0, 4).map((choice) => publicText(choice, 240)) : [],
+    endsAt: publicNumber(challenge.endsAt, 0, Number.MAX_SAFE_INTEGER),
+    answeredCount: challenge.answers && typeof challenge.answers === 'object'
+      ? Object.keys(challenge.answers).length
+      : 0
   };
 }
 
@@ -3231,6 +3252,115 @@ function createServerInstance(options = {}) {
             type: 'FAVORITE_MOMENT',
             queueId,
             favorite: entry.favoriteMoment
+          });
+          broadcastRoomState(code);
+          break;
+        }
+
+        case 'START_LYRIC_CHALLENGE': {
+          if (room.settings.cozyMode) {
+            return sendJson(ws, { type: 'ERROR', message: 'Finish the Lyrics is disabled in Cozy mode.' });
+          }
+          const requestedSongId = sanitizeText(msg.songId || room.nowPlaying?.id || '', 80);
+          const source = CATALOG.find((song) => song.id === requestedSongId) || room.nowPlaying;
+          const lines = Array.isArray(source?.lines)
+            ? source.lines.filter((line) => line && typeof line.text === 'string' && line.text.trim()).slice(0, 80)
+            : [];
+          if (!source || lines.length < 3) {
+            return sendJson(ws, { type: 'ERROR', message: 'Finish the Lyrics needs a song with at least three lyric lines.' });
+          }
+          const promptIndex = crypto.randomInt(0, lines.length - 1);
+          const answer = sanitizeText(lines[promptIndex + 1].text, 240);
+          const distractorPool = CATALOG
+            .flatMap((song) => Array.isArray(song.lines) ? song.lines : [])
+            .map((line) => sanitizeText(line?.text, 240))
+            .filter((text) => text && text !== answer && text !== sanitizeText(lines[promptIndex].text, 240));
+          const distractors = [];
+          for (const text of distractorPool) {
+            if (!distractors.includes(text)) distractors.push(text);
+            if (distractors.length >= 3) break;
+          }
+          if (distractors.length < 3) {
+            return sendJson(ws, { type: 'ERROR', message: 'Finish the Lyrics needs more lyric choices.' });
+          }
+          const choices = [answer, ...distractors];
+          for (let index = choices.length - 1; index > 0; index -= 1) {
+            const swapIndex = crypto.randomInt(0, index + 1);
+            [choices[index], choices[swapIndex]] = [choices[swapIndex], choices[index]];
+          }
+          const durationSec = Math.max(10, Math.min(60, Number(msg.durationSec || 20)));
+          room.lyricChallenge = {
+            roundId: `lc_${crypto.randomBytes(6).toString('hex')}`,
+            sourceTitle: sanitizeText(source.title, 160),
+            prompt: `What lyric comes next after “${sanitizeText(lines[promptIndex].text, 160)}”?`,
+            choices,
+            answerIndex: choices.indexOf(answer),
+            endsAt: Date.now() + durationSec * 1000,
+            answers: {}
+          };
+          persistRooms();
+          const challenge = publicLyricChallenge(room.lyricChallenge);
+          broadcastRoom(code, { type: 'LYRIC_CHALLENGE_STARTED', challenge });
+          broadcastRoomState(code);
+          break;
+        }
+
+        case 'SUBMIT_LYRIC_ANSWER': {
+          const challenge = room.lyricChallenge;
+          if (!challenge || !publicLyricChallenge(challenge)?.roundId) {
+            return sendJson(ws, { type: 'ERROR', message: 'There is no active Finish the Lyrics round.' });
+          }
+          if (Date.now() >= challenge.endsAt) {
+            return sendJson(ws, { type: 'ERROR', message: 'That Finish the Lyrics round has ended.' });
+          }
+          if (ws._role !== 'guest' || !guestId || !room.guests[guestId]) {
+            return sendJson(ws, { type: 'ERROR', message: 'Join as a guest to answer the lyric challenge.' });
+          }
+          if (msg.roundId !== challenge.roundId) {
+            return sendJson(ws, { type: 'ERROR', message: 'That lyric challenge is no longer current.' });
+          }
+          if (challenge.answers[guestId]) {
+            return sendJson(ws, { type: 'ERROR', message: 'You already answered this lyric challenge.' });
+          }
+          const choiceIndex = Number(msg.choiceIndex);
+          if (!Number.isInteger(choiceIndex) || choiceIndex < 0 || choiceIndex >= challenge.choices.length) {
+            return sendJson(ws, { type: 'ERROR', message: 'Choose one of the lyric answers.' });
+          }
+          const correct = choiceIndex === challenge.answerIndex;
+          const points = correct ? 15 : 0;
+          challenge.answers[guestId] = { choiceIndex, correct, points, submittedAt: Date.now() };
+          room.guests[guestId].points = Math.min(1000000, Number(room.guests[guestId].points || 0) + points);
+          persistRooms();
+          sendJson(ws, {
+            type: 'LYRIC_CHALLENGE_RESULT',
+            roundId: challenge.roundId,
+            correct,
+            points
+          });
+          broadcastRoom(code, {
+            type: 'LYRIC_CHALLENGE_PROGRESS',
+            roundId: challenge.roundId,
+            answeredCount: Object.keys(challenge.answers).length
+          });
+          broadcastRoomState(code);
+          break;
+        }
+
+        case 'END_LYRIC_CHALLENGE': {
+          const challenge = room.lyricChallenge;
+          if (!challenge) break;
+          const results = Object.entries(challenge.answers || {}).map(([id, answerRecord]) => ({
+            name: publicText(room.guests[id]?.name, 64, 'Guest'),
+            correct: answerRecord.correct === true,
+            points: publicNumber(answerRecord.points, 0, 100, 0)
+          })).sort((a, b) => Number(b.correct) - Number(a.correct) || b.points - a.points);
+          room.lyricChallenge = null;
+          persistRooms();
+          broadcastRoom(code, {
+            type: 'LYRIC_CHALLENGE_ENDED',
+            roundId: challenge.roundId,
+            correctChoice: publicText(challenge.choices[challenge.answerIndex], 240),
+            results
           });
           broadcastRoomState(code);
           break;

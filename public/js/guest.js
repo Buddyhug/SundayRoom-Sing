@@ -12,6 +12,9 @@
   let localOnly = false;
   let cooldownUntil = 0;
   let sessionToken = localStorage.getItem('sundayroom.sing.guest.token') || '';
+  let activeLyricChallenge = null;
+  let lyricChallengeAnsweredRoundId = '';
+  let lyricChallengeResultText = '';
 
   let guestId = localStorage.getItem('karaoke_guest_id');
   if (!guestId) {
@@ -71,7 +74,13 @@
     queueCount: document.getElementById('guest-queue-count'),
     cooldownBadge: document.getElementById('cooldown-badge'),
     turnChairBtn: document.getElementById('btn-turn-chair'),
-    hotPotatoOverlay: document.getElementById('hotpotato-overlay')
+    hotPotatoOverlay: document.getElementById('hotpotato-overlay'),
+    lyricChallengePanel: document.getElementById('lyric-challenge-panel'),
+    lyricChallengeCount: document.getElementById('lyric-challenge-count'),
+    lyricChallengeSource: document.getElementById('lyric-challenge-source'),
+    lyricChallengePrompt: document.getElementById('lyric-challenge-prompt'),
+    lyricChallengeChoices: document.getElementById('lyric-challenge-choices'),
+    lyricChallengeStatus: document.getElementById('lyric-challenge-status')
   };
 
   els.codeInput.value = currentCode.toUpperCase();
@@ -173,6 +182,7 @@
     const cozyMode = roomState.settings?.cozyMode === true;
     els.cozyBanner?.classList.toggle('hidden', !cozyMode);
     els.turnChairBtn.classList.toggle('hidden', !roomState.settings?.blindAudition || cozyMode);
+    renderLyricChallenge(roomState.lyricChallenge);
 
     const crowdEnabled = roomState.settings?.crowdEventsEnabled !== false;
     document.querySelectorAll('.fx-card[data-event], #reaction-cannon .reaction-btn, .rhythm-pad, #btn-choir-swell, #btn-guest-roleswap').forEach((button) => {
@@ -219,6 +229,26 @@
         : '<div class="text-xs text-dim" style="margin-bottom:8px;">Fair rotation keeps singers interleaved.</div>';
     els.queueList.innerHTML = fairness + (rows.length ? rows.join('') : '<div class="text-xs text-dim">Queue is empty.</div>');
     renderCatalog();
+  }
+
+  function renderLyricChallenge(challenge) {
+    if (!els.lyricChallengePanel || !els.lyricChallengeChoices) return;
+    activeLyricChallenge = challenge || null;
+    if (!challenge) {
+      els.lyricChallengePanel.classList.add('hidden');
+      return;
+    }
+    els.lyricChallengePanel.classList.remove('hidden');
+    els.lyricChallengeSource.textContent = challenge.sourceTitle ? `From ${challenge.sourceTitle}` : 'Party round';
+    els.lyricChallengePrompt.textContent = challenge.prompt || 'Choose the next lyric.';
+    els.lyricChallengeCount.textContent = `${challenge.answeredCount || 0} answered`;
+    const answered = lyricChallengeAnsweredRoundId === challenge.roundId;
+    els.lyricChallengeStatus.textContent = answered
+      ? lyricChallengeResultText || 'Answer submitted.'
+      : 'Choose one answer before the host ends the round.';
+    els.lyricChallengeChoices.innerHTML = (challenge.choices || []).map((choice, index) => `
+      <button type="button" class="btn btn-sm" data-lyric-choice="${index}" ${answered ? 'disabled' : ''} style="display:block;width:100%;text-align:left;margin-top:6px;">${escapeHtml(choice)}</button>
+    `).join('');
   }
 
   function renderProfileForm() {
@@ -292,6 +322,22 @@
         els.remoteScreen.classList.remove('hidden');
         renderRoom();
         if (joining) els.remoteScreen.querySelector('.guest-header').focus();
+      } else if (msg.type === 'LYRIC_CHALLENGE_STARTED') {
+        lyricChallengeAnsweredRoundId = '';
+        lyricChallengeResultText = '';
+        renderLyricChallenge(msg.challenge);
+        toast('Finish the Lyrics round started!');
+      } else if (msg.type === 'LYRIC_CHALLENGE_RESULT') {
+        lyricChallengeAnsweredRoundId = msg.roundId || '';
+        lyricChallengeResultText = msg.correct
+          ? `Correct! +${msg.points || 0} Party Points.`
+          : 'Not this time — the host will reveal the answer.';
+        renderLyricChallenge(activeLyricChallenge);
+        toast(lyricChallengeResultText);
+      } else if (msg.type === 'LYRIC_CHALLENGE_ENDED') {
+        activeLyricChallenge = null;
+        renderLyricChallenge(null);
+        toast(`Finish the Lyrics ended. Correct answer: ${msg.correctChoice || 'revealed on stage'}`);
       } else if (msg.type === 'PROFILE_DATA' && msg.profile) {
         profile = { ...profile, ...msg.profile };
         renderProfileForm();
@@ -574,6 +620,18 @@
   document.getElementById('btn-vote-b').addEventListener('click', () => {
     sendWs({ type: 'BATTLE_VOTE', team: 'B' });
     toast('Voted for Team B (+5 pts)!');
+  });
+
+  els.lyricChallengeChoices?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-lyric-choice]');
+    if (!button || !activeLyricChallenge || lyricChallengeAnsweredRoundId === activeLyricChallenge.roundId) return;
+    const choiceIndex = Number(button.dataset.lyricChoice);
+    if (!sendWs({ type: 'SUBMIT_LYRIC_ANSWER', roundId: activeLyricChallenge.roundId, choiceIndex })) {
+      return toast('Reconnect to answer the lyric challenge.');
+    }
+    lyricChallengeAnsweredRoundId = activeLyricChallenge.roundId;
+    lyricChallengeResultText = 'Answer submitted — waiting for the result.';
+    renderLyricChallenge(activeLyricChallenge);
   });
 
   // Profile tab — Avatar & Badge Color pickers + Tempo/Key

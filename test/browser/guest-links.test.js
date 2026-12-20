@@ -80,6 +80,14 @@ test('the TV Host advertises the HTTP LAN address and both guests follow Encore 
     await guest.getByLabel('Your Stage Name').fill('QR Guest');
     await guest.getByRole('button', { name: 'Connect to Stage' }).click();
     await guest.locator('#hdr-room-code').filter({ hasText: room }).waitFor();
+    await host.getByRole('button', { name: 'Modes', exact: true }).click();
+    await host.getByRole('button', { name: 'Start 20s Round', exact: true }).click();
+    await guest.locator('#lyric-challenge-panel').waitFor({ state: 'visible' });
+    assert.equal(await guest.locator('[data-lyric-choice]').count(), 4);
+    await guest.locator('[data-lyric-choice]').first().click();
+    await guest.locator('#lyric-challenge-status').filter({ hasText: /Correct!|Not this time|submitted/ }).waitFor();
+    await host.getByRole('button', { name: 'End Round', exact: true }).click();
+    await guest.locator('#lyric-challenge-panel').waitFor({ state: 'hidden' });
     await sing.goto(`${guestOrigin}/sing.html?mode=guest&room=${room}`);
     await sing.getByText(`Guest remote · Room ${room}`, { exact: true }).waitFor();
     for (const page of [guest, sing]) assert.equal(await page.getByText('Encore is on', { exact: false }).count(), 0);

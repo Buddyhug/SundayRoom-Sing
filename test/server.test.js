@@ -397,6 +397,25 @@ test('End-to-end REST API, WebSocket room lifecycle, cooldowns, and JSON persist
     hostWs.send(JSON.stringify({ type: 'TOGGLE_COZY_MODE', enabled: false }));
     await cozyOffP;
 
+    const lyricRoundP = waitForMessage(hostWs, (m) => m.type === 'LYRIC_CHALLENGE_STARTED');
+    hostWs.send(JSON.stringify({ type: 'START_LYRIC_CHALLENGE', songId: 'despacito', durationSec: 20 }));
+    const lyricRound = await lyricRoundP;
+    assert.equal(lyricRound.challenge.choices.length, 4);
+    assert.equal(Object.prototype.hasOwnProperty.call(lyricRound.challenge, 'answerIndex'), false);
+    const answerIndex = inst.state.rooms.get('GOLD').lyricChallenge.answerIndex;
+    const lyricResultP = waitForMessage(guestWs, (m) => m.type === 'LYRIC_CHALLENGE_RESULT');
+    guestWs.send(JSON.stringify({
+      type: 'SUBMIT_LYRIC_ANSWER',
+      roundId: lyricRound.challenge.roundId,
+      choiceIndex: answerIndex
+    }));
+    const lyricResult = await lyricResultP;
+    assert.equal(lyricResult.correct, true);
+    const lyricEndP = waitForMessage(hostWs, (m) => m.type === 'LYRIC_CHALLENGE_ENDED');
+    hostWs.send(JSON.stringify({ type: 'END_LYRIC_CHALLENGE' }));
+    const lyricEnd = await lyricEndP;
+    assert.ok(lyricEnd.correctChoice);
+
     // 6. Mad Libs + Hot Potato + Blind Audition + Wrap-Up
     const madlibP = waitForMessage(hostWs, (m) => m.type === 'ROOM_STATE' && m.room.madLibs.length === 1);
     guestWs.send(JSON.stringify({ type: 'ADD_MADLIB', target: 'noche', replacement: 'fiesta' }));
@@ -858,6 +877,10 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(recapHtml, /btn-reset-recap/);
   assert.match(hostHtml, /btn-reset-hall-of-fame/);
   assert.match(hostJs, /resetHallOfFame/);
+  assert.match(hostHtml, /btn-start-lyric-challenge/);
+  assert.match(hostJs, /START_LYRIC_CHALLENGE/);
+  assert.match(guestHtml, /lyric-challenge-panel/);
+  assert.match(guestJs, /SUBMIT_LYRIC_ANSWER/);
   assert.match(hostHtml, /15s Highlight · Stage \+ Audio/);
   assert.match(hostHtml, /id="recording-consent"/);
   assert.match(hostHtml, /id="btn-toggle-crowd"/);

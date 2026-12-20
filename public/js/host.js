@@ -70,6 +70,7 @@
   // Ghost recording toggle
   let isGhostRecording = false;
   let isHighlightRecording = false;
+  let lyricChallengeSummary = '';
 
   // DOM refs
   const els = {
@@ -210,6 +211,30 @@
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
+  }
+
+  function renderLyricChallenge(challenge) {
+    const select = document.getElementById('lyric-challenge-song');
+    const status = document.getElementById('lyric-challenge-status');
+    const results = document.getElementById('lyric-challenge-results');
+    if (select && select.options.length === 0 && catalog.length > 0) {
+      catalog.forEach((song) => {
+        const option = document.createElement('option');
+        option.value = song.id;
+        option.textContent = `${song.title} — ${song.artist}`;
+        select.appendChild(option);
+      });
+    }
+    if (!status || !results) return;
+    if (!challenge) {
+      status.textContent = lyricChallengeSummary ? 'Last round' : 'Off';
+      results.textContent = lyricChallengeSummary;
+      return;
+    }
+    lyricChallengeSummary = '';
+    const remaining = Math.max(0, Math.ceil((Number(challenge.endsAt || 0) - Date.now()) / 1000));
+    status.textContent = remaining > 0 ? `Live · ${challenge.answeredCount || 0} answered` : 'Expired';
+    results.textContent = `${challenge.sourceTitle || 'Current song'} · ${remaining > 0 ? `${remaining}s remaining` : 'waiting for host to end the round'}`;
   }
 
   function setAdvancedControls(enabled) {
@@ -511,6 +536,7 @@
       });
     }
     renderGiftQueue();
+    renderLyricChallenge(roomState.lyricChallenge);
 
     // Pending approvals
     if (roomState.pendingQueue && roomState.pendingQueue.length > 0) {
@@ -1294,6 +1320,20 @@
       } else if (msg.type === 'SONG_WRAPUP') {
         showWrapupModal(msg.wrapup);
         refreshHallOfFame();
+      } else if (msg.type === 'LYRIC_CHALLENGE_STARTED') {
+        lyricChallengeSummary = '';
+        renderLyricChallenge(msg.challenge);
+        showCrowdBanner('FINISH THE LYRICS ROUND STARTED');
+      } else if (msg.type === 'LYRIC_CHALLENGE_PROGRESS') {
+        if (roomState?.lyricChallenge) {
+          roomState.lyricChallenge.answeredCount = msg.answeredCount || 0;
+          renderLyricChallenge(roomState.lyricChallenge);
+        }
+      } else if (msg.type === 'LYRIC_CHALLENGE_ENDED') {
+        const resultCount = Array.isArray(msg.results) ? msg.results.filter((result) => result.correct).length : 0;
+        lyricChallengeSummary = `Correct answer: ${msg.correctChoice || 'revealed on stage'} · ${resultCount} correct`;
+        renderLyricChallenge(null);
+        showCrowdBanner(`LYRIC ANSWER: ${msg.correctChoice || 'revealed'}`);
       } else if (msg.type === 'FAVORITE_MOMENT') {
         if (latestWrapup?.queueId === msg.queueId) {
           latestWrapup.favoriteMoment = msg.favorite === true;
@@ -2261,6 +2301,14 @@
   });
   document.getElementById('btn-refresh-battle').addEventListener('click', refreshCrossRoomBattle);
   document.getElementById('btn-reset-hall-of-fame').addEventListener('click', resetHallOfFame);
+  document.getElementById('btn-start-lyric-challenge').addEventListener('click', () => {
+    const songId = document.getElementById('lyric-challenge-song')?.value || roomState?.nowPlaying?.id || '';
+    lyricChallengeSummary = '';
+    sendWs({ type: 'START_LYRIC_CHALLENGE', songId, durationSec: 20 });
+  });
+  document.getElementById('btn-end-lyric-challenge').addEventListener('click', () => {
+    sendWs({ type: 'END_LYRIC_CHALLENGE' });
+  });
 
   // Concert Fullscreen & Wrap-Up Modal controls
   function toggleConcertMode() {

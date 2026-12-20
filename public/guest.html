@@ -306,6 +306,16 @@
         </div>
       </header>
       <div id="cozy-mode-banner" class="panel-sm hidden" style="margin:10px 12px 0;border-color:rgba(78,205,196,0.42);color:var(--teal-bright);" role="status">🎄 Christmas Cozy mode is on — supportive play, no sabotage or competition.</div>
+      <div id="lyric-challenge-panel" class="panel-sm hidden" style="margin:10px 12px 0;border-color:rgba(245,184,65,0.42);" role="region" aria-labelledby="lyric-challenge-title">
+        <div class="flex justify-between items-center">
+          <strong id="lyric-challenge-title">Finish the Lyrics</strong>
+          <span class="badge badge-gold" id="lyric-challenge-count">0 answered</span>
+        </div>
+        <div class="text-xs text-muted mt-sm" id="lyric-challenge-source"></div>
+        <div class="text-sm mt-sm" id="lyric-challenge-prompt"></div>
+        <div id="lyric-challenge-choices" class="mt-sm"></div>
+        <div class="text-xs text-dim mt-sm" id="lyric-challenge-status" role="status" aria-live="polite"></div>
+      </div>
 
       <!-- SONGS -->
       <div class="remote-tab" id="tab-songs">
