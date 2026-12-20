@@ -5,7 +5,7 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest feature commit: `412f2b1` (`Require approval for guest media imports`)
+- Latest feature commit: `95cce93` (`Add manual lyric import review`)
 
 ## Current State
 
