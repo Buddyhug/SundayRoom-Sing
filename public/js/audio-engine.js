@@ -154,6 +154,9 @@
       this.highlightRecorder = null;
       this.highlightChunks = [];
       this.highlightStopTimer = null;
+      this.highlightClipBlob = null;
+      this.highlightClipUrl = null;
+      this.highlightClipMimeType = '';
 
       // Warm-up
       this.warmupActive = false;
@@ -1191,6 +1194,28 @@
       };
     }
 
+    hasHighlightClip() {
+      return Boolean(this.highlightClipUrl);
+    }
+
+    downloadHighlightClip() {
+      if (!this.highlightClipUrl) return false;
+      const link = document.createElement('a');
+      link.href = this.highlightClipUrl;
+      link.download = `karaoke-highlight-${Date.now()}.webm`;
+      link.click();
+      return true;
+    }
+
+    clearHighlightClip() {
+      if (this.highlightClipUrl) URL.revokeObjectURL(this.highlightClipUrl);
+      this.highlightClipBlob = null;
+      this.highlightClipUrl = null;
+      this.highlightClipMimeType = '';
+      this.highlightChunks = [];
+      return true;
+    }
+
     /**
      * 15-second Highlight Clip .webm recorder (stage canvas + mixed Web Audio)
      */
@@ -1242,15 +1267,22 @@
         }
         const blob = new Blob(this.highlightChunks, { type: recorder.mimeType || 'video/webm' });
         if (recordingFailed) return;
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `karaoke-highlight-${Date.now()}.webm`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        if (!blob.size) {
+          videoTracks.forEach((track) => track.stop());
+          if (this.highlightRecorder === recorder) this.highlightRecorder = null;
+          if (onError) onError(new Error('The highlight recorder produced an empty clip.'));
+          return;
+        }
+        this.clearHighlightClip();
+        this.highlightClipBlob = blob;
+        this.highlightClipMimeType = blob.type || 'video/webm';
+        this.highlightClipUrl = URL.createObjectURL(blob);
         videoTracks.forEach((track) => track.stop());
         if (this.highlightRecorder === recorder) this.highlightRecorder = null;
-        if (onComplete) onComplete();
+        if (onComplete) onComplete({
+          mimeType: this.highlightClipMimeType,
+          size: blob.size
+        });
       };
       recorder.onerror = () => {
         recordingFailed = true;

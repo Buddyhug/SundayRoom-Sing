@@ -653,12 +653,14 @@
             <button id="btn-mic-toggle" class="btn btn-sm btn-coral" title="Shortcut: M">Enable Mic (M)</button>
             <button id="btn-warmup" class="btn btn-sm">10s Warm-Up</button>
             <button id="btn-highlight-clip" class="btn btn-sm" title="Records the composed stage, lyrics, camera backdrop, and mixed audio locally">15s Highlight · Stage + Audio</button>
+            <button id="btn-highlight-export" class="btn btn-sm" disabled>Export Highlight</button>
+            <button id="btn-highlight-delete" class="btn btn-sm btn-coral" disabled>Delete Highlight</button>
           </div>
         </div>
         <label class="text-xs text-muted" style="display:flex;align-items:center;gap:8px;margin-top:10px;">
           <input id="recording-consent" type="checkbox" /> I have consent to record this room locally. Nothing is uploaded automatically.
         </label>
-        <div id="highlight-recording-status" class="text-xs text-dim mt-sm" role="status" aria-live="polite">Highlight recorder: checking browser support…</div>
+        <div id="highlight-recording-status" class="text-xs text-dim mt-sm" role="status" aria-live="polite">Highlight recorder: checking browser support… No local clip is stored.</div>
 
         <div class="meters-grid">
           <div>

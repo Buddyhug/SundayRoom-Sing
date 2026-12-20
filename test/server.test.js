@@ -1251,6 +1251,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(guestHtml, /vocal-range\.js/);
   assert.match(guestJs, /describeDuetFit/);
   assert.match(hostHtml, /15s Highlight · Stage \+ Audio/);
+  assert.match(hostHtml, /id="btn-highlight-export"/);
+  assert.match(hostHtml, /id="btn-highlight-delete"/);
   assert.match(hostHtml, /id="recording-consent"/);
   assert.match(hostHtml, /id="btn-ghost-export"/);
   assert.match(hostHtml, /id="btn-ghost-delete"/);
@@ -1295,6 +1297,9 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(hostJs, /Confirm room recording consent/);
   assert.match(hostJs, /Recording Highlight…/);
   assert.match(audioEngineJs, /getHighlightRecordingCapabilities/);
+  assert.match(audioEngineJs, /hasHighlightClip/);
+  assert.match(audioEngineJs, /downloadHighlightClip/);
+  assert.match(audioEngineJs, /clearHighlightClip/);
   assert.match(audioEngineJs, /staticSupported/);
   assert.match(audioEngineJs, /audioMixReady/);
   assert.match(audioEngineJs, /MediaRecorder\.isTypeSupported/);

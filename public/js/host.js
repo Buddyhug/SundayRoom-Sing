@@ -169,22 +169,33 @@
     return false;
   }
 
-  function updateHighlightRecordingStatus() {
+  function updateHighlightRecordingStatus(message = '') {
     const status = document.getElementById('highlight-recording-status');
     const button = document.getElementById('btn-highlight-clip');
+    const exportButton = document.getElementById('btn-highlight-export');
+    const deleteButton = document.getElementById('btn-highlight-delete');
     if (!status || !button || typeof audio.getHighlightRecordingCapabilities !== 'function') return;
+    const hasClip = typeof audio.hasHighlightClip === 'function' && audio.hasHighlightClip();
+    if (exportButton) exportButton.disabled = !hasClip;
+    if (deleteButton) deleteButton.disabled = !hasClip;
     const capabilities = audio.getHighlightRecordingCapabilities(highlightCanvas);
     if (!capabilities.staticSupported) {
-      status.textContent = `Highlight recorder unavailable: ${capabilities.reason}`;
+      status.textContent = message || `Highlight recorder unavailable: ${capabilities.reason}${hasClip ? ' A local clip is stored; export or delete it.' : ' No local clip is stored.'}`;
       button.disabled = true;
       button.title = capabilities.reason;
       return;
     }
     button.disabled = false;
     button.title = 'Records the composed stage, lyrics, camera backdrop, and mixed audio locally';
-    status.textContent = capabilities.audioMixReady
-      ? `Highlight recorder ready · ${capabilities.mimeType}`
-      : 'Highlight recorder ready · local audio initializes when recording starts.';
+    if (message) {
+      status.textContent = message;
+    } else if (hasClip) {
+      status.textContent = `Highlight recorder ready · ${capabilities.mimeType} · one local clip stored in this browser tab.`;
+    } else {
+      status.textContent = capabilities.audioMixReady
+        ? `Highlight recorder ready · ${capabilities.mimeType} · No local clip is stored.`
+        : 'Highlight recorder ready · local audio initializes when recording starts. No local clip is stored.';
+    }
   }
 
   function updateGhostRecordingStatus(message = '') {
@@ -1942,26 +1953,39 @@
     isHighlightRecording = true;
     button.disabled = true;
     button.textContent = 'Recording Highlight…';
+    updateHighlightRecordingStatus('Recording a 15-second highlight locally… Nothing is uploaded automatically.');
     try {
       toast('Recording 15s composed Highlight Clip (.webm)...');
-      audio.recordHighlightClip(highlightCanvas, 15000, () => {
+      audio.recordHighlightClip(highlightCanvas, 15000, (clip) => {
         isHighlightRecording = false;
         button.disabled = false;
         button.textContent = '15s Highlight · Stage + Audio';
-        toast('Composed Highlight .webm clip downloaded!');
+        updateHighlightRecordingStatus(`Highlight stored locally in this browser tab · ${Math.round(clip.size / 1024)} KB. Export or delete it when ready.`);
+        toast('Highlight stored locally. Export it when ready.');
       }, (err) => {
         isHighlightRecording = false;
         button.disabled = false;
         button.textContent = '15s Highlight · Stage + Audio';
+        updateHighlightRecordingStatus(`Highlight recording failed: ${err.message}`);
         toast(err.message);
       });
     } catch (err) {
       isHighlightRecording = false;
       button.disabled = false;
       button.textContent = '15s Highlight · Stage + Audio';
+      updateHighlightRecordingStatus(`Highlight recording failed: ${err.message}`);
       toast(err.message);
     }
-    updateHighlightRecordingStatus();
+  });
+  document.getElementById('btn-highlight-export').addEventListener('click', () => {
+    if (!audio.downloadHighlightClip?.()) toast('Record a highlight first!');
+    else toast('Exported the local Highlight .webm clip.');
+  });
+  document.getElementById('btn-highlight-delete').addEventListener('click', () => {
+    if (!audio.hasHighlightClip?.()) return;
+    if (!confirm('Delete this local Highlight clip from this browser tab?')) return;
+    audio.clearHighlightClip();
+    updateHighlightRecordingStatus('Local Highlight clip deleted from this browser tab.');
   });
 
   document.getElementById('ar-mode-select').addEventListener('change', async (e) => {

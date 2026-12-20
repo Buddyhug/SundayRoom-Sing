@@ -5,7 +5,7 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest feature commit: `9b87254` (`Enable compatible audio key shifting`)
+- Latest feature commit: pending (`Keep highlight clips local until explicit export`)
 
 ## Current State
 
@@ -15,7 +15,7 @@ The active `/sing.html` route now keeps Host Stage as the only playback authorit
 
 The shared stage now includes a high-contrast, clock-driven `Next:` lyric line below the active lyric block on both Host Stage and Guest Remote, while the existing active/past lyric highlighting remains unchanged.
 
-The Host Stage now reports highlight recording capability before the user opts in: browser `MediaRecorder`, `MediaStream`, canvas capture, compatible WebM MIME type, and the mixed Web Audio destination are checked separately. The 15-second `.webm` download remains local-only and is explicitly described as a composited canvas of the visible stage layers rather than an automatic upload or cross-device recording.
+The Host Stage now reports highlight recording capability before the user opts in: browser `MediaRecorder`, `MediaStream`, canvas capture, compatible WebM MIME type, and the mixed Web Audio destination are checked separately. The 15-second `.webm` clip is retained only as a tab-local object URL after recording; the host explicitly exports or deletes it, and it is explicitly described as a composited canvas of the visible stage layers rather than an automatic upload or cross-device recording.
 
 Downloader safety now rejects unapproved direct HTTP inputs and invalid modes before spawning `yt-dlp`. Guest-imported media carries a private `requiresHostApproval` flag through the job callback and remains in the host’s pending queue even when ordinary queue approval is disabled; the Guest Remote reports “downloaded locally; waiting for host approval” instead of claiming the song is already on stage. Search remains local-download-only with no embedded YouTube player or feed ads.
 
