@@ -5,11 +5,11 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest commit: `97149c4` (`Add Android saved session resume`)
+- Latest commit: `5463e23` (`Show saved snapshot during reconnect recovery`)
 
 ## Current State
 
-The local-first karaoke app includes a Host Stage, Guest Remote, Android phone and Android TV clients, Apple client scaffolds, local media playback, synchronized lyrics, QR joining, signed room sessions, queue approval, Christmas Gift Mode, honest unscored behavior, optional Encore gameplay, shared-route Finish the Lyrics and Party Trivia, shared Gift Night preflight, Cozy mode controls, a shared song wrap-up handoff, and explicit Android saved-session resume.
+The local-first karaoke app includes a Host Stage, Guest Remote, Android phone and Android TV clients, Apple client scaffolds, local media playback, synchronized lyrics, QR joining, signed room sessions, queue approval, Christmas Gift Mode, honest unscored behavior, optional Encore gameplay, shared-route Finish the Lyrics and Party Trivia, shared Gift Night preflight, Cozy mode controls, a shared song wrap-up handoff, explicit Android saved-session resume, and a local reconnect snapshot.
 
 The active `/sing.html` route now keeps Host Stage as the only playback authority, shows Cozy status on Guest Remote, emits a wrap-up when the host ends a song, labels unverified results as `Unscored` / `Crowd hype`, preserves dedications, and presents a dismissible next-singer handoff card.
 
@@ -19,6 +19,12 @@ The active `/sing.html` route now keeps Host Stage as the only playback authorit
 - `RECONNECT SAVED ROOM` resumes the last host or guest session after the app is relaunched.
 - Switching rooms or switching between host and guest clears the stale token before reconnecting.
 - The existing in-process reconnect backoff remains unchanged; this adds explicit relaunch recovery.
+
+## Recovery Snapshot Completed
+
+- The offline recovery screen now shows the saved room code and last known singer/title when available.
+- The snapshot is derived from local room state only; it does not add cloud storage or expose provider credentials.
+- Retry and launch-screen actions remain available while the snapshot keeps the host/guest context visible.
 
 ## Encore Mode Completed
 
@@ -34,7 +40,7 @@ The active `/sing.html` route now keeps Host Stage as the only playback authorit
 
 ## Verification
 
-`npm run verify` passes `38/38` server tests and Docker Compose validation. `npm run test:browser` passes all `6/6` browser tests. `npm run native:contract` passes all six client contract checks. `npm run android:build` compiles the Android phone/tablet debug APK after the resume change. `npm run native:build` compiles both Android debug APKs and validates their artifacts. `npm run release:preflight -- http://localhost:3100` passes against the current SundayRoom process.
+`npm run verify` passes `38/38` server tests and Docker Compose validation. Browser coverage passes all `6/6` tests when run in bounded files (`4/4` guest links, playback, and recap reset); the aggregate command can exceed the 124-second shell window because those tests run sequentially. `npm run native:contract` passes all six client contract checks. `npm run android:build` compiles the Android phone/tablet debug APK after the resume change. `npm run native:build` compiles both Android debug APKs and validates their artifacts. `npm run release:preflight -- http://localhost:3100` passes against the current SundayRoom process.
 
 Roadmap checkpoint currently reports:
 
