@@ -425,9 +425,10 @@
     const isLibrary = Boolean(song.isLocalMedia || String(song.id || '').startsWith('lib_'));
     const id = escapeHtml(song.id || '');
     const favorite = state.profile?.favorites?.includes(song.id);
+    const duetGuidance = state.mode === 'guest' ? duetFitForSong(song) : null;
     const capabilities = [formatLabel(trackFormat(song))];
     if (song.hasLrc || (!isLibrary && Array.isArray(song.lines) && song.lines.length)) capabilities.push('Timed lyrics');
-    if (song.duetFriendly) capabilities.push('Duet-ready');
+    if (song.duetFriendly) capabilities.push(duetGuidance?.label || 'Duet-ready');
     if (song.bilingual) capabilities.push('Bilingual');
     const capabilityMarkup = capabilities.map((capability) => `<span class="song-capability">${escapeHtml(capability)}</span>`).join('');
     const queueButton = (mode, label, className = 'primary-button', accessibleLabel = label) => `<button type="button" class="${className}" data-action="queue" data-song-id="${id}" data-library="${isLibrary}" data-mode="${mode}" aria-label="${accessibleLabel}">${label}</button>`;
@@ -435,7 +436,7 @@
       const initials = (song.title || 'Untitled').trim().split(/\s+/).slice(0, 2).map((word) => word[0]).join('').toUpperCase();
       return `<article class="guest-song">
         <span class="guest-song-art" aria-hidden="true" data-format="${trackFormat(song)}">${escapeHtml(initials)}</span>
-        <div class="guest-song-copy"><h3>${escapeHtml(song.title || 'Untitled')}</h3><p>${escapeHtml(song.artist || 'Local track')}</p><div class="song-capabilities">${capabilityMarkup}</div></div>
+        <div class="guest-song-copy"><h3>${escapeHtml(song.title || 'Untitled')}</h3><p>${escapeHtml(song.artist || 'Local track')}</p><div class="song-capabilities">${capabilityMarkup}</div>${duetGuidance ? `<div class="small-note duet-guidance" data-duet-guidance title="${escapeHtml(duetGuidance.detail)}">${escapeHtml(duetGuidance.detail)}</div>` : ''}</div>
         <div class="guest-song-actions">
           <button class="guest-star" type="button" data-action="toggle-favorite" data-song-id="${id}" aria-label="${favorite ? 'Remove from favorites' : 'Add to favorites'}" aria-pressed="${Boolean(favorite)}">${favorite ? '★' : '☆'}</button>
           ${queueButton('single', 'Request', 'primary-button', actionLabel)}
@@ -469,6 +470,25 @@
 
   function formatLabel(format) {
     return ({ audio: 'Audio', video: 'Video', cdg: 'CD+G', demo: 'Demo' })[format] || format;
+  }
+
+  function duetFitForSong(song) {
+    if (!song || song.duetFriendly !== true) return null;
+    const range = state.vocalRange;
+    const targets = Array.isArray(song.lines)
+      ? song.lines.filter((line) => ['A', 'B'].includes(line?.part) && Number.isFinite(Number(line.targetHz))).map((line) => Number(line.targetHz))
+      : [];
+    if (!range || Number(range.sampleCount || 0) < 3 || !Number.isFinite(Number(range.lowHz)) || !Number.isFinite(Number(range.highHz))) {
+      return { label: 'Duet-ready', detail: 'A/B parts available; measure a few clear notes for local range guidance.' };
+    }
+    if (!targets.length) return { label: 'Duet-ready', detail: 'A/B parts available; this track has no local pitch targets.' };
+    const inRange = targets.filter((targetHz) => targetHz >= Number(range.lowHz) && targetHz <= Number(range.highHz)).length;
+    const fitPercent = Math.round((inRange / targets.length) * 100);
+    const label = fitPercent >= 75 ? 'Strong range fit' : fitPercent >= 45 ? 'Good range fit' : 'Stretch range';
+    return {
+      label,
+      detail: `${fitPercent}% of A/B pitch targets fall inside your observed range; guidance only, not a vocal score.`
+    };
   }
 
   function localTrackUrl(track) {

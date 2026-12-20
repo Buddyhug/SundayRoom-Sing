@@ -39,6 +39,7 @@ Android acceptance documentation now uses PowerShell variables for device serial
 - Guest Remote adds a `Duet picks` filter for catalog tracks with explicit A/B lyric parts.
 - Each duet-ready track shows `Duet-ready`, `Strong range fit`, `Good range fit`, or `Stretch range` guidance when the guest has at least three locally observed vocal-range samples.
 - The fit is derived in the browser from public pitch targets and the saved observed range; it never claims scoring, Vocal Twin matching, or a validated vocal assessment.
+- The active `/sing.html` Guest Remote now shows the same guidance on duet-ready song cards, while Host Stage cards remain unchanged.
 
 ## Android Session Resume Completed
 
