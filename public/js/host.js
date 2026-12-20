@@ -33,6 +33,8 @@
   let cdgPlayer = null;
   let cdgLoaded = false;
   let autoDjEnabled = localStorage.getItem('karaoke_auto_dj_enabled') === 'true';
+  const advancedControlsKey = 'sundayroom.host.advanced-controls';
+  let advancedControlsEnabled = localStorage.getItem(advancedControlsKey) === 'true';
   let sessionToken = localStorage.getItem('sundayroom.sing.host.token') || '';
   let reconnectEnabled = true;
   let encoreSettings = window.SundayRoomEncore?.load() || { enabled: false, difficulty: 'Normal', tapMode: false };
@@ -206,6 +208,28 @@
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
+  }
+
+  function setAdvancedControls(enabled) {
+    advancedControlsEnabled = Boolean(enabled);
+    const controls = [
+      ...document.querySelectorAll('[data-advanced-control]'),
+      document.getElementById('btn-highlight-clip'),
+      document.getElementById('recording-consent')?.closest('label'),
+      document.getElementById('btn-separate-stems'),
+      document.getElementById('btn-cancel-stems'),
+      document.getElementById('stem-status-label')
+    ].filter(Boolean);
+    controls.forEach((control) => control.classList.toggle('hidden', !advancedControlsEnabled));
+    const toggle = document.getElementById('btn-toggle-advanced');
+    if (toggle) {
+      toggle.textContent = advancedControlsEnabled ? 'Advanced: On' : 'Advanced: Off';
+      toggle.setAttribute('aria-pressed', String(advancedControlsEnabled));
+      toggle.classList.toggle('active-toggle', advancedControlsEnabled);
+    }
+    if (!advancedControlsEnabled && document.querySelector('.deck-tab.active')?.dataset.tab === 'battle') {
+      document.querySelector('.deck-tab[data-tab="queue"]')?.click();
+    }
   }
 
   let serverHttpsPort = 3443;
@@ -1344,6 +1368,12 @@
       if (btn.dataset.tab === 'audio') refreshAudioDeviceLists();
     });
   });
+  document.getElementById('btn-toggle-advanced')?.addEventListener('click', () => {
+    const next = !advancedControlsEnabled;
+    localStorage.setItem(advancedControlsKey, String(next));
+    setAdvancedControls(next);
+  });
+  setAdvancedControls(advancedControlsEnabled);
 
   function togglePlayPause() {
     if (!roomState || !roomState.nowPlaying) {

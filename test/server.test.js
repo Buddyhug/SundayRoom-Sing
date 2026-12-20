@@ -623,6 +623,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(hostHtml, /id="btn-toggle-cozy"/);
   assert.match(hostHtml, /id="preflight-list"/);
   assert.match(hostHtml, /id="btn-start-christmas"/);
+  assert.match(hostHtml, /id="btn-toggle-advanced"/);
+  assert.match(hostHtml, /data-advanced-control/);
   assert.match(hostHtml, /id="btn-end-keepsake"/);
   assert.match(hostJs, /keepsakeLink/);
   assert.match(hostHtml, /id="gift-secret-queue"/);
@@ -633,6 +635,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(hostJs, /ADD_GIFT_SONG/);
   assert.match(hostJs, /REVEAL_GIFT_QUEUE/);
   assert.match(hostJs, /Christmas Night started/);
+  assert.match(hostJs, /advancedControlsKey/);
+  assert.match(hostJs, /setAdvancedControls/);
   assert.match(hostJs, /updatePreflightChecklist/);
   assert.match(hostHtml, /data-vibe="christmas"/);
   assert.match(hostJs, /method: 'DELETE'/);

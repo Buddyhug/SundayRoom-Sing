@@ -684,7 +684,7 @@
           <div class="flex items-center gap-sm">
             <span>Lyric Offset: <strong class="mono" id="lag-offset-label">0ms</strong></span>
             <input type="range" id="lag-offset-slider" min="-1500" max="1500" step="50" value="0" style="width:150px;" aria-label="Shift lyrics to match the selected output path" />
-            <button id="btn-autocalibrate" class="btn btn-sm">Auto-Calibrate</button>
+            <button id="btn-autocalibrate" class="btn btn-sm" data-advanced-control>Auto-Calibrate</button>
           </div>
           <div>Hotkeys: <span class="mono">Space</span> Play · <span class="mono">N</span> Next · <span class="mono">M</span> Mute Mic · <span class="mono">F</span> Fullscreen</div>
         </div>
@@ -728,7 +728,11 @@
         <button class="deck-tab active" data-tab="queue">Queue</button>
         <button class="deck-tab" data-tab="audio">Audio FX</button>
         <button class="deck-tab" data-tab="modes">Modes</button>
-        <button class="deck-tab" data-tab="battle">Battle</button>
+        <button class="deck-tab" data-tab="battle" data-advanced-control>Battle</button>
+      </div>
+      <div class="flex items-center justify-between text-xs text-muted">
+        <span>Host controls</span>
+        <button id="btn-toggle-advanced" class="btn btn-sm" type="button" aria-pressed="false">Advanced: Off</button>
       </div>
 
       <!-- TAB: QUEUE & CATALOG -->
@@ -737,7 +741,7 @@
           <select id="host-catalog-select" aria-label="Quick add song from catalog"></select>
           <button id="btn-host-add-song" class="btn btn-gold btn-sm">Add</button>
         </div>
-        <div class="flex gap-xs mt-sm flex-wrap">
+        <div class="flex gap-xs mt-sm flex-wrap" data-advanced-control>
           <button id="btn-mystery-roulette" class="btn btn-sm">Mystery Roulette</button>
           <button id="btn-start-medley" class="btn btn-sm">Team Medley</button>
           <button id="btn-load-sample-lrc" class="btn btn-sm">Load Sample .lrc</button>
@@ -751,7 +755,7 @@
           <div id="host-library-list" class="mt-sm text-xs text-dim">Drop MP3, WAV, MP4, CD+G (.cdg/.zip), or .lrc into <code>songs/</code> and click Rescan.</div>
         </div>
 
-        <div class="panel-sm mt-sm">
+        <div class="panel-sm mt-sm" data-advanced-control>
           <div class="flex items-center justify-between">
             <label for="ytdlp-input" style="margin:0;">Download Song to <code>songs/</code> (yt-dlp)</label>
             <span class="badge" id="ytdlp-status-badge">Checking...</span>
@@ -855,9 +859,9 @@
             <button id="btn-feedback-guard" class="btn btn-sm active-toggle">3.1kHz Guard</button>
             <button id="btn-highnote-safety" class="btn btn-sm active-toggle">High-Note Net</button>
             <button id="btn-auto-duck" class="btn btn-sm active-toggle">Auto-Ducking</button>
-            <button id="btn-beat-toggle" class="btn btn-sm active-toggle">Test Beat: ON</button>
-            <button id="btn-autodj-toggle" class="btn btn-sm">Auto-DJ Lounge</button>
-            <button id="btn-sync-beeps" class="btn btn-sm">4-Beat Sync Test</button>
+            <button id="btn-beat-toggle" class="btn btn-sm active-toggle" data-advanced-control>Test Beat: ON</button>
+            <button id="btn-autodj-toggle" class="btn btn-sm" data-advanced-control>Auto-DJ Lounge</button>
+            <button id="btn-sync-beeps" class="btn btn-sm" data-advanced-control>4-Beat Sync Test</button>
           </div>
         </div>
 
@@ -919,11 +923,11 @@
         <div class="panel-sm mt-sm">
           <label>Ghost Duet &amp; AR Camera Backdrop</label>
           <div class="flex gap-xs flex-wrap">
-            <button id="btn-ghost-rec" class="btn btn-sm">Rec Ghost Layer</button>
-            <button id="btn-ghost-play" class="btn btn-sm">Play Ghost</button>
+            <button id="btn-ghost-rec" class="btn btn-sm" data-advanced-control>Rec Ghost Layer</button>
+            <button id="btn-ghost-play" class="btn btn-sm" data-advanced-control>Play Ghost</button>
           </div>
           <div class="flex gap-xs mt-sm flex-wrap">
-            <select id="ar-mode-select" aria-label="AR Camera Backdrop Mode">
+            <select id="ar-mode-select" data-advanced-control aria-label="AR Camera Backdrop Mode">
               <option value="off">AR Camera: Off</option>
               <option value="neon">AR Backdrop: Neon</option>
               <option value="vhs">AR Backdrop: VHS</option>
@@ -938,21 +942,21 @@
         <div class="toggle-grid">
           <button id="btn-toggle-approval" class="btn btn-sm">Queue Approval</button>
           <button id="btn-toggle-mc" class="btn btn-sm">MC: Toast</button>
-          <button id="btn-toggle-blind" class="btn btn-sm">Blind Audition</button>
-          <button id="btn-toggle-hotpotato" class="btn btn-sm">Hot Potato</button>
+          <button id="btn-toggle-blind" class="btn btn-sm" data-advanced-control>Blind Audition</button>
+          <button id="btn-toggle-hotpotato" class="btn btn-sm" data-advanced-control>Hot Potato</button>
           <button id="btn-toggle-acappella" class="btn btn-sm">A Cappella Drop</button>
           <button id="btn-toggle-bilingual" class="btn btn-sm active-toggle">Bilingual Lyrics</button>
-          <button id="btn-toggle-sip" class="btn btn-sm">Party Sip Cues</button>
+          <button id="btn-toggle-sip" class="btn btn-sm" data-advanced-control>Party Sip Cues</button>
           <button id="btn-toggle-cozy" class="btn btn-sm btn-gold">Christmas Cozy: Off</button>
-          <button id="btn-role-swap" class="btn btn-sm">Role-Swap Now</button>
+          <button id="btn-role-swap" class="btn btn-sm" data-advanced-control>Role-Swap Now</button>
         </div>
 
-        <div class="flex gap-xs mt-sm">
+        <div class="flex gap-xs mt-sm" data-advanced-control>
           <button id="btn-spin-hotpotato" class="btn btn-gold btn-sm" style="flex:1;">Spin Pass-the-Mic</button>
           <button id="btn-clear-madlibs" class="btn btn-sm">Clear Mad Libs</button>
         </div>
 
-        <div class="panel-sm mt-sm">
+        <div class="panel-sm mt-sm" data-advanced-control>
           <label for="callout-input">Send Stage Callout Prompt</label>
           <div class="flex gap-xs">
             <input type="text" id="callout-input" placeholder="EVERYBODY HANDS UP!" />
@@ -965,7 +969,7 @@
           <div id="host-madlibs-list" class="text-xs text-dim mt-sm">None active yet. Guests can submit swaps from their phones.</div>
         </div>
 
-        <div class="panel-sm mt-sm" id="encore-controls">
+        <div class="panel-sm mt-sm" id="encore-controls" data-advanced-control>
           <div class="flex justify-between items-center">
             <span class="text-xs text-muted">ENCORE · OPTIONAL SCORING</span>
             <span class="badge" id="encore-status">Traditional</span>

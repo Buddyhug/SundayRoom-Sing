@@ -71,6 +71,10 @@ test('the TV Host advertises the HTTP LAN address and both guests follow Encore 
     assert.equal(await host.locator('#qr-join-url').textContent(), joinUrl.href);
     const room = joinUrl.searchParams.get('room');
     assert.equal(await host.locator('#stage-room-code').textContent(), room);
+    assert.equal(await host.getByRole('button', { name: 'Battle', exact: true }).isVisible(), false);
+    await host.getByRole('button', { name: 'Advanced: Off', exact: true }).click();
+    await host.getByRole('button', { name: 'Advanced: On', exact: true }).waitFor();
+    assert.equal(await host.getByRole('button', { name: 'Battle', exact: true }).isVisible(), true);
 
     await guest.goto(joinUrl.href);
     await guest.getByLabel('Your Stage Name').fill('QR Guest');
