@@ -5,7 +5,7 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest commit: `e755aa0` (`Add explicit Music Trivia mode`); duet guidance is staged for the next commit
+- Latest commit: `e210661` (`Expose duet guidance on Sing Stage`)
 
 ## Current State
 
