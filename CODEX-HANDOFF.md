@@ -5,7 +5,7 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest commit: `68c4e00` (`Add synchronized local light cues`)
+- Latest feature commit: `f7c5f09` (`Add optional smart-home light cue webhook`)
 
 ## Current State
 
