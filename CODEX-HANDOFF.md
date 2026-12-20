@@ -41,6 +41,12 @@ Android acceptance documentation now uses PowerShell variables for device serial
 - The fit is derived in the browser from public pitch targets and the saved observed range; it never claims scoring, Vocal Twin matching, or a validated vocal assessment.
 - The active `/sing.html` Guest Remote now shows the same guidance on duet-ready song cards, while Host Stage cards remain unchanged.
 
+## Local Light Cue Bridge Completed
+
+- Host-only shared Sing controls provide `off`, `warm`, `party`, `spotlight`, and `cozy` cues.
+- Cue state is bounded, persisted with the room, broadcast to guests, and rendered as synchronized local stage ambience.
+- The UI explicitly labels this as a visual/local bridge; no smart-home hardware, external webhook, or provider credential is connected or claimed.
+
 ## Android Session Resume Completed
 
 - Android phone/tablet clients persist the selected room role alongside the signed session token.

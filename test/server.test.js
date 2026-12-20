@@ -493,6 +493,13 @@ test('End-to-end REST API, WebSocket room lifecycle, cooldowns, and JSON persist
     const cozyOffP = waitForMessage(hostWs, (m) => m.type === 'ROOM_STATE' && m.room.settings.cozyMode === false);
     hostWs.send(JSON.stringify({ type: 'TOGGLE_COZY_MODE', enabled: false }));
     await cozyOffP;
+    const lightCueP = waitForMessage(guestWs, (m) => m.type === 'ROOM_STATE' && m.room.settings.lightCue === 'party');
+    hostWs.send(JSON.stringify({ type: 'SET_LIGHT_CUE', cue: 'party' }));
+    const lightCueState = await lightCueP;
+    assert.equal(lightCueState.room.settings.lightCue, 'party');
+    const invalidLightCueP = waitForMessage(hostWs, (m) => m.type === 'ERROR' && /light cue/i.test(m.message));
+    hostWs.send(JSON.stringify({ type: 'SET_LIGHT_CUE', cue: 'laser-grid' }));
+    await invalidLightCueP;
 
     const lyricRoundP = waitForMessage(hostWs, (m) => m.type === 'LYRIC_CHALLENGE_STARTED');
     hostWs.send(JSON.stringify({ type: 'START_LYRIC_CHALLENGE', songId: 'despacito', durationSec: 20 }));
@@ -987,6 +994,12 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(singJs, /data-action="trivia-answer"/);
   assert.match(singJs, /TRIVIA_RESULT/);
   assert.match(singJs, /duetFitForSong/);
+  assert.match(singJs, /set-light-cue/);
+  assert.match(serverSource, /VALID_LIGHT_CUES/);
+  assert.match(singJs, /duetFitForSong/);
+  assert.match(singJs, /set-light-cue/);
+  assert.match(serverSource, /VALID_LIGHT_CUES/);
+  assert.match(singHtml, /vocal-range\.js/);
   assert.match(singJs, /lyricChallengeMarkup/);
   assert.match(singJs, /data-action="start-lyric"/);
   assert.match(singJs, /data-action="lyric-answer"/);

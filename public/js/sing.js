@@ -273,6 +273,7 @@
           playbackReceivedAt = performance.now();
         }
         state.room = message.room;
+        document.documentElement.setAttribute('data-light-cue', state.room?.settings?.lightCue || 'off');
         state.guestJoinError = '';
         if (state.mode === 'guest') setStatus('Connected', 'online');
         state.catalog = Array.isArray(message.catalog) ? message.catalog : state.catalog;
@@ -876,9 +877,22 @@
     return `<section class="panel section-gap" data-party-trivia role="region" aria-labelledby="party-trivia-title"><div class="panel-header"><div><div class="eyebrow">Optional party game</div><h2 id="party-trivia-title">${triviaTitle}</h2></div><span class="pill">${challenge ? (expired ? 'Expired' : `${challenge.answeredCount || 0} answered`) : 'Off'}</span></div>${state.mode === 'host' ? '<p class="small-note">One answer per guest. Music Trivia uses a local fact bank. Christmas Cozy mode keeps Trivia off.</p>' : ''}${question}<div class="small-note section-gap" data-trivia-status role="status" aria-live="polite">${escapeHtml(status)}</div>${controls}${state.mode === 'host' && state.trivia.lastSummary ? `<div class="small-note section-gap">${escapeHtml(state.trivia.lastSummary)}</div>` : ''}</section>`;
   }
 
+  function lightCueMarkup() {
+    if (state.mode !== 'host') return '';
+    const activeCue = state.room?.settings?.lightCue || 'off';
+    const cues = [
+      ['off', 'Lights off'],
+      ['warm', 'Warm room'],
+      ['party', 'Party color'],
+      ['spotlight', 'Spotlight'],
+      ['cozy', 'Cozy glow']
+    ];
+    return `<section class="panel section-gap" data-light-cue-panel><div class="panel-header"><div><div class="eyebrow">Milestone 7 · local cue bridge</div><h2>Stage light cue</h2></div><span class="pill">${escapeHtml(activeCue)}</span></div><div class="light-cue-note">Visual cue only in this build. It synchronizes the Host Stage and Guest Remote; no smart-home hardware or credentials are connected.</div><div class="stage-controls">${cues.map(([cue, label]) => `<button class="${cue === activeCue ? 'primary-button' : 'ghost-button'}" data-action="set-light-cue" data-light-cue="${cue}" type="button">${label}</button>`).join('')}</div></section>`;
+  }
+
   function advancedHostToolsMarkup() {
     const active = Boolean(state.room?.lyricChallenge || state.room?.triviaChallenge || state.remoteMic);
-    return `<details class="panel section-gap advanced-host-tools" data-advanced-host-tools ${(active || state.advancedToolsOpen) ? 'open' : ''}><summary class="panel-header">Optional party tools &amp; device diagnostics</summary><div class="advanced-host-tools-body">${lyricChallengeMarkup()}${partyTriviaMarkup()}${remoteMicMarkup()}</div></details>`;
+    return `<details class="panel section-gap advanced-host-tools" data-advanced-host-tools ${(active || state.advancedToolsOpen) ? 'open' : ''}><summary class="panel-header">Optional party tools &amp; device diagnostics</summary><div class="advanced-host-tools-body">${lightCueMarkup()}${lyricChallengeMarkup()}${partyTriviaMarkup()}${remoteMicMarkup()}</div></details>`;
   }
 
   function hostView() {
@@ -2010,6 +2024,10 @@
     }
     if (action === 'end-trivia' && state.mode === 'host') {
       send({ type: 'END_TRIVIA_ROUND' });
+      return;
+    }
+    if (action === 'set-light-cue' && state.mode === 'host') {
+      send({ type: 'SET_LIGHT_CUE', cue: event.currentTarget.dataset.lightCue || 'off' });
       return;
     }
     if (action === 'trivia-answer' && state.mode === 'guest') {

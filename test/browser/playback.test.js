@@ -65,6 +65,9 @@ test('guests follow the Host Stage WAV clock and lyrics through pause, seek, and
     await guest.goto(`${origin}/sing.html?mode=guest&room=${room}`, { waitUntil: 'domcontentloaded' });
     await guest.getByText(`Guest remote · Room ${room}`, { exact: true }).waitFor();
     await host.getByText('Optional party tools & device diagnostics', { exact: true }).click();
+    await host.getByRole('button', { name: 'Party color', exact: true }).click();
+    await host.waitForFunction(() => document.documentElement.dataset.lightCue === 'party');
+    await guest.waitForFunction(() => document.documentElement.dataset.lightCue === 'party');
     await host.getByRole('button', { name: 'Start Trivia', exact: true }).click();
     const trivia = guest.getByRole('region', { name: 'Party Trivia' });
     await trivia.waitFor({ state: 'visible' });

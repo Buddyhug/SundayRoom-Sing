@@ -89,9 +89,10 @@ const CROWD_EVENTS = new Set([
 ]);
 
 const VALID_VIBES = new Set(['gold', 'club', 'lounge', 'arena', 'retro', 'neon-sunset', 'emerald-vip', 'christmas']);
+const VALID_LIGHT_CUES = new Set(['off', 'warm', 'party', 'spotlight', 'cozy']);
 const VALID_MC_STYLES = new Set(['toast', 'roast', 'hype']);
 const HOST_ONLY_COMMANDS = new Set([
-  'START_MEDLEY', 'IMPORT_PLAYLIST', 'ADVANCE_SONG', 'SONG_WRAPUP', 'SET_VIBE',
+  'START_MEDLEY', 'IMPORT_PLAYLIST', 'ADVANCE_SONG', 'SONG_WRAPUP', 'SET_VIBE', 'SET_LIGHT_CUE',
   'TOGGLE_APPROVAL', 'APPROVE_SONG', 'REJECT_SONG', 'TOGGLE_MC_STYLE',
   'TOGGLE_BLIND_AUDITION', 'SPIN_HOT_POTATO', 'TOGGLE_HOT_POTATO',
   'TOGGLE_ACAPPELLA', 'TOGGLE_SIP', 'TOGGLE_BILINGUAL', 'CLEAR_MADLIBS',
@@ -102,7 +103,7 @@ const WS_MESSAGE_TYPES = new Set([
   'PING', 'HOST_CREATE_ROOM', 'GUEST_JOIN', 'STAGE_JOIN', 'SAVE_PROFILE',
   'PHONE_MIC_UPDATE', 'PHONE_MIC_SIGNAL', 'QUEUE_SONG', 'QUEUE_MYSTERY',
   'START_MEDLEY', 'IMPORT_PLAYLIST', 'REMOVE_QUEUED_SONG', 'PLAYBACK_UPDATE',
-  'ADVANCE_SONG', 'SONG_WRAPUP', 'REACTION_BURST', 'SET_VIBE', 'TOGGLE_APPROVAL',
+  'ADVANCE_SONG', 'SONG_WRAPUP', 'REACTION_BURST', 'SET_VIBE', 'SET_LIGHT_CUE', 'TOGGLE_APPROVAL',
   'APPROVE_SONG', 'REJECT_SONG', 'VOTE_SKIP', 'TOGGLE_MC_STYLE',
   'TOGGLE_BLIND_AUDITION', 'TURN_CHAIR', 'TOGGLE_HOT_POTATO', 'SPIN_HOT_POTATO',
   'TOGGLE_ACAPPELLA', 'TOGGLE_SIP', 'TOGGLE_BILINGUAL', 'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'SET_ENCORE_SETTINGS', 'SET_GIFT_MODE', 'REVEAL_GIFT', 'ADD_GIFT_SONG', 'CLEAR_GIFT_QUEUE', 'REVEAL_GIFT_QUEUE', 'CROWD_EVENT', 'ROLE_SWAP', 'MARK_FAVORITE', 'START_LYRIC_CHALLENGE', 'SUBMIT_LYRIC_ANSWER', 'END_LYRIC_CHALLENGE', 'START_TRIVIA_ROUND', 'SUBMIT_TRIVIA_ANSWER', 'END_TRIVIA_ROUND',
@@ -135,6 +136,7 @@ const WS_ACTION_FIELDS = Object.freeze({
   SONG_WRAPUP: ['score', 'hype', 'pitchAccuracy', 'pitchSamplesTotal', 'pitchSamplesHit', 'heatmap', 'vocalTwin'],
   REACTION_BURST: ['emoji', 'from'],
   SET_VIBE: ['vibe'],
+  SET_LIGHT_CUE: ['cue'],
   TOGGLE_APPROVAL: ['enabled'],
   APPROVE_SONG: ['queueId'],
   REJECT_SONG: ['queueId'],
@@ -195,6 +197,7 @@ const WS_STRING_LIMITS = {
   teamB: 40,
   style: 24,
   vibe: 32,
+  cue: 24,
   event: 32,
   from: 64,
   instrument: 24,
@@ -1309,8 +1312,9 @@ function createRoomState(code) {
   return {
     code,
     createdAt: new Date().toISOString(),
-    vibe: 'gold',
-    settings: {
+      vibe: 'gold',
+      settings: {
+        lightCue: 'off',
       approvalRequired: false,
       mcStyle: 'toast',
       blindAudition: false,
@@ -1487,6 +1491,7 @@ function publicRoomState(room) {
       bilingual: settings.bilingual !== false,
       crowdEventsEnabled: settings.crowdEventsEnabled !== false,
       cozyMode: settings.cozyMode === true,
+      lightCue: VALID_LIGHT_CUES.has(settings.lightCue) ? settings.lightCue : 'off',
       encore: {
         enabled: settings.encore?.enabled === true,
         difficulty: ['Easy', 'Normal', 'Expert'].includes(settings.encore?.difficulty) ? settings.encore.difficulty : 'Normal',
@@ -3542,6 +3547,18 @@ function createServerInstance(options = {}) {
             persistRooms();
             broadcastRoomState(code);
           }
+          break;
+        }
+
+        case 'SET_LIGHT_CUE': {
+          const cue = sanitizeText(msg.cue, 24).toLowerCase();
+          if (!VALID_LIGHT_CUES.has(cue)) {
+            return sendJson(ws, { type: 'ERROR', message: 'That local light cue is not available.' });
+          }
+          room.settings.lightCue = cue;
+          persistRooms();
+          broadcastRoom(code, { type: 'LIGHT_CUE', cue, hardware: 'not-connected' });
+          broadcastRoomState(code);
           break;
         }
 
