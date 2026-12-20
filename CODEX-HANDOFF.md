@@ -5,7 +5,7 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest feature commit: pending (`Show light bridge delivery status`)
+- Latest feature commit: `341d112` (`Show light bridge delivery status`)
 
 ## Current State
 
