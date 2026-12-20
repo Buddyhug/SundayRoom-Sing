@@ -245,6 +245,13 @@
       .replace(/"/g, '&quot;');
   }
 
+  function durationSourceLabel(track) {
+    if (track?.durationSource === 'container') return 'Duration detected from file';
+    if (track?.durationSource === 'lyrics-estimate') return 'Duration estimated from timed lyrics';
+    if (track?.isLocalMedia) return 'Duration estimated until playback metadata loads';
+    return '';
+  }
+
   function renderLyricChallenge(challenge) {
     const select = document.getElementById('lyric-challenge-song');
     const status = document.getElementById('lyric-challenge-status');
@@ -505,7 +512,8 @@
       const singerLine = np.partnerName
         ? `Singers: ${np.singerAvatar || '🎤'} ${np.singerName} (A) & ${np.partnerName} (B)`
         : `Singer: ${np.singerAvatar || '🎤'} ${np.singerName}`;
-      els.songMeta.textContent = `${singerLine} · ${np.bpm || 115} BPM · ${np.genre || 'Karaoke'}`;
+      const durationNote = durationSourceLabel(np);
+      els.songMeta.textContent = `${singerLine} · ${np.bpm || 115} BPM · ${np.genre || 'Karaoke'}${durationNote ? ` · ${durationNote}` : ''}`;
       if (np.dedication) {
         els.dedication.textContent = `Dedication: "${np.dedication}"`;
         els.dedication.classList.remove('hidden');

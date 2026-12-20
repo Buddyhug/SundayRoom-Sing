@@ -481,6 +481,13 @@
     return ({ audio: 'Audio', video: 'Video', cdg: 'CD+G', demo: 'Demo' })[format] || format;
   }
 
+  function durationSourceLabel(track) {
+    if (track?.durationSource === 'container') return 'Duration detected from file';
+    if (track?.durationSource === 'lyrics-estimate') return 'Duration estimated from timed lyrics';
+    if (track?.isLocalMedia) return 'Duration estimated until playback metadata loads';
+    return '';
+  }
+
   function duetFitForSong(song) {
     if (!song || song.duetFriendly !== true) return null;
     const range = state.vocalRange;
@@ -760,6 +767,7 @@
     const stageGraphics = isHostStage && isLocal && current.hasCdg
       ? '<canvas id="stageCdg" class="stage-cdg" width="300" height="216" aria-label="CD+G karaoke graphics"></canvas>'
       : '';
+    const durationNote = durationSourceLabel(current);
     const mediaLabel = isHostStage ? (isLocal ? (isVideo ? 'Authorized local video' : 'Authorized local audio') : 'Demo lyric fixture') : 'Host Stage playback';
     const seekControl = isHostStage && isLocal
       ? `<label class="field-label stage-seek-label">Seek track <input data-stage-seek type="range" min="0" max="${Math.max(1, Number(current.durationSec || 1))}" step="0.1" value="${Math.max(0, Number(state.room?.playback?.positionSec || 0))}" aria-label="Seek current track" /></label>`
@@ -769,7 +777,7 @@
       : `<div class="stage-controls"><span class="small-note" data-playback-status>${escapeHtml(playbackStatus)}</span><span class="small-note mono" data-playback-time></span></div>`;
     const mediaNote = isHostStage ? 'Guests receive the synchronized room clock.' : 'Audio and media stay on the Host Stage.';
     const dedicationCard = current.dedication ? `<div class="stage-dedication" role="note">“${escapeHtml(current.dedication)}”</div>` : '';
-    return `<div class="stage-content"><div class="eyebrow">Now singing${isHostStage ? ` · ${mediaLabel}` : ''}</div><h2 class="stage-title">${escapeHtml(current.title)}</h2><div class="stage-artist">${escapeHtml(current.artist || 'SundayRoom Sing')} · ${escapeHtml(current.singerName || 'Singer')}${performanceMode}</div>${dedicationCard}${stageGraphics}${mediaElement}<div class="lyrics" id="lyrics">${lyricMarkup}</div><div class="stage-next-line" data-next-lyric role="status" aria-live="polite">Next: —</div><div class="progress"><span id="stageProgress"></span></div>${stageControls}<div class="stage-media-note">${mediaNote}</div></div>`;
+    return `<div class="stage-content"><div class="eyebrow">Now singing${isHostStage ? ` · ${mediaLabel}` : ''}</div><h2 class="stage-title">${escapeHtml(current.title)}</h2><div class="stage-artist">${escapeHtml(current.artist || 'SundayRoom Sing')} · ${escapeHtml(current.singerName || 'Singer')}${performanceMode}</div>${durationNote ? `<div class="stage-media-note">${durationNote}</div>` : ''}${dedicationCard}${stageGraphics}${mediaElement}<div class="lyrics" id="lyrics">${lyricMarkup}</div><div class="stage-next-line" data-next-lyric role="status" aria-live="polite">Next: —</div><div class="progress"><span id="stageProgress"></span></div>${stageControls}<div class="stage-media-note">${mediaNote}</div></div>`;
   }
 
   function wrapupMarkup() {

@@ -19,6 +19,7 @@ const {
 const {
   MAX_LRC_LINES,
   MAX_LRC_WORDS_PER_LINE,
+  probeWavDuration,
   scanLocalLibrary,
   toPublicTrack
 } = require('../lib/library');
@@ -169,6 +170,27 @@ test('local library bounds lyric metadata, keeps IDs stable, and rejects symlink
   } finally {
     fs.rmSync(songsDir, { recursive: true, force: true });
     fs.rmSync(outsideDir, { recursive: true, force: true });
+  }
+});
+
+test('local library probes valid WAV duration and labels fallback estimates', () => {
+  const songsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'karaoke-duration-songs-'));
+  try {
+    const verifiedPath = path.join(songsDir, 'Artist - Verified Duration.wav');
+    const fallbackPath = path.join(songsDir, 'Artist - Fallback Duration.mp3');
+    fs.writeFileSync(verifiedPath, buildTestStereoWav(1, 8000));
+    fs.writeFileSync(fallbackPath, Buffer.from('not-a-real-mp3'));
+
+    assert.equal(probeWavDuration(verifiedPath), 1);
+    const scanned = scanLocalLibrary(songsDir, parseLrc);
+    const verified = scanned.tracks.find((track) => track.title === 'Verified Duration');
+    const fallback = scanned.tracks.find((track) => track.title === 'Fallback Duration');
+    assert.equal(verified.durationSec, 1);
+    assert.equal(verified.durationSource, 'container');
+    assert.equal(fallback.durationSec, 180);
+    assert.equal(fallback.durationSource, 'default');
+  } finally {
+    fs.rmSync(songsDir, { recursive: true, force: true });
   }
 });
 
@@ -970,6 +992,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   const guestHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'guest.html'), 'utf8');
   const hostJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'host.js'), 'utf8');
   const guestJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'guest.js'), 'utf8');
+  const librarySource = fs.readFileSync(path.join(__dirname, '..', 'lib', 'library.js'), 'utf8');
   const downloaderJs = fs.readFileSync(path.join(__dirname, '..', 'lib', 'downloader.js'), 'utf8');
   const protocolDts = fs.readFileSync(path.join(__dirname, '..', 'types', 'protocol.d.ts'), 'utf8');
   const indexHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
@@ -1034,6 +1057,10 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(hostHtml, /id="btn-queue-lrc-import"/);
   assert.match(hostHtml, /Choose an authorized \.lrc file to review/);
   assert.match(hostJs, /summarizeLrc/);
+  assert.match(hostJs, /durationSourceLabel/);
+  assert.match(singJs, /Duration estimated until playback metadata loads/);
+  assert.match(librarySource, /probeWavDuration/);
+  assert.match(librarySource, /durationSource/);
   assert.match(hostJs, /Nothing is queued yet/);
   assert.match(hostHtml, /Queue Reviewed Lyrics/);
   assert.match(guestJs, /btn-guest-youtube-search/);
