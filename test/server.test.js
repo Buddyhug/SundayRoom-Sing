@@ -464,6 +464,9 @@ test('End-to-end REST API, WebSocket room lifecycle, cooldowns, and JSON persist
     const cozyErrorP = waitForMessage(guestWs, (m) => m.type === 'ERROR' && /Cozy mode/.test(m.message));
     guestWs.send(JSON.stringify({ type: 'CROWD_EVENT', event: 'AIRHORN' }));
     await cozyErrorP;
+    const cozyRoleSwapErrorP = waitForMessage(guestWs, (m) => m.type === 'ERROR' && /Role swapping is disabled in Cozy mode/.test(m.message));
+    guestWs.send(JSON.stringify({ type: 'ROLE_SWAP' }));
+    await cozyRoleSwapErrorP;
     const cozyOffP = waitForMessage(hostWs, (m) => m.type === 'ROOM_STATE' && m.room.settings.cozyMode === false);
     hostWs.send(JSON.stringify({ type: 'TOGGLE_COZY_MODE', enabled: false }));
     await cozyOffP;

@@ -3862,6 +3862,9 @@ function createServerInstance(options = {}) {
           if (room.settings.crowdEventsEnabled === false) {
             return sendJson(ws, { type: 'ERROR', message: 'Crowd events are disabled by the host.' });
           }
+          if (room.settings.cozyMode) {
+            return sendJson(ws, { type: 'ERROR', message: 'Role swapping is disabled in Cozy mode.' });
+          }
           if (room.nowPlaying) {
             const prevSinger = room.nowPlaying.singerName;
             const prevPartner = room.nowPlaying.partnerName || 'Crowd Partner';
