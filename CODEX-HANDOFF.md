@@ -5,11 +5,13 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest commit: `d701556` (`Verify Guest Remote Encore sync`)
+- Latest commit: `1fb6030` (`Add shared song wrap-up handoff`)
 
 ## Current State
 
-The local-first karaoke app includes a Host Stage, Guest Remote, Android phone and Android TV clients, Apple client scaffolds, local media playback, synchronized lyrics, QR joining, signed room sessions, queue approval, Christmas Gift Mode, honest unscored behavior, and optional Encore gameplay.
+The local-first karaoke app includes a Host Stage, Guest Remote, Android phone and Android TV clients, Apple client scaffolds, local media playback, synchronized lyrics, QR joining, signed room sessions, queue approval, Christmas Gift Mode, honest unscored behavior, optional Encore gameplay, shared-route Finish the Lyrics and Party Trivia, shared Gift Night preflight, Cozy mode controls, and a shared song wrap-up handoff.
+
+The active `/sing.html` route now keeps Host Stage as the only playback authority, shows Cozy status on Guest Remote, emits a wrap-up when the host ends a song, labels unverified results as `Unscored` / `Crowd hype`, preserves dedications, and presents a dismissible next-singer handoff card.
 
 ## Encore Mode Completed
 
@@ -25,7 +27,7 @@ The local-first karaoke app includes a Host Stage, Guest Remote, Android phone a
 
 ## Verification
 
-`npm test` passes `33/33` tests.
+`npm run verify` passes `37/37` server tests and Docker Compose validation. `npm run test:browser` passes all `6/6` browser tests. `npm run native:contract` passes all six client contract checks.
 
 Roadmap checkpoint currently reports:
 
@@ -40,11 +42,10 @@ Physical phone/tablet LAN acceptance still needs a real phone or tablet. Shield/
 
 ## Recommended Next Work
 
-1. Run `npm test` and `npm run roadmap:checkpoint`.
-2. Exercise Guest Remote Encore status in a browser room.
-3. Resolve the local server process/port used by `release:preflight`.
-4. Run physical Android LAN acceptance when a phone/tablet is available.
-5. Then continue larger roadmap work toward `3.0.8` and beyond.
+1. Resolve the local server process/port used by `release:preflight` if release preflight is needed.
+2. Run physical Android LAN acceptance when a phone/tablet is available; do not substitute an emulator for the real-device gate.
+3. Exercise the new wrap-up card, Cozy toggle, Gift preflight, Finish the Lyrics, and Party Trivia on the actual Shield/TV setup.
+4. Then continue larger roadmap work toward `3.0.8` and beyond without claiming hardware acceptance until exercised.
 
 ## Useful Commands
 
