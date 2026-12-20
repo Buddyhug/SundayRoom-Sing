@@ -37,6 +37,8 @@ The Android TV stage now reports `LOCAL MEDIA · loading`, `LOCAL MEDIA · TV pl
 
 The tvOS StageView now mirrors that truthful media hierarchy with AVPlayer failure observation. It labels authorized media while loading, marks decode failures as `MEDIA UNAVAILABLE · Host Stage continues`, pauses the local player, and never creates a second playback authority. Windows can run the static native contract check but cannot compile tvOS without Xcode on macOS.
 
+Android and Apple phone clients now gate queue, YouTube search, and local import actions on a confirmed `ROOM_STATE`. A live socket that is still connecting or reconnecting returns local guidance instead of sending premature room requests; the shared signed-session and host-approval flow remains unchanged.
+
 The Android phone/tablet client’s native request form now supports optional duet mode, partner name, and per-song dedication fields. These are sent through the existing signed `QUEUE_SONG` contract; single-song requests remain the default.
 
 The server also rejects direct `ROLE_SWAP` requests while Christmas Cozy mode is active, matching the legacy Guest Remote UI and preventing stale or untrusted clients from bypassing the safety setting.
@@ -133,6 +135,12 @@ Host microphone monitoring now defaults to OFF on a fresh browser and the initia
 - Apple TV now distinguishes local media loading, ready playback, and AVPlayer decode failure in the stage view.
 - `AVPlayerItemFailedToPlayToEndTime` and failed item status pause the local player and show `MEDIA UNAVAILABLE · Host Stage continues`.
 - The tvOS target remains read-only and requires Xcode/Apple TV hardware validation before release claims.
+
+## Native Phone Room-Ready Guard Completed
+
+- Android and Apple clients track whether the authoritative room snapshot has arrived.
+- Queue, YouTube search, and local import refuse premature actions with clear join/connection guidance.
+- Disconnects and room errors clear the ready state before reconnect attempts.
 
 ## Verification
 

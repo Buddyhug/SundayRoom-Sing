@@ -114,6 +114,10 @@ final class RoomClient {
     }
 
     void searchYouTube(String query, SearchCallback callback) {
+        if (socket == null || !connected || !roomReady) {
+            callback.onResult(new java.util.ArrayList<>(), "Join a room before searching YouTube");
+            return;
+        }
         String cleanQuery = query == null ? "" : query.trim();
         if (cleanQuery.isEmpty()) { callback.onResult(new java.util.ArrayList<>(), "Enter a song or artist first"); return; }
         String token = preferences.getString("sessionToken", "");
@@ -140,6 +144,10 @@ final class RoomClient {
     }
 
     void importYouTube(String url, String singerName, ImportCallback callback) {
+        if (socket == null || !connected || !roomReady) {
+            callback.onResult("Join a room before importing a song");
+            return;
+        }
         try {
             JSONObject payload = new JSONObject();
             payload.put("queryOrUrl", url);

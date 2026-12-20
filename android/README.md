@@ -18,6 +18,7 @@ This is the independent Android phone/tablet track (`9.0.0`). It is intentionall
 - Host and guest room entry, signed session persistence, room-scoped token reset, reconnect backoff, and explicit disconnect.
 - Live room/playback summaries, demo-song queue action, health/capabilities readiness check, accessibility labels, and LAN HTTP development support.
 - Room catalog search by title or artist, real catalog queue requests with optional duet partner and dedication fields, authenticated YouTube search, host-side local import/queue, and signed download progress polling.
+- Queue, YouTube search, and local import actions wait for a confirmed `ROOM_STATE`; a socket that is still connecting cannot send premature room requests.
 - PowerShell install and launch helpers for USB or Wi-Fi ADB targets.
 
 ## Build sequence

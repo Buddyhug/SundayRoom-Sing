@@ -9,6 +9,7 @@ This is the independent Apple phone/tablet track (`11.0.0`). The tvOS stage rema
 - QR/room-code join, signed session persistence, room-scoped reconnect, and stale-revision protection.
 - Queue, lyrics, room state, playback clock, and explicit offline/reconnecting states.
 - Room catalog search/queue requests plus authenticated YouTube search, host-side local import, and progress reporting.
+- Queue, YouTube search, and local import actions wait for a confirmed `ROOM_STATE`; a socket that is still connecting cannot send premature room requests.
 - Microphone permission only when local level or pitch feedback is enabled; no raw-audio persistence.
 - VoiceOver labels, Dynamic Type layout, privacy strings, signing, and TestFlight acceptance.
 

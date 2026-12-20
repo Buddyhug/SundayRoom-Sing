@@ -34,6 +34,7 @@ final class RoomClient: NSObject {
     private var requestedAction = "GUEST_JOIN"
     private var reconnectAttempt = 0
     private var reconnectEnabled = false
+    private var roomReady = false
     private var generation = UUID()
     private let defaults = UserDefaults.standard
 
@@ -59,6 +60,7 @@ final class RoomClient: NSObject {
         roomCode = room.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         singerName = singer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Singer" : singer
         requestedAction = "GUEST_JOIN"
+        roomReady = false
         if defaults.string(forKey: "roomCode") != roomCode { defaults.removeObject(forKey: "sessionToken") }
         defaults.set(roomCode, forKey: "roomCode")
         reconnectEnabled = true
@@ -75,6 +77,7 @@ final class RoomClient: NSObject {
         serverURL = normalized
         roomCode = room.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         requestedAction = "HOST_CREATE_ROOM"
+        roomReady = false
         if defaults.string(forKey: "roomCode") != roomCode { defaults.removeObject(forKey: "sessionToken") }
         defaults.set(roomCode, forKey: "roomCode")
         reconnectEnabled = true
@@ -84,7 +87,7 @@ final class RoomClient: NSObject {
     }
 
     func queueDemoSong() {
-        guard task != nil else {
+        guard task != nil, roomReady else {
             report("Join a room before queueing a song.")
             return
         }
@@ -96,7 +99,7 @@ final class RoomClient: NSObject {
     }
 
     func queueSong(_ song: Song) {
-        guard task != nil else {
+        guard task != nil, roomReady else {
             report("Join a room before queueing a song.")
             return
         }
@@ -104,6 +107,10 @@ final class RoomClient: NSObject {
     }
 
     func searchYouTube(_ query: String) {
+        guard task != nil, roomReady else {
+            report("Join a room before searching YouTube")
+            return
+        }
         guard let url = URL(string: serverURL + "/api/downloader/search?q=" + (query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")) else {
             report("Invalid YouTube search request")
             return
@@ -132,6 +139,10 @@ final class RoomClient: NSObject {
     }
 
     func importYouTube(_ result: YouTubeResult) {
+        guard task != nil, roomReady else {
+            report("Join a room before importing a song")
+            return
+        }
         guard let url = URL(string: serverURL + "/api/downloader/fetch") else { report("Invalid import request"); return }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
@@ -182,6 +193,7 @@ final class RoomClient: NSObject {
 
     func disconnect() {
         reconnectEnabled = false
+        roomReady = false
         generation = UUID()
         task?.cancel(with: .goingAway, reason: nil)
         task = nil
@@ -267,6 +279,7 @@ final class RoomClient: NSObject {
             guard let self, expectedGeneration == self.generation else { return }
             switch result {
             case .failure(let error):
+                self.roomReady = false
                 self.report("Disconnected: \(error.localizedDescription)")
                 self.scheduleReconnect(expectedGeneration)
             case .success(let message):
@@ -286,6 +299,7 @@ final class RoomClient: NSObject {
         guard let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let type = json["type"] as? String else { return }
         if type == "SESSION", let token = json["token"] as? String { defaults.set(token, forKey: "sessionToken"); report("Connected as \(json["role"] as? String ?? "guest")") }
         if type == "ROOM_STATE", let room = json["room"] as? [String: Any] {
+            roomReady = true
             emitSummary(room)
             if let catalog = json["catalog"] as? [[String: Any]] {
                 let songs = catalog.compactMap { item -> Song? in
@@ -296,6 +310,7 @@ final class RoomClient: NSObject {
             }
         }
         if type == "ERROR" {
+            roomReady = false
             let message = json["message"] as? String ?? "Room rejected the connection"
             let normalized = message.lowercased()
             if normalized.contains("room") && (normalized.contains("not found") || normalized.contains("invalid")) {
