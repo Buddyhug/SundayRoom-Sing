@@ -1217,6 +1217,9 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(guestJs, /describeDuetFit/);
   assert.match(hostHtml, /15s Highlight · Stage \+ Audio/);
   assert.match(hostHtml, /id="recording-consent"/);
+  assert.match(hostHtml, /id="btn-ghost-export"/);
+  assert.match(hostHtml, /id="btn-ghost-delete"/);
+  assert.match(hostHtml, /No Ghost Duet take is stored/);
   assert.match(hostHtml, /id="btn-toggle-crowd"/);
   assert.match(hostJs, /TOGGLE_CROWD_EVENTS/);
   assert.match(hostHtml, /Nothing is uploaded automatically/);
@@ -1244,6 +1247,11 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(hostJs, /function updateHighlightRecordingStatus/);
   assert.match(hostJs, /highlight-recording-status/);
   assert.match(hostJs, /function requireRecordingConsent/);
+  assert.match(hostJs, /updateGhostRecordingStatus/);
+  assert.match(hostJs, /microphone audio is not uploaded/);
+  assert.match(audioEngineJs, /downloadGhostLayer/);
+  assert.match(audioEngineJs, /clearGhostLayer/);
+  assert.match(audioEngineJs, /hasGhostLayer/);
   assert.match(hostJs, /Confirm room recording consent/);
   assert.match(hostJs, /Recording Highlight…/);
   assert.match(audioEngineJs, /getHighlightRecordingCapabilities/);

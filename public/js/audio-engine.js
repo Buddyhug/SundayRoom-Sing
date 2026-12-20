@@ -993,6 +993,9 @@
       if (!this.micStream || typeof MediaRecorder === 'undefined') {
         throw new Error('Enable microphone first to record a Ghost Duet layer');
       }
+      if (this.ghostRecorder && this.ghostRecorder.state !== 'inactive') {
+        throw new Error('A Ghost Duet recording is already in progress.');
+      }
       this.ghostChunks = [];
       const recorder = new MediaRecorder(this.micStream);
       this.ghostRecorder = recorder;
@@ -1001,6 +1004,8 @@
         const blob = new Blob(this.ghostChunks, { type: recorder.mimeType || 'audio/webm' });
         if (this.ghostAudioUrl) URL.revokeObjectURL(this.ghostAudioUrl);
         this.ghostAudioUrl = URL.createObjectURL(blob);
+        this.ghostChunks = [];
+        if (this.ghostRecorder === recorder) this.ghostRecorder = null;
       };
       recorder.start();
     }
@@ -1009,6 +1014,31 @@
       if (this.ghostRecorder && this.ghostRecorder.state !== 'inactive') {
         this.ghostRecorder.stop();
       }
+    }
+
+    hasGhostLayer() {
+      return Boolean(this.ghostAudioUrl);
+    }
+
+    downloadGhostLayer() {
+      if (!this.ghostAudioUrl) return false;
+      const link = document.createElement('a');
+      link.href = this.ghostAudioUrl;
+      link.download = `ghost-duet-${Date.now()}.webm`;
+      link.click();
+      return true;
+    }
+
+    clearGhostLayer() {
+      if (this.ghostAudioEl) {
+        this.ghostAudioEl.pause();
+        this.ghostAudioEl.src = '';
+        this.ghostAudioEl = null;
+      }
+      if (this.ghostAudioUrl) URL.revokeObjectURL(this.ghostAudioUrl);
+      this.ghostAudioUrl = null;
+      this.ghostChunks = [];
+      return true;
     }
 
     playGhostLayer() {

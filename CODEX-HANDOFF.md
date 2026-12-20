@@ -23,6 +23,8 @@ Host `.lrc` imports now require a local manual review before queueing. The brows
 
 The authorization regression now exercises guest attempts against playback, advance, vibe/light controls, queue approval/rejection, Cozy, Gift Mode, Encore, and trivia controls. The shared `HOST_ONLY_COMMANDS` gate remains the single server-side role check, and the test confirms every attempted mutation returns the host-only error before execution.
 
+Ghost Duet now has an explicit in-tab retention lifecycle: recording status says the microphone take is local and not uploaded, the host can export a `.webm` take, and the host can confirm deletion to revoke the object URL and clear the in-memory chunks. There is no server persistence or automatic sharing.
+
 The Android phone/tablet client’s native request form now supports optional duet mode, partner name, and per-song dedication fields. These are sent through the existing signed `QUEUE_SONG` contract; single-song requests remain the default.
 
 The server also rejects direct `ROLE_SWAP` requests while Christmas Cozy mode is active, matching the legacy Guest Remote UI and preventing stale or untrusted clients from bypassing the safety setting.

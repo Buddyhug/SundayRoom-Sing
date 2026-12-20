@@ -171,6 +171,18 @@
       : 'Highlight recorder ready · local audio initializes when recording starts.';
   }
 
+  function updateGhostRecordingStatus(message = '') {
+    const status = document.getElementById('ghost-recording-status');
+    const exportButton = document.getElementById('btn-ghost-export');
+    const deleteButton = document.getElementById('btn-ghost-delete');
+    const hasTake = typeof audio.hasGhostLayer === 'function' && audio.hasGhostLayer();
+    if (exportButton) exportButton.disabled = !hasTake;
+    if (deleteButton) deleteButton.disabled = !hasTake;
+    if (status) status.textContent = message || (hasTake
+      ? 'Ghost Duet take is stored only in this browser tab. Export it or delete it; it is never uploaded automatically.'
+      : 'No Ghost Duet take is stored in this browser tab.');
+  }
+
   function renderGiftQueue() {
     if (!els.giftSongSelect) return;
     if (els.giftSongSelect.options.length === 0 && catalog.length > 0) {
@@ -1864,6 +1876,7 @@
         isGhostRecording = true;
         e.currentTarget.textContent = 'Stop Ghost Rec';
         e.currentTarget.classList.add('btn-coral');
+        updateGhostRecordingStatus('Recording Ghost Duet locally… microphone audio is not uploaded.');
         toast('Recording Ghost Duet vocal take...');
       } catch (err) {
         toast(err.message);
@@ -1873,12 +1886,24 @@
       isGhostRecording = false;
       e.currentTarget.textContent = 'Rec Ghost Layer';
       e.currentTarget.classList.remove('btn-coral');
-      toast('Ghost Duet layer saved!');
+      updateGhostRecordingStatus('Finalizing local Ghost Duet take…');
+      window.setTimeout(() => updateGhostRecordingStatus(), 250);
+      toast('Ghost Duet layer saved locally.');
     }
   });
   document.getElementById('btn-ghost-play').addEventListener('click', () => {
     if (!audio.playGhostLayer()) toast('Record a Ghost Duet vocal take first!');
     else toast('Playing Ghost Duet layer');
+  });
+  document.getElementById('btn-ghost-export').addEventListener('click', () => {
+    if (!audio.downloadGhostLayer()) toast('Record a Ghost Duet vocal take first!');
+    else toast('Exported the local Ghost Duet .webm take.');
+  });
+  document.getElementById('btn-ghost-delete').addEventListener('click', () => {
+    if (!audio.hasGhostLayer?.()) return;
+    if (!confirm('Delete this local Ghost Duet take from this browser tab?')) return;
+    audio.clearGhostLayer();
+    updateGhostRecordingStatus('Ghost Duet take deleted from this browser tab.');
   });
 
   document.getElementById('btn-highlight-clip').addEventListener('click', () => {
