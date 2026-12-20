@@ -5,7 +5,7 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest feature commit: `0506940` (`Expand host authorization regression coverage`)
+- Latest feature commit: `c43c83b` (`Add Ghost Duet retention controls`)
 
 ## Current State
 
