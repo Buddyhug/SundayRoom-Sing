@@ -5,7 +5,7 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest feature commit: `6e48aec` (`Make Sing shell recover offline`)
+- Latest feature commit: `dcc3a5e` (`Handle offline Sing query URLs`)
 
 ## Current State
 
