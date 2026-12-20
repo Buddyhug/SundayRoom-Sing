@@ -689,6 +689,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(singJs, /recordHostSoundcheckRange/);
   assert.match(singJs, /baseLatency/);
   assert.match(singJs, /outputLatency/);
+  assert.match(androidLaunchScript, /\$launchArguments = @\('-s', \$Serial, 'shell', 'am', 'start', '-n', 'com\.buddyhug\.sundayroomsing\.tv\/.MainActivity'\)/);
+  assert.doesNotMatch(androidLaunchScript, /am start @extras -n/);
   assert.match(singJs, /excludes mic hardware, HDMI, Bluetooth, and Sonos buffering/);
   assert.match(singJs, /audio\.playbackRate = state\.stageTempo/);
   assert.match(singJs, /does not claim imported-track pitch shifting/);
@@ -819,7 +821,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(androidLanScript, /physical-phone-or-tablet/);
   assert.match(androidLanScript, /emulator-/);
   assert.match(androidTvAcceptance, /uiautomator dump/);
-  assert.match(androidTvAcceptance, /uiautomator dump --compressed/);
+  assert.match(androidTvAcceptance, /uiautomator dump \$path/);
+  assert.doesNotMatch(androidTvAcceptance, /uiautomator dump --compressed/);
   assert.match(androidTvActivity, /handler\.postDelayed\(this, 1000\)/);
   assert.match(androidTvActivity, /acceptanceMode/);
   assert.match(androidLaunchScript, /AcceptanceMode/);

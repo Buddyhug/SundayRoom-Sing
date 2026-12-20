@@ -22,11 +22,11 @@ if ($LASTEXITCODE -ne 0) {
     throw "Could not stop SundayRoom Sing Android TV on $Serial"
 }
 
-$extras = @()
-if ($HostUrl) { $extras += @('--es', 'hostUrl', $HostUrl) }
-if ($RoomCode) { $extras += @('--es', 'roomCode', $RoomCode) }
-if ($AcceptanceMode) { $extras += @('--ez', 'acceptanceMode', 'true') }
-& $adb -s $Serial shell am start @extras -n "com.buddyhug.sundayroomsing.tv/.MainActivity"
+$launchArguments = @('-s', $Serial, 'shell', 'am', 'start', '-n', 'com.buddyhug.sundayroomsing.tv/.MainActivity')
+if ($HostUrl) { $launchArguments += @('--es', 'hostUrl', $HostUrl) }
+if ($RoomCode) { $launchArguments += @('--es', 'roomCode', $RoomCode) }
+if ($AcceptanceMode) { $launchArguments += @('--ez', 'acceptanceMode', 'true') }
+& $adb @launchArguments
 if ($LASTEXITCODE -ne 0) {
     throw "Could not launch SundayRoom Sing on $Serial"
 }
