@@ -145,7 +145,7 @@ Host microphone monitoring now defaults to OFF on a fresh browser and the initia
 
 ## Verification
 
-`npm test` passes `41/41` server tests and Docker Compose validation. Browser coverage passes all `10/10` tests, including the malformed local-media decode recovery, Road Trip cached-catalog recovery, first-run offline guidance, legacy Guest Remote socket-drop recovery, the shared and legacy online duet partner picker flow, and Gift Night reveal/countdown. `npm run native:contract` passes all six native client contract checks plus the Apple TV media-recovery check. `npm run android:build` and `npm run androidtv:build` both pass; `node scripts/check-native-artifacts.mjs` validates both APKs, including the new Android request form. `npm run release:preflight -- http://localhost:3100` passes against the current SundayRoom process.
+`npm test` passes `41/41` server tests and Docker Compose validation. Browser coverage passes all `10/10` tests with the repository's bounded `--test-concurrency=2` runner, including the malformed local-media decode recovery, Road Trip cached-catalog recovery, first-run offline guidance, legacy Guest Remote socket-drop recovery, the shared and legacy online duet partner picker flow, and Gift Night reveal/countdown. `npm run native:contract` passes all six native client contract checks plus the Apple TV media-recovery check. `npm run android:build` and `npm run androidtv:build` both pass; `node scripts/check-native-artifacts.mjs` validates both APKs, including the new Android request form. `npm run release:preflight -- http://localhost:3100` passes against the current SundayRoom process.
 
 Roadmap checkpoint currently reports:
 
