@@ -82,6 +82,11 @@ test('guests follow the Host Stage WAV clock and lyrics through pause, seek, and
     await host.getByRole('button', { name: 'End Lyrics Round', exact: true }).click();
     await lyricChallenge.waitFor({ state: 'hidden' });
 
+    await host.getByRole('button', { name: 'Christmas Cozy: Off', exact: true }).click();
+    await guest.getByText('Christmas Cozy mode is on', { exact: false }).waitFor();
+    await host.getByRole('button', { name: 'Christmas Cozy: On', exact: true }).click();
+    await guest.getByText('Christmas Cozy mode is on', { exact: false }).waitFor({ state: 'hidden' });
+
     const guestStage = guest.getByRole('region', { name: 'Now singing' });
     await guestStage.getByRole('heading', { name: 'Playback Fixture' }).waitFor();
     assert.equal(await guestStage.locator('audio, video, [data-stage-seek]').count(), 0);
