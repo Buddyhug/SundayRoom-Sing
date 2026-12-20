@@ -1,15 +1,17 @@
 param(
   [string]$RoomCode = 'DSTA',
   [string]$SongTitle = '',
-  [string[]]$Serial = @()
+  [string[]]$Serial = @(),
+  [string]$AdbPath = ''
 )
 
 $ErrorActionPreference = 'Stop'
-$Serial = @($Serial | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
-$adb = Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe'
+$Serial = @($Serial | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ } | Select-Object -Unique)
+$adb = if ($AdbPath) { $AdbPath } else { Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe' }
 if (-not (Test-Path -LiteralPath $adb)) {
-  throw "ADB was not found at $adb. Install Android platform-tools first."
+  throw "ADB was not found at $adb. Install Android platform-tools or pass -AdbPath C:\path\to\adb.exe."
 }
+$adb = (Resolve-Path -LiteralPath $adb).Path
 if ($Serial.Count -eq 0) {
   $Serial = @(& $adb devices | Select-Object -Skip 1 | Where-Object { $_ -match '^\S+\s+device\s*$' } | ForEach-Object { ($_ -split '\s+')[0] })
 } else {
