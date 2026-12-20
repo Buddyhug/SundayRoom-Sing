@@ -926,7 +926,7 @@
         </div>
 
         <div class="panel-sm mt-sm">
-          <label for="beat-style-select">Built-In Test Beat &amp; Tempo / Synth Key</label>
+          <label for="beat-style-select">Tempo &amp; Key / Built-In Test Beat</label>
           <select id="beat-style-select">
             <option value="Pop">Beat: Pop Groove</option>
             <option value="Lo-Fi">Beat: Lo-Fi Chill</option>
@@ -937,9 +937,9 @@
             <input type="range" id="tempo-slider" min="0.85" max="1.25" step="0.05" value="1.0" />
           </div>
           <div class="mt-sm">
-            <label for="key-slider">Synth Key Shift: <span class="mono" id="key-label">0 st</span></label>
+            <label for="key-slider">Key Shift: <span class="mono" id="key-label">0 st</span></label>
             <input type="range" id="key-slider" min="-4" max="4" step="1" value="0" />
-            <div class="text-xs text-dim mt-xs">Applies to the built-in synthesized test beat only; imported tracks and stem playback remain unchanged.</div>
+            <div class="text-xs text-dim mt-xs" id="key-shift-note">Compatible imported audio and synchronized stems use browser pitch shifting; video remains unchanged.</div>
           </div>
           <div class="mt-sm">
             <label for="vocal-assist-slider">Vocal Assist: <span class="mono" id="vocal-assist-label">75%</span></label>

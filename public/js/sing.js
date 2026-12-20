@@ -569,7 +569,7 @@
       <label class="field-label">Stage name<input name="displayName" maxlength="30" value="${escapeHtml(profile.displayName || state.name || '')}" required /></label>
       <div class="form-row"><label class="field-label">Avatar<select name="avatar">${avatars.map((avatar) => `<option value="${avatar}" ${profile.avatar === avatar ? 'selected' : ''}>${avatar}</option>`).join('')}</select></label><label class="field-label">Badge<select name="badgeColor">${badgeColors.map((color) => `<option value="${color}" ${profile.badgeColor === color ? 'selected' : ''}>${color}</option>`).join('')}</select></label></div>
       <label class="field-label">Preferred key<select name="preferredKey">${keyOptions}</select></label>
-      <div class="small-note">Key preference is saved for future compatible playback; imported-track key shifting is not active yet.</div>
+      <div class="small-note">The Host Stage applies this key to compatible local audio and synchronized stems when browser pitch processing is available. Video and Guest Remote playback remain unchanged.</div>
       <label class="field-label">Preferred tempo <span class="range-value" data-tempo-value>${Number(profile.preferredTempo || 1).toFixed(2)}×</span><input name="preferredTempo" type="range" min="0.7" max="1.4" step="0.05" value="${Number(profile.preferredTempo || 1)}" data-tempo-range /></label>
       <div class="small-note">Observed vocal range: <strong data-profile-range>${escapeHtml(vocalRange.label)}</strong>. This is a local pitch snapshot, not a medical or full-range classification.</div>
       <button class="primary-button" type="submit">Save singer profile</button>
@@ -733,7 +733,7 @@
 
   function stageSyncMarkup() {
     const networkPath = state.stageOutputProfile === 'network';
-    return `<details class="advanced-stage-tools"><summary>Advanced timing &amp; output</summary><div class="sync-controls"><label class="field-label">Output path<select data-stage-output-profile><option value="direct" ${!networkPath ? 'selected' : ''}>Direct / wired / HDMI</option><option value="network" ${networkPath ? 'selected' : ''}>Sonos / network speaker</option></select></label><label class="field-label">Lyric offset <span class="range-value" data-stage-offset-value>${state.stageOffsetMs >= 0 ? '+' : ''}${state.stageOffsetMs}ms</span><input data-stage-offset type="range" min="-1500" max="1500" step="50" value="${state.stageOffsetMs}" /></label><label class="field-label">Playback speed <span class="range-value" data-stage-tempo-value>${state.stageTempo.toFixed(2)}×</span><input data-stage-tempo type="range" min="0.75" max="1.25" step="0.05" value="${state.stageTempo}" /></label><div class="sync-test-row"><button class="ghost-button" data-action="sync-test" type="button">Play 4-beat sync test</button><span class="small-note" data-sync-test-status>Listen on the actual output, then tune the offset manually.</span></div><div class="small-note">Positive values delay lyrics relative to the room clock. Network speaker buffering is variable, so use the 4-beat test and tune this manually. Keep live mic monitoring local or off on Sonos.</div><div class="small-note">Playback speed affects authorized local media only. This browser path does not claim imported-track pitch shifting.</div></div></details>`;
+    return `<details class="advanced-stage-tools"><summary>Advanced timing &amp; output</summary><div class="sync-controls"><label class="field-label">Output path<select data-stage-output-profile><option value="direct" ${!networkPath ? 'selected' : ''}>Direct / wired / HDMI</option><option value="network" ${networkPath ? 'selected' : ''}>Sonos / network speaker</option></select></label><label class="field-label">Lyric offset <span class="range-value" data-stage-offset-value>${state.stageOffsetMs >= 0 ? '+' : ''}${state.stageOffsetMs}ms</span><input data-stage-offset type="range" min="-1500" max="1500" step="50" value="${state.stageOffsetMs}" /></label><label class="field-label">Playback speed <span class="range-value" data-stage-tempo-value>${state.stageTempo.toFixed(2)}×</span><input data-stage-tempo type="range" min="0.75" max="1.25" step="0.05" value="${state.stageTempo}" /></label><div class="sync-test-row"><button class="ghost-button" data-action="sync-test" type="button">Play 4-beat sync test</button><span class="small-note" data-sync-test-status>Listen on the actual output, then tune the offset manually.</span></div><div class="small-note">Positive values delay lyrics relative to the room clock. Network speaker buffering is variable, so use the 4-beat test and tune this manually. Keep live mic monitoring local or off on Sonos.</div><div class="small-note">Playback speed preserves pitch for authorized local audio. The saved Host Stage key uses a browser granular pitch stage for compatible audio and stems; video and Guest Remote playback are unchanged.</div></div></details>`;
   }
 
   function currentStage() {
@@ -1151,7 +1151,11 @@
       localStorage.setItem('karaoke_stage_tempo', String(state.stageTempo));
       const output = screen.querySelector('[data-stage-tempo-value]');
       const audio = document.getElementById('stageAudio');
-      if (audio) audio.playbackRate = state.stageTempo;
+    if (audio) {
+      const engine = state.mode === 'host' ? getHostAudioEngine() : null;
+      if (engine) engine.setTempo(state.stageTempo);
+      else audio.playbackRate = state.stageTempo;
+    }
       if (output) output.textContent = `${state.stageTempo.toFixed(2)}×`;
     }));
     screen.querySelectorAll('[data-stage-seek]').forEach((range) => range.addEventListener('input', () => {
@@ -1622,7 +1626,10 @@
     const current = state.room?.nowPlaying;
     if (current && isLocalTrack(current)) {
       const mediaUrl = localTrackUrl(current);
-      if (audio.getAttribute('src') !== mediaUrl) audio.src = mediaUrl;
+      const engine = getHostAudioEngine();
+      if (audio.getAttribute('src') !== mediaUrl || engine.backingAudioEl !== audio) engine.loadMediaElement(audio, mediaUrl);
+      engine.setTempo(state.stageTempo);
+      engine.setKey(Number(state.profile?.preferredKey || 0));
       state.playback.mediaId = current.id;
       state.playback.queueId = current.queueId;
       state.playback.demo = false;
@@ -1634,6 +1641,7 @@
 
   function resetStageMedia() {
     const audio = document.getElementById('stageAudio');
+    if (state.mode === 'host' && hostAudioEngine) hostAudioEngine.clearBackingTrack();
     if (audio) {
       audio.pause();
       audio.removeAttribute('src');
@@ -2273,10 +2281,12 @@
       let position = stagePosition(current, audio);
       if (isLocal && audio) {
         if (state.playback.mediaId !== current.id || state.playback.queueId !== current.queueId) {
-          audio.src = localTrackUrl(current);
+          const engine = getHostAudioEngine();
+          engine.loadMediaElement(audio, localTrackUrl(current));
+          engine.setTempo(state.stageTempo);
+          engine.setKey(Number(state.profile?.preferredKey || 0));
           state.playback.mediaId = current.id;
           state.playback.queueId = current.queueId;
-          audio.playbackRate = state.stageTempo;
           audio.currentTime = Number(state.room?.playback?.positionSec || 0);
         }
         state.playback.demo = false;

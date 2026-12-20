@@ -437,7 +437,7 @@ test('End-to-end REST API, WebSocket room lifecycle, cooldowns, and JSON persist
     assert.equal(capabilities.capabilities.downloader, false);
     assert.equal(capabilities.capabilities.downloaderAvailable, false);
     assert.equal(capabilities.capabilities.stemSeparation, false);
-    assert.equal(capabilities.capabilities.importedTrackPitchShift, false);
+    assert.equal(capabilities.capabilities.importedTrackPitchShift, true);
     assert.equal(capabilities.capabilities.validatedVocalTwin, false);
     assert.equal(capabilities.capabilities.rawAudioStorage, false);
 
@@ -1015,7 +1015,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(singHtml, /\/js\/vocal-range\.js/);
   assert.match(singJs, /id="stageCdg"/);
   assert.match(singJs, /stageCdgPlayer\.renderToTime\(position\)/);
-  assert.match(singJs, /audio\.src = mediaUrl/);
+  assert.match(singJs, /engine\.loadMediaElement\(audio, mediaUrl\)/);
   assert.match(singJs, /id = 'soundcheckPanel'/);
   assert.match(singJs, /api\/capabilities/);
   assert.match(singJs, /Server capability contract unavailable/);
@@ -1194,8 +1194,10 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.doesNotMatch(androidLaunchScript, /am start @extras -n/);
   assert.match(singJs, /excludes mic hardware, HDMI, Bluetooth, and Sonos buffering/);
   assert.match(singJs, /audio\.playbackRate = state\.stageTempo/);
-  assert.match(singJs, /does not claim imported-track pitch shifting/);
-  assert.match(singJs, /imported-track key shifting is not active yet/);
+  assert.match(singJs, /engine\.loadMediaElement\(audio, mediaUrl\)/);
+  assert.match(singJs, /compatible local audio and synchronized stems/);
+  assert.match(audioEngineJs, /createScriptProcessor/);
+  assert.match(audioEngineJs, /_rebuildPitchShiftRouting/);
   assert.match(singJs, /Observed vocal range/);
   assert.match(singJs, /vocalRangeStorageKey/);
   assert.match(singJs, /recordSample\(state\.vocalRange/);
@@ -1211,8 +1213,8 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(audioEngineJs, /stemSyncToleranceSec/);
   assert.match(audioEngineJs, /Promise\.all\(\[this\.instrumentalStemEl\.play\(\)/);
   assert.match(hostHtml, /btn-cancel-stems/);
-  assert.match(hostHtml, /Built-In Test Beat &amp; Tempo \/ Synth Key/);
-  assert.match(hostHtml, /Applies to the built-in synthesized test beat only; imported tracks and stem playback remain unchanged\./);
+  assert.match(hostHtml, /Tempo &amp; Key \/ Built-In Test Beat/);
+  assert.match(hostHtml, /Compatible imported audio and synchronized stems use browser pitch shifting/);
   assert.match(hostHtml, /Unscored by design: this build records crowd hype without inventing pitch or vocal-match results\./);
   assert.match(hostHtml, /Speaker \/ HDMI output tested/);
   assert.match(hostHtml, /Gift Mode saved and previewed privately/);

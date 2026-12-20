@@ -35,6 +35,8 @@ The primary Sing route and Road Trip Mode now have local-first shell recovery. N
 
 Stem separation cancellation now has one cleanup path for HTTP cancellation and server shutdown. An in-progress worker is marked cancelled, terminated when present, and its temporary job directory is removed; a deterministic regression covers the in-progress case rather than only cancelling an already-ready job.
 
+Compatible local audio now has a truthful Host Stage key/tempo path. The browser preserves tempo pitch, routes the Host Stage audio element and synchronized stems through a bounded granular pitch stage for saved semitone preferences, leaves video and Guest Remote playback unchanged, and reports an explicit unavailable fallback when the browser lacks `ScriptProcessor`.
+
 The Android TV stage now reports `LOCAL MEDIA · loading`, `LOCAL MEDIA · TV playback enabled`, or `MEDIA UNAVAILABLE · Host Stage continues` instead of leaving a failed authorized track labeled playable. A failed media ID is not retried on every playback snapshot; the read-only stage waits for a different room track while keeping the browser Host Stage authoritative.
 
 The tvOS StageView now mirrors that truthful media hierarchy with AVPlayer failure observation. It labels authorized media while loading, marks decode failures as `MEDIA UNAVAILABLE · Host Stage continues`, pauses the local player, and never creates a second playback authority. Windows can run the static native contract check but cannot compile tvOS without Xcode on macOS.

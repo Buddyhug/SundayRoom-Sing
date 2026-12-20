@@ -1854,8 +1854,12 @@
     document.getElementById('tempo-label').textContent = `${Number(e.target.value).toFixed(2)}x`;
   });
   document.getElementById('key-slider').addEventListener('input', (e) => {
-    audio.setKey(e.target.value);
+    const applied = audio.setKey(e.target.value);
     document.getElementById('key-label').textContent = `${e.target.value > 0 ? '+' : ''}${e.target.value} st`;
+    const note = document.getElementById('key-shift-note');
+    if (note) note.textContent = applied
+      ? 'Compatible imported audio and synchronized stems use browser pitch shifting; video remains unchanged.'
+      : 'Imported-track key shifting is unavailable in this browser; the built-in test beat remains key-shiftable.';
   });
   document.getElementById('vocal-assist-slider').addEventListener('input', (e) => {
     audio.setVocalAssist(Number(e.target.value) / 100);

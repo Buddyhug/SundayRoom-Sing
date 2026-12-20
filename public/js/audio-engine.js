@@ -134,6 +134,13 @@
 
       this.backingAudioEl = null;
       this.backingNode = null;
+      this.backingPitchNode = null;
+      this.vocalsNode = null;
+      this.instrumentalNode = null;
+      this.vocalsPitchNode = null;
+      this.instrumentalPitchNode = null;
+      this.pitchShiftUnavailable = false;
+      this.pitchShiftGrainSize = 1024;
       this.stemSyncTimer = null;
       this.stemSyncToleranceSec = 0.06;
 
@@ -559,20 +566,116 @@
 
     setKey(semitones) {
       this.keySemitones = Math.max(-6, Math.min(6, Math.round(Number(semitones))));
+      this._rebuildPitchShiftRouting();
       this._applyPlaybackRate();
+      return !this.pitchShiftUnavailable;
+    }
+
+    _pitchShiftRequired() {
+      return this.keySemitones + this.sabotagePitchShift !== 0;
+    }
+
+    _canPitchShift() {
+      return Boolean(this.ctx && typeof this.ctx.createScriptProcessor === 'function');
+    }
+
+    _createPitchShiftNode(sourceNode, destination) {
+      if (!this._canPitchShift()) return null;
+      const grainSize = this.pitchShiftGrainSize;
+      const hopSize = Math.floor(grainSize / 2);
+      const ringSize = grainSize * 4;
+      const channelStates = [0, 1].map(() => ({
+        buffer: new Float32Array(ringSize),
+        writeIndex: 0,
+        framesSinceGrain: 0,
+        nextGrain: 0,
+        grains: [
+          { active: false, age: 0, readPos: 0 },
+          { active: false, age: 0, readPos: 0 }
+        ]
+      }));
+      const processor = this.ctx.createScriptProcessor(1024, 2, 2);
+      processor.onaudioprocess = (event) => {
+        const input = event.inputBuffer;
+        const output = event.outputBuffer;
+        const ratio = Math.pow(2, (this.keySemitones + this.sabotagePitchShift) / 12);
+        for (let channel = 0; channel < output.numberOfChannels; channel++) {
+          const outputData = output.getChannelData(channel);
+          const inputData = input.numberOfChannels
+            ? input.getChannelData(Math.min(channel, input.numberOfChannels - 1))
+            : null;
+          const state = channelStates[channel] || channelStates[0];
+          for (let index = 0; index < outputData.length; index++) {
+            const sample = inputData ? inputData[index] || 0 : 0;
+            state.buffer[state.writeIndex] = sample;
+            if (state.framesSinceGrain === 0) {
+              const grain = state.grains[state.nextGrain];
+              grain.active = true;
+              grain.age = 0;
+              grain.readPos = (state.writeIndex - grainSize * 2 + ringSize) % ringSize;
+              state.nextGrain = (state.nextGrain + 1) % state.grains.length;
+            }
+
+            let mixed = 0;
+            for (const grain of state.grains) {
+              if (!grain.active) continue;
+              const base = Math.floor(grain.readPos) % ringSize;
+              const next = (base + 1) % ringSize;
+              const fraction = grain.readPos - Math.floor(grain.readPos);
+              const sourceSample = state.buffer[base] * (1 - fraction) + state.buffer[next] * fraction;
+              const phase = grain.age / Math.max(1, grainSize - 1);
+              const window = 0.5 - 0.5 * Math.cos(2 * Math.PI * phase);
+              mixed += sourceSample * window;
+              grain.age += 1;
+              grain.readPos = (grain.readPos + ratio) % ringSize;
+              if (grain.age >= grainSize) grain.active = false;
+            }
+            outputData[index] = Math.max(-1, Math.min(1, mixed));
+            state.writeIndex = (state.writeIndex + 1) % ringSize;
+            state.framesSinceGrain = (state.framesSinceGrain + 1) % hopSize;
+          }
+        }
+      };
+      sourceNode.connect(processor);
+      processor.connect(destination);
+      return processor;
+    }
+
+    _rebuildPitchShiftRouting() {
+      const routes = [
+        { source: this.backingNode, destination: this.musicGain, node: 'backingPitchNode' },
+        { source: this.vocalsNode, destination: this.vocalsStemGain, node: 'vocalsPitchNode' },
+        { source: this.instrumentalNode, destination: this.instrumentalStemGain, node: 'instrumentalPitchNode' }
+      ];
+      this.pitchShiftUnavailable = false;
+      for (const route of routes) {
+        if (!route.source || !route.destination) continue;
+        try { route.source.disconnect(); } catch {}
+        if (this[route.node]) {
+          try { this[route.node].disconnect(); } catch {}
+          this[route.node] = null;
+        }
+        if (this._pitchShiftRequired()) {
+          this[route.node] = this._createPitchShiftNode(route.source, route.destination);
+          if (!this[route.node]) {
+            route.source.connect(route.destination);
+            this.pitchShiftUnavailable = true;
+          }
+        } else {
+          route.source.connect(route.destination);
+        }
+      }
     }
 
     _applyPlaybackRate() {
       const effectiveRate = Math.max(0.5, Math.min(2.0, this.tempo * this.sabotageSpeedMul));
-      if (this.backingAudioEl) {
-        this.backingAudioEl.playbackRate = effectiveRate;
-      }
-      if (this.vocalsStemEl) {
-        this.vocalsStemEl.playbackRate = effectiveRate;
-      }
-      if (this.instrumentalStemEl) {
-        this.instrumentalStemEl.playbackRate = effectiveRate;
-      }
+      [this.backingAudioEl, this.vocalsStemEl, this.instrumentalStemEl].forEach((element) => {
+        if (!element) return;
+        element.preservesPitch = true;
+        element.mozPreservesPitch = true;
+        element.webkitPreservesPitch = true;
+        element.playbackRate = effectiveRate;
+      });
     }
 
     setVocalAssist(val) {
@@ -589,17 +692,11 @@
         setTimeout(() => { this.sabotageSpeedMul = 1.0; this._applyPlaybackRate(); }, 10000);
       } else if (eventName === 'CHIPMUNK') {
         this.sabotagePitchShift = 6;
-        [this.backingAudioEl, this.vocalsStemEl, this.instrumentalStemEl].forEach((el) => {
-          if (el) {
-            el.preservesPitch = false;
-            el.playbackRate = 1.28;
-          }
-        });
+        this._rebuildPitchShiftRouting();
+        this._applyPlaybackRate();
         setTimeout(() => {
           this.sabotagePitchShift = 0;
-          [this.backingAudioEl, this.vocalsStemEl, this.instrumentalStemEl].forEach((el) => {
-            if (el) el.preservesPitch = true;
-          });
+          this._rebuildPitchShiftRouting();
           this._applyPlaybackRate();
         }, 10000);
       }
@@ -622,6 +719,22 @@
         }
       });
       this.backingAudioEl = null;
+      [this.backingNode, this.vocalsNode, this.instrumentalNode].forEach((node) => {
+        if (node) {
+          try { node.disconnect(); } catch {}
+        }
+      });
+      [this.backingPitchNode, this.vocalsPitchNode, this.instrumentalPitchNode].forEach((node) => {
+        if (node) {
+          try { node.disconnect(); } catch {}
+        }
+      });
+      this.backingNode = null;
+      this.backingPitchNode = null;
+      this.vocalsNode = null;
+      this.instrumentalNode = null;
+      this.vocalsPitchNode = null;
+      this.instrumentalPitchNode = null;
       this.vocalsStemEl = null;
       this.instrumentalStemEl = null;
       this.stemsLoaded = false;
@@ -645,26 +758,29 @@
     }
 
     loadBackingTrack(file) {
+      const url = URL.createObjectURL(file);
+      return this.loadMediaElement(new Audio(), url);
+    }
+
+    loadMediaUrl(url) {
+      return this.loadMediaElement(new Audio(), url);
+    }
+
+    loadMediaElement(element, url) {
+      if (!element) throw new Error('A compatible audio element is required.');
       this.ensureContext();
       this._clearBacking();
-      const url = URL.createObjectURL(file);
-      this.backingAudioEl = new Audio(url);
+      this.backingAudioEl = element;
       this.backingAudioEl.crossOrigin = 'anonymous';
+      if (url && this.backingAudioEl.getAttribute('src') !== url) this.backingAudioEl.src = url;
       this.backingNode = this.ctx.createMediaElementSource(this.backingAudioEl);
-      this.backingNode.connect(this.musicGain);
+      this._rebuildPitchShiftRouting();
       this._applyPlaybackRate();
       return this.backingAudioEl;
     }
 
-    loadMediaUrl(url) {
-      this.ensureContext();
+    clearBackingTrack() {
       this._clearBacking();
-      this.backingAudioEl = new Audio(url);
-      this.backingAudioEl.crossOrigin = 'anonymous';
-      this.backingNode = this.ctx.createMediaElementSource(this.backingAudioEl);
-      this.backingNode.connect(this.musicGain);
-      this._applyPlaybackRate();
-      return this.backingAudioEl;
     }
 
     loadSeparatedStems(vocalsUrl, instrumentalUrl) {
@@ -676,20 +792,19 @@
       this.instrumentalStemEl = new Audio(instrumentalUrl);
       this.instrumentalStemEl.crossOrigin = 'anonymous';
 
-      const vocNode = this.ctx.createMediaElementSource(this.vocalsStemEl);
-      const instNode = this.ctx.createMediaElementSource(this.instrumentalStemEl);
+      this.vocalsNode = this.ctx.createMediaElementSource(this.vocalsStemEl);
+      this.instrumentalNode = this.ctx.createMediaElementSource(this.instrumentalStemEl);
 
       this.vocalsStemGain = this.ctx.createGain();
       this.vocalsStemGain.gain.value = this.vocalAssist;
       this.instrumentalStemGain = this.ctx.createGain();
       this.instrumentalStemGain.gain.value = 1.0;
 
-      vocNode.connect(this.vocalsStemGain);
-      instNode.connect(this.instrumentalStemGain);
       this.vocalsStemGain.connect(this.musicGain);
       this.instrumentalStemGain.connect(this.musicGain);
 
       this.stemsLoaded = true;
+      this._rebuildPitchShiftRouting();
       this._applyPlaybackRate();
     }
 

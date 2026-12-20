@@ -1966,7 +1966,7 @@ function createServerInstance(options = {}) {
         downloaderAvailable: enableExperimentalFeatures && downloader.getStatus().available,
         stemSeparation: enableExperimentalFeatures,
         smartHomeLightWebhookConfigured: lightCueWebhook?.configured === true,
-        importedTrackPitchShift: false,
+        importedTrackPitchShift: true,
         validatedVocalTwin: false,
         rawAudioStorage: false
       }
