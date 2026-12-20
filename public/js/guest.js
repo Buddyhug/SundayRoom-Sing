@@ -92,6 +92,7 @@
     lyricChallengeChoices: document.getElementById('lyric-challenge-choices'),
     lyricChallengeStatus: document.getElementById('lyric-challenge-status'),
     triviaPanel: document.getElementById('trivia-panel'),
+    triviaTitle: document.getElementById('trivia-title'),
     triviaCount: document.getElementById('trivia-count'),
     triviaQuestion: document.getElementById('trivia-question'),
     triviaChoices: document.getElementById('trivia-choices'),
@@ -296,6 +297,7 @@
       return;
     }
     els.triviaPanel.classList.remove('hidden');
+    if (els.triviaTitle) els.triviaTitle.textContent = challenge.category === 'music' ? 'Music Trivia' : 'Party Trivia';
     els.triviaQuestion.textContent = challenge.question || 'Choose an answer.';
     els.triviaCount.textContent = `${challenge.answeredCount || 0} answered`;
     const answered = triviaAnsweredRoundId === challenge.roundId;
@@ -407,7 +409,7 @@
         triviaAnsweredRoundId = '';
         triviaResultText = '';
         renderTrivia(msg.challenge);
-        toast('Party Trivia started!');
+        toast(`${msg.challenge?.category === 'music' ? 'Music Trivia' : 'Party Trivia'} started!`);
       } else if (msg.type === 'TRIVIA_RESULT') {
         triviaAnsweredRoundId = msg.roundId || '';
         triviaResultText = msg.correct
@@ -418,7 +420,7 @@
       } else if (msg.type === 'TRIVIA_ENDED') {
         activeTrivia = null;
         renderTrivia(null);
-        toast(`Party Trivia ended. Correct answer: ${msg.correctChoice || 'revealed on stage'}`);
+        toast(`Trivia ended. Correct answer: ${msg.correctChoice || 'revealed on stage'}`);
       } else if (msg.type === 'PROFILE_DATA' && msg.profile) {
         profile = { ...profile, ...msg.profile };
         renderProfileForm();

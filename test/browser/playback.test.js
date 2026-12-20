@@ -73,6 +73,14 @@ test('guests follow the Host Stage WAV clock and lyrics through pause, seek, and
     await trivia.locator('[data-trivia-status]').filter({ hasText: /Correct!|Not this time|submitted/ }).waitFor();
     await host.getByRole('button', { name: 'End Trivia', exact: true }).click();
     await trivia.waitFor({ state: 'hidden' });
+    await host.getByRole('button', { name: 'Start Music Trivia', exact: true }).click();
+    const musicTrivia = guest.getByRole('region', { name: 'Music Trivia' });
+    await musicTrivia.waitFor({ state: 'visible' });
+    assert.equal(await musicTrivia.locator('[data-action="trivia-answer"]').count(), 4);
+    await musicTrivia.locator('[data-action="trivia-answer"]').first().click();
+    await musicTrivia.locator('[data-trivia-status]').filter({ hasText: /Correct!|Not this time|submitted/ }).waitFor();
+    await host.getByRole('button', { name: 'End Trivia', exact: true }).click();
+    await musicTrivia.waitFor({ state: 'hidden' });
     await guest.getByRole('button', { name: 'Request local track', exact: true }).click();
     await host.getByRole('button', { name: 'Start Finish the Lyrics', exact: true }).click();
     const lyricChallenge = guest.getByRole('region', { name: 'Finish the Lyrics' });

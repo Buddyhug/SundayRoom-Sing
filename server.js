@@ -72,6 +72,17 @@ const TRIVIA_BANK = Object.freeze([
   { question: 'What does a fair round-robin queue protect?', choices: ['Singer rotation', 'Microphone batteries', 'Video resolution', 'Internet bandwidth'], answerIndex: 0 }
 ]);
 
+const MUSIC_TRIVIA_BANK = Object.freeze([
+  { question: 'Which instrument traditionally has 88 keys?', choices: ['Guitar', 'Piano', 'Violin', 'Drums'], answerIndex: 1 },
+  { question: 'What does BPM measure in music?', choices: ['Beats per minute', 'Bass pressure modulation', 'Backing playback memory', 'Band pitch meter'], answerIndex: 0 },
+  { question: 'What is a group of three or more notes played together called?', choices: ['A rest', 'A cadence', 'A chord', 'A bridge'], answerIndex: 2 },
+  { question: 'What is a bridge usually used for in a song?', choices: ['Tuning the microphone', 'Repeating the intro exactly', 'Counting the audience', 'Adding a contrasting section'], answerIndex: 3 },
+  { question: 'What is the chorus of a song?', choices: ['A repeated section that often carries the hook', 'The final microphone check', 'A silent pause', 'The album cover'], answerIndex: 0 },
+  { question: 'Which instrument commonly has frets and six strings?', choices: ['Trumpet', 'Guitar', 'Flute', 'Cello'], answerIndex: 1 },
+  { question: 'What does a cappella mean?', choices: ['Played very loudly', 'Sung in a foreign language', 'Voices without instrumental accompaniment', 'Played only on a piano'], answerIndex: 2 },
+  { question: 'What is a duet?', choices: ['A song with no chorus', 'A solo with an echo', 'A four-part harmony', 'A performance by two singers or musicians'], answerIndex: 3 }
+]);
+
 const CROWD_EVENTS = new Set([
   'FIRE', 'AIRHORN', 'BLACKOUT', 'MIRROR', 'SPEED_UP', 'CHIPMUNK',
   'JOIN_STAGE', 'RADIO_EDIT', 'MADLIB', 'ROLE_SWAP', 'CHAIR_TURN', 'AIR_GUITAR'
@@ -117,7 +128,7 @@ const WS_ACTION_FIELDS = Object.freeze({
   START_LYRIC_CHALLENGE: ['songId', 'durationSec'],
   SUBMIT_LYRIC_ANSWER: ['roundId', 'choiceIndex'],
   END_LYRIC_CHALLENGE: [],
-  START_TRIVIA_ROUND: ['questionIndex', 'durationSec'],
+  START_TRIVIA_ROUND: ['questionIndex', 'durationSec', 'category'],
   SUBMIT_TRIVIA_ANSWER: ['roundId', 'choiceIndex'],
   END_TRIVIA_ROUND: [],
   ADVANCE_SONG: ['skipRecord'],
@@ -1592,6 +1603,7 @@ function publicTriviaChallenge(challenge) {
   if (!challenge || typeof challenge !== 'object' || Array.isArray(challenge)) return null;
   return {
     roundId: publicText(challenge.roundId, 80),
+    category: challenge.category === 'music' ? 'music' : 'party',
     question: publicText(challenge.question, 240),
     choices: Array.isArray(challenge.choices) ? challenge.choices.slice(0, 4).map((choice) => publicText(choice, 120)) : [],
     endsAt: publicNumber(challenge.endsAt, 0, Number.MAX_SAFE_INTEGER),
@@ -3427,12 +3439,15 @@ function createServerInstance(options = {}) {
           if (room.settings.cozyMode) {
             return sendJson(ws, { type: 'ERROR', message: 'Party Trivia is disabled in Cozy mode.' });
           }
-          const requestedIndex = Number.isInteger(msg.questionIndex) ? msg.questionIndex : crypto.randomInt(0, TRIVIA_BANK.length);
-          const question = TRIVIA_BANK[requestedIndex];
-          if (!question) return sendJson(ws, { type: 'ERROR', message: 'That trivia question is not available.' });
+          const category = msg.category === 'music' ? 'music' : 'party';
+          const bank = category === 'music' ? MUSIC_TRIVIA_BANK : TRIVIA_BANK;
+          const requestedIndex = Number.isInteger(msg.questionIndex) ? msg.questionIndex : crypto.randomInt(0, bank.length);
+          const question = bank[requestedIndex];
+          if (!question) return sendJson(ws, { type: 'ERROR', message: `That ${category === 'music' ? 'music ' : ''}trivia question is not available.` });
           const durationSec = Math.max(10, Math.min(60, Number(msg.durationSec || 20)));
           room.triviaChallenge = {
-            roundId: `trivia_${crypto.randomBytes(6).toString('hex')}`,
+            roundId: `${category === 'music' ? 'music_trivia' : 'trivia'}_${crypto.randomBytes(6).toString('hex')}`,
+            category,
             question: question.question,
             choices: question.choices,
             answerIndex: question.answerIndex,
@@ -3448,14 +3463,15 @@ function createServerInstance(options = {}) {
 
         case 'SUBMIT_TRIVIA_ANSWER': {
           const challenge = room.triviaChallenge;
+          const triviaLabel = challenge?.category === 'music' ? 'Music Trivia' : 'Party Trivia';
           if (!challenge || !publicTriviaChallenge(challenge)?.roundId) {
-            return sendJson(ws, { type: 'ERROR', message: 'There is no active Party Trivia round.' });
+            return sendJson(ws, { type: 'ERROR', message: 'There is no active trivia round.' });
           }
           if (Date.now() >= challenge.endsAt) {
-            return sendJson(ws, { type: 'ERROR', message: 'That Party Trivia round has ended.' });
+            return sendJson(ws, { type: 'ERROR', message: `That ${triviaLabel} round has ended.` });
           }
           if (ws._role !== 'guest' || !guestId || !room.guests[guestId]) {
-            return sendJson(ws, { type: 'ERROR', message: 'Join as a guest to answer Party Trivia.' });
+            return sendJson(ws, { type: 'ERROR', message: `Join as a guest to answer ${triviaLabel}.` });
           }
           if (msg.roundId !== challenge.roundId) {
             return sendJson(ws, { type: 'ERROR', message: 'That trivia round is no longer current.' });

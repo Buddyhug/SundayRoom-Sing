@@ -5,11 +5,11 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest commit: `637bc5d` (`Add Android duet request fields`)
+- Latest commit: pending (`Add explicit Music Trivia mode`)
 
 ## Current State
 
-The local-first karaoke app includes a Host Stage, Guest Remote, Android phone and Android TV clients, Apple client scaffolds, local media playback, synchronized lyrics, QR joining, signed room sessions, queue approval, Christmas Gift Mode, honest unscored behavior, optional Encore gameplay, shared-route Finish the Lyrics and Party Trivia, shared Gift Night preflight, Cozy mode controls, a shared song wrap-up handoff, explicit Android saved-session resume, a local reconnect snapshot, and a private Gift Night opening countdown.
+The local-first karaoke app includes a Host Stage, Guest Remote, Android phone and Android TV clients, Apple client scaffolds, local media playback, synchronized lyrics, QR joining, signed room sessions, queue approval, Christmas Gift Mode, honest unscored behavior, optional Encore gameplay, shared-route Finish the Lyrics, Party Trivia, and Music Trivia, shared Gift Night preflight, Cozy mode controls, a shared song wrap-up handoff, explicit Android saved-session resume, a local reconnect snapshot, and a private Gift Night opening countdown.
 
 The active `/sing.html` route now keeps Host Stage as the only playback authority, shows Cozy status on Guest Remote, emits a wrap-up when the host ends a song, labels unverified results as `Unscored` / `Crowd hype`, preserves dedications, and presents a dismissible next-singer handoff card.
 
@@ -26,6 +26,13 @@ Cozy recap output now preserves the private local setlist and memories while omi
 Gift Night now supports a bounded `0`, `5`, `10`, or `15` second “Tonight is your stage” opening countdown. The countdown starts only when the host reveals the gift, remains private before reveal, and is rendered on both shared and legacy Guest Remote routes. Each private planned song can also be marked solo or duet with a named host/partner and can carry its own short dedication/memory; the plan stays private until reveal and then carries into the authoritative queue, shared Sing stage card, legacy Host banner, and local recap.
 
 Android acceptance documentation now uses PowerShell variables for device serials and explicitly warns not to paste angle-bracket placeholders, preventing the parser error caused by commands such as `<phone-serial>`.
+
+## Music Trivia Completed
+
+- Host Stage and shared `/sing.html` expose separate `Start Trivia` and `Start Music Trivia` controls.
+- Music Trivia uses a distinct local fact bank with varied answer positions; the correct answer remains server-only until the host ends the round.
+- Guest Remote labels the active round dynamically, preserves one-answer-per-guest scoring, and remains blocked by Christmas Cozy mode.
+- The category is included in the public challenge payload without exposing `answerIndex`; the integration suite covers start, answer, end, and answer-hiding behavior.
 
 ## Android Session Resume Completed
 
@@ -54,7 +61,7 @@ Android acceptance documentation now uses PowerShell variables for device serial
 
 ## Verification
 
-`npm run verify` passes `38/38` server tests and Docker Compose validation. Browser coverage passes all `7/7` tests when run in bounded files (`5/5` guest links, playback, and recap reset); the aggregate command can exceed the 124-second shell window because those tests run sequentially. The Gift browser flow covers private duet planning, per-song dedication cards, stage reveal, and opening countdown. `npm run native:contract` passes all six client contract checks. `npm run android:build` and `npm run androidtv:build` both pass; `node scripts/check-native-artifacts.mjs` validates both APKs, including the new Android request form. `npm run release:preflight -- http://localhost:3100` passes against the current SundayRoom process.
+`npm test` passes `38/38` server tests and Docker Compose validation. Browser coverage passes all `7/7` tests when run in bounded files (`5/5` guest links, playback, and recap reset); the aggregate command can exceed the 124-second shell window because those tests run sequentially. The Gift browser flow covers private duet planning, per-song dedication cards, stage reveal, and opening countdown. `npm run native:contract` passes all six client contract checks. `npm run android:build` and `npm run androidtv:build` both pass; `node scripts/check-native-artifacts.mjs` validates both APKs, including the new Android request form. `npm run release:preflight -- http://localhost:3100` passes against the current SundayRoom process.
 
 Roadmap checkpoint currently reports:
 
@@ -71,7 +78,7 @@ Physical phone/tablet LAN acceptance still needs a real phone or tablet. Shield/
 
 1. Use the SundayRoom URL printed by the server; on this workspace the active process is `http://localhost:3100` while another service occupies `3000`.
 2. Run physical Android LAN acceptance when a phone/tablet is available; do not substitute an emulator for the real-device gate.
-3. Exercise the new wrap-up card, Cozy toggle, Gift preflight, Finish the Lyrics, and Party Trivia on the actual Shield/TV setup.
+3. Exercise the new wrap-up card, Cozy toggle, Gift preflight, Finish the Lyrics, Party Trivia, and Music Trivia on the actual Shield/TV setup.
 4. Then continue larger roadmap work toward `3.0.8` and beyond without claiming hardware acceptance until exercised.
 
 ## Useful Commands

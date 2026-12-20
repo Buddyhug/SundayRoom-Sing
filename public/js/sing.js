@@ -834,6 +834,7 @@
 
   function partyTriviaMarkup() {
     const challenge = state.room?.triviaChallenge;
+    const triviaTitle = challenge?.category === 'music' ? 'Music Trivia' : 'Party Trivia';
     const remainingMs = challenge ? Number(challenge.endsAt || 0) - Date.now() : 0;
     const expired = challenge ? remainingMs <= 0 : false;
     const answered = challenge && state.trivia.answeredRoundId === challenge.roundId;
@@ -849,10 +850,10 @@
       : '';
     if (state.mode === 'guest' && !challenge) return '';
     const controls = state.mode === 'host'
-      ? `<div class="stage-controls"><button class="primary-button" data-action="start-trivia">Start Trivia</button><button class="danger-button" data-action="end-trivia">End Trivia</button></div>`
+      ? `<div class="stage-controls"><button class="primary-button" data-action="start-trivia">Start Trivia</button><button class="primary-button" data-action="start-music-trivia">Start Music Trivia</button><button class="danger-button" data-action="end-trivia">End Trivia</button></div>`
       : '';
     const question = challenge ? `<div class="trivia-question section-gap">${escapeHtml(challenge.question || 'Choose an answer.')}</div>${choices}` : '';
-    return `<section class="panel section-gap" data-party-trivia role="region" aria-labelledby="party-trivia-title"><div class="panel-header"><div><div class="eyebrow">Optional party game</div><h2 id="party-trivia-title">Party Trivia</h2></div><span class="pill">${challenge ? (expired ? 'Expired' : `${challenge.answeredCount || 0} answered`) : 'Off'}</span></div>${state.mode === 'host' ? '<p class="small-note">One answer per guest. Christmas Cozy mode keeps Trivia off.</p>' : ''}${question}<div class="small-note section-gap" data-trivia-status role="status" aria-live="polite">${escapeHtml(status)}</div>${controls}${state.mode === 'host' && state.trivia.lastSummary ? `<div class="small-note section-gap">${escapeHtml(state.trivia.lastSummary)}</div>` : ''}</section>`;
+    return `<section class="panel section-gap" data-party-trivia role="region" aria-labelledby="party-trivia-title"><div class="panel-header"><div><div class="eyebrow">Optional party game</div><h2 id="party-trivia-title">${triviaTitle}</h2></div><span class="pill">${challenge ? (expired ? 'Expired' : `${challenge.answeredCount || 0} answered`) : 'Off'}</span></div>${state.mode === 'host' ? '<p class="small-note">One answer per guest. Music Trivia uses a local fact bank. Christmas Cozy mode keeps Trivia off.</p>' : ''}${question}<div class="small-note section-gap" data-trivia-status role="status" aria-live="polite">${escapeHtml(status)}</div>${controls}${state.mode === 'host' && state.trivia.lastSummary ? `<div class="small-note section-gap">${escapeHtml(state.trivia.lastSummary)}</div>` : ''}</section>`;
   }
 
   function advancedHostToolsMarkup() {
@@ -1982,6 +1983,11 @@
       send({ type: 'START_TRIVIA_ROUND', durationSec: 20 });
       return;
     }
+    if (action === 'start-music-trivia' && state.mode === 'host') {
+      state.trivia.lastSummary = '';
+      send({ type: 'START_TRIVIA_ROUND', category: 'music', durationSec: 20 });
+      return;
+    }
     if (action === 'end-trivia' && state.mode === 'host') {
       send({ type: 'END_TRIVIA_ROUND' });
       return;
@@ -1991,7 +1997,7 @@
       const choiceIndex = Number(event.currentTarget.dataset.choiceIndex);
       if (!challenge || Date.now() >= Number(challenge.endsAt || 0) || state.trivia.answeredRoundId === challenge.roundId) return;
       if (!send({ type: 'SUBMIT_TRIVIA_ANSWER', roundId: challenge.roundId, choiceIndex })) {
-        showToast('Reconnect to answer Party Trivia.');
+        showToast(`Reconnect to answer ${challenge.category === 'music' ? 'Music Trivia' : 'Party Trivia'}.`);
         return;
       }
       state.trivia.answeredRoundId = challenge.roundId;

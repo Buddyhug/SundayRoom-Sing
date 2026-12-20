@@ -552,6 +552,24 @@ test('End-to-end REST API, WebSocket room lifecycle, cooldowns, and JSON persist
     hostWs.send(JSON.stringify({ type: 'END_TRIVIA_ROUND' }));
     await expiredTriviaEndP;
 
+    const musicTriviaStartP = waitForMessage(hostWs, (m) => m.type === 'TRIVIA_STARTED');
+    hostWs.send(JSON.stringify({ type: 'START_TRIVIA_ROUND', category: 'music', questionIndex: 0, durationSec: 20 }));
+    const musicTriviaRound = await musicTriviaStartP;
+    assert.equal(musicTriviaRound.challenge.category, 'music');
+    assert.equal(musicTriviaRound.challenge.roundId.startsWith('music_trivia_'), true);
+    assert.equal(Object.prototype.hasOwnProperty.call(musicTriviaRound.challenge, 'answerIndex'), false);
+    const musicTriviaAnswerIndex = inst.state.rooms.get('GOLD').triviaChallenge.answerIndex;
+    const musicTriviaResultP = waitForMessage(guestWs, (m) => m.type === 'TRIVIA_RESULT');
+    guestWs.send(JSON.stringify({
+      type: 'SUBMIT_TRIVIA_ANSWER',
+      roundId: musicTriviaRound.challenge.roundId,
+      choiceIndex: musicTriviaAnswerIndex
+    }));
+    assert.equal((await musicTriviaResultP).correct, true);
+    const musicTriviaEndP = waitForMessage(hostWs, (m) => m.type === 'TRIVIA_ENDED');
+    hostWs.send(JSON.stringify({ type: 'END_TRIVIA_ROUND' }));
+    assert.ok((await musicTriviaEndP).correctChoice);
+
     // 6. Mad Libs + Hot Potato + Blind Audition + Wrap-Up
     const madlibP = waitForMessage(hostWs, (m) => m.type === 'ROOM_STATE' && m.room.madLibs.length === 1);
     guestWs.send(JSON.stringify({ type: 'ADD_MADLIB', target: 'noche', replacement: 'fiesta' }));

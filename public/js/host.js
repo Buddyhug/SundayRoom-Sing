@@ -1371,7 +1371,7 @@
       } else if (msg.type === 'TRIVIA_STARTED') {
         triviaSummary = '';
         renderTrivia(msg.challenge);
-        showCrowdBanner('PARTY TRIVIA STARTED');
+        showCrowdBanner(msg.challenge?.category === 'music' ? 'MUSIC TRIVIA STARTED' : 'PARTY TRIVIA STARTED');
       } else if (msg.type === 'TRIVIA_PROGRESS') {
         if (roomState?.triviaChallenge) {
           roomState.triviaChallenge.answeredCount = msg.answeredCount || 0;
@@ -2364,6 +2364,10 @@
   document.getElementById('btn-start-trivia').addEventListener('click', () => {
     triviaSummary = '';
     sendWs({ type: 'START_TRIVIA_ROUND', durationSec: 20 });
+  });
+  document.getElementById('btn-start-music-trivia')?.addEventListener('click', () => {
+    triviaSummary = '';
+    sendWs({ type: 'START_TRIVIA_ROUND', category: 'music', durationSec: 20 });
   });
   document.getElementById('btn-end-trivia').addEventListener('click', () => {
     sendWs({ type: 'END_TRIVIA_ROUND' });
