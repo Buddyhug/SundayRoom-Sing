@@ -44,8 +44,16 @@ try {
     }
   }
 
-  for (const page of ['/sing.html', '/host.html', '/guest.html']) {
-    await checkPage(page, 'SundayRoom');
+  const pages = [
+    ['/', 'SundayRoom'],
+    ['/sing.html', 'SundayRoom'],
+    ['/host.html', 'SundayRoom'],
+    ['/guest.html', 'SundayRoom'],
+    ['/music.html', 'Music Server'],
+    ['/recap.html', 'Party Recap']
+  ];
+  for (const [page, marker] of pages) {
+    await checkPage(page, marker);
   }
 
   if (expectedRoom && !health.roomCodes.some((room) => String(room).toUpperCase() === expectedRoom)) {
@@ -53,7 +61,7 @@ try {
   }
 
   console.log(`SundayRoom ${health.version} healthy at ${baseUrl} · ${health.roomCodes.length} active room(s)`);
-  console.log('Sing Stage, TV Host Stage and Guest Remote pages reachable');
+  console.log('Launch Hub, Sing Stage, TV Host Stage, Guest Remote, Music Server and Recap pages reachable');
   console.log('Capabilities contract reachable · room sessions and CD+G playback enabled');
   if (expectedRoom) console.log(`Room ${expectedRoom} is active`);
 } catch (error) {
