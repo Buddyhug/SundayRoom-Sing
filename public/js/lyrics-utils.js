@@ -104,12 +104,37 @@
     return activeIdx;
   }
 
+  function summarizeLrc(lrcText) {
+    const source = String(lrcText || '').slice(0, 262144);
+    const summary = { title: '', artist: '', timedLines: 0, sampleLines: [], enhancedWords: false };
+    const timeTagRegex = /\[\d{1,3}:\d{2}(?:\.\d{1,3})?\]/g;
+    const wordTagRegex = /<\d{1,3}:\d{2}(?:\.\d{1,3})?>/g;
+    for (const rawLine of source.split(/\r?\n/).slice(0, 4000)) {
+      const line = rawLine.trim();
+      if (!line) continue;
+      const titleMatch = line.match(/^\[ti:([^\]]*)\]$/i);
+      const artistMatch = line.match(/^\[ar:([^\]]*)\]$/i);
+      if (titleMatch) summary.title = titleMatch[1].trim().slice(0, 120);
+      if (artistMatch) summary.artist = artistMatch[1].trim().slice(0, 120);
+      const tags = line.match(timeTagRegex);
+      if (!tags) continue;
+      const text = line.replace(timeTagRegex, '').replace(wordTagRegex, '').replace(/^\[[A-Z]+\]\s*/i, '').trim();
+      if (!text) continue;
+      summary.timedLines += 1;
+      if (summary.sampleLines.length < 5) summary.sampleLines.push(text.slice(0, 160));
+      if (wordTagRegex.test(line)) summary.enhancedWords = true;
+      wordTagRegex.lastIndex = 0;
+    }
+    return summary;
+  }
+
   const api = {
     escapeHtml,
     formatTime,
     applyMadLibsHtml,
     renderWordFillHtml,
-    findActiveLyricIndex
+    findActiveLyricIndex,
+    summarizeLrc
   };
   global.KaraokeLyrics = api;
   if (typeof module !== 'undefined' && module.exports) {

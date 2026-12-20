@@ -832,6 +832,9 @@
         <div class="panel-sm mt-sm">
           <label for="lrc-file-input">Import Timed Lyrics (.lrc)</label>
           <input type="file" id="lrc-file-input" accept=".lrc,.txt" style="width:100%;font-size:0.75rem;" />
+          <div id="lrc-import-status" class="text-xs text-dim mt-sm" role="status" aria-live="polite">Choose an authorized .lrc file to review before queuing.</div>
+          <div id="lrc-import-preview" class="muted-box mt-sm hidden" aria-live="polite"></div>
+          <button id="btn-queue-lrc-import" class="btn btn-sm btn-gold mt-sm" type="button" disabled>Queue Reviewed Lyrics</button>
           <label for="audio-file-input" class="mt-sm">Load Backing Track (MP3 / WAV)</label>
           <input type="file" id="audio-file-input" accept="audio/*" style="width:100%;font-size:0.75rem;" />
           <div class="flex items-center justify-between gap-xs mt-sm">

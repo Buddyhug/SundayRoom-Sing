@@ -70,6 +70,7 @@
   // Ghost recording toggle
   let isGhostRecording = false;
   let isHighlightRecording = false;
+  let pendingLrcImport = null;
   let lyricChallengeSummary = '';
   let triviaSummary = '';
 
@@ -2007,13 +2008,60 @@
     }
   });
 
+  document.getElementById('btn-queue-lrc-import').addEventListener('click', () => {
+    if (!pendingLrcImport) return;
+    sendWs({
+      type: 'QUEUE_SONG',
+      lrcText: pendingLrcImport.text,
+      title: pendingLrcImport.title,
+      artist: pendingLrcImport.summary.artist,
+      singerName: 'LRC Import'
+    });
+    const status = document.getElementById('lrc-import-status');
+    const preview = document.getElementById('lrc-import-preview');
+    const button = document.getElementById('btn-queue-lrc-import');
+    if (status) status.textContent = `Queued reviewed lyrics: ${pendingLrcImport.title}`;
+    if (preview) preview.classList.add('hidden');
+    if (button) button.disabled = true;
+    pendingLrcImport = null;
+  });
+
   document.getElementById('lrc-file-input').addEventListener('change', (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    pendingLrcImport = null;
+    const status = document.getElementById('lrc-import-status');
+    const preview = document.getElementById('lrc-import-preview');
+    const button = document.getElementById('btn-queue-lrc-import');
+    if (button) button.disabled = true;
+    if (preview) {
+      preview.classList.add('hidden');
+      preview.textContent = '';
+    }
     const reader = new FileReader();
     reader.onload = () => {
-      sendWs({ type: 'QUEUE_SONG', lrcText: String(reader.result || ''), title: file.name.replace(/\.lrc$/i, ''), singerName: 'LRC Import' });
-      toast(`Imported ${file.name}`);
+      const text = String(reader.result || '');
+      const summary = window.KaraokeLyrics?.summarizeLrc?.(text);
+      if (!summary || summary.timedLines === 0) {
+        if (status) status.textContent = 'No timed lyric lines found. Choose an authorized .lrc file with [mm:ss] timestamps.';
+        return;
+      }
+      const title = (summary.title || file.name.replace(/\.(lrc|txt)$/i, '')).slice(0, 80);
+      pendingLrcImport = { text, title, summary };
+      if (status) status.textContent = `Review ready: ${summary.timedLines} timed lines${summary.enhancedWords ? ' · enhanced word timing detected' : ''}. Nothing is queued yet.`;
+      if (preview) {
+        preview.textContent = [
+          `${title}${summary.artist ? ` — ${summary.artist}` : ''}`,
+          ...summary.sampleLines.map((line, index) => `${index + 1}. ${line}`),
+          'Confirm the title and lyric samples before queueing.'
+        ].join('\n');
+        preview.style.whiteSpace = 'pre-wrap';
+        preview.classList.remove('hidden');
+      }
+      if (button) button.disabled = false;
+    };
+    reader.onerror = () => {
+      if (status) status.textContent = 'The lyric file could not be read. Try another local .lrc file.';
     };
     reader.readAsText(file);
   });

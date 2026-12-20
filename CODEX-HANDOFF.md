@@ -19,6 +19,8 @@ The Host Stage now reports highlight recording capability before the user opts i
 
 Downloader safety now rejects unapproved direct HTTP inputs and invalid modes before spawning `yt-dlp`. Guest-imported media carries a private `requiresHostApproval` flag through the job callback and remains in the host’s pending queue even when ordinary queue approval is disabled; the Guest Remote reports “downloaded locally; waiting for host approval” instead of claiming the song is already on stage. Search remains local-download-only with no embedded YouTube player or feed ads.
 
+Host `.lrc` imports now require a local manual review before queueing. The browser performs a bounded summary of authorized lyric text, shows title/artist, timed-line count, enhanced-word timing presence, and sample lines, rejects files with no timed timestamps, and queues only after the host presses `Queue Reviewed Lyrics`; this is review-only and does not claim automatic alignment.
+
 The Android phone/tablet client’s native request form now supports optional duet mode, partner name, and per-song dedication fields. These are sent through the existing signed `QUEUE_SONG` contract; single-song requests remain the default.
 
 The server also rejects direct `ROLE_SWAP` requests while Christmas Cozy mode is active, matching the legacy Guest Remote UI and preventing stale or untrusted clients from bypassing the safety setting.

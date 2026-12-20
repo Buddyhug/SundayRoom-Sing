@@ -953,6 +953,12 @@ test('lyrics-utils safely escapes HTML and highlights Mad Libs swaps', () => {
   assert.ok(!html.includes('<script>'));
   assert.ok(html.includes('<span class="madlib-swap">taco</span>'));
   assert.equal(lyrics.findActiveLyricIndex([{ time: 2 }, { time: 8 }, { time: 15 }], 9), 1);
+  const summary = lyrics.summarizeLrc('[ti:Test Song]\n[ar:Test Artist]\n[00:01.00]<00:01.00>Hello world\n[00:04]Second line');
+  assert.equal(summary.title, 'Test Song');
+  assert.equal(summary.artist, 'Test Artist');
+  assert.equal(summary.timedLines, 2);
+  assert.equal(summary.enhancedWords, true);
+  assert.equal(lyrics.summarizeLrc('plain lyrics').timedLines, 0);
 });
 
 test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
@@ -1025,6 +1031,11 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(hostHtml, /id="btn-youtube-search"/);
   assert.match(hostHtml, /Guest imports require host approval/);
   assert.match(hostJs, /api\/downloader\/search\?q=/);
+  assert.match(hostHtml, /id="btn-queue-lrc-import"/);
+  assert.match(hostHtml, /Choose an authorized \.lrc file to review/);
+  assert.match(hostJs, /summarizeLrc/);
+  assert.match(hostJs, /Nothing is queued yet/);
+  assert.match(hostHtml, /Queue Reviewed Lyrics/);
   assert.match(guestJs, /btn-guest-youtube-search/);
   assert.match(guestJs, /waiting for host approval/);
   assert.match(serverSource, /requiresHostApproval/);
