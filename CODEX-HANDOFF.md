@@ -5,7 +5,7 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest feature commit: `dcc3a5e` (`Handle offline Sing query URLs`)
+- Latest feature commit: `30f7f5f` (`Harden stem job cancellation`)
 
 ## Current State
 
