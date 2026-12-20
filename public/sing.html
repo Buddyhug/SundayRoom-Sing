@@ -43,5 +43,10 @@
   <script src="/js/audio-engine.js"></script>
   <script src="/js/vocal-range.js"></script>
   <script src="/js/sing.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sing-sw.js', { scope: '/sing.html' }).catch(() => {});
+    }
+  </script>
 </body>
 </html>
