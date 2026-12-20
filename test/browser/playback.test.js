@@ -70,6 +70,14 @@ test('guests follow the Host Stage WAV clock and lyrics through pause, seek, and
     await host.getByRole('button', { name: 'End Trivia', exact: true }).click();
     await trivia.waitFor({ state: 'hidden' });
     await guest.getByRole('button', { name: 'Request local track', exact: true }).click();
+    await host.getByRole('button', { name: 'Start Finish the Lyrics', exact: true }).click();
+    const lyricChallenge = guest.getByRole('region', { name: 'Finish the Lyrics' });
+    await lyricChallenge.waitFor({ state: 'visible' });
+    assert.equal(await lyricChallenge.locator('[data-action="lyric-answer"]').count(), 4);
+    await lyricChallenge.locator('[data-action="lyric-answer"]').first().click();
+    await lyricChallenge.locator('[data-lyric-status]').filter({ hasText: /Correct!|Not this time|submitted/ }).waitFor();
+    await host.getByRole('button', { name: 'End Lyrics Round', exact: true }).click();
+    await lyricChallenge.waitFor({ state: 'hidden' });
 
     const guestStage = guest.getByRole('region', { name: 'Now singing' });
     await guestStage.getByRole('heading', { name: 'Playback Fixture' }).waitFor();
