@@ -412,6 +412,7 @@ test('End-to-end REST API, WebSocket room lifecycle, cooldowns, and JSON persist
     const wrapMsg = await wrapP;
     assert.equal(wrapMsg.wrapup.autoEncore, true);
     assert.equal(wrapMsg.wrapup.score, 94);
+    assert.equal(wrapMsg.wrapup.dedication, 'Go Alice!');
 
     const favoriteP = waitForMessage(hostWs, (m) => m.type === 'FAVORITE_MOMENT' && m.queueId === wrapMsg.wrapup.queueId);
     hostWs.send(JSON.stringify({ type: 'MARK_FAVORITE', queueId: wrapMsg.wrapup.queueId, favorite: true }));
@@ -429,6 +430,7 @@ test('End-to-end REST API, WebSocket room lifecycle, cooldowns, and JSON persist
     assert.ok(recap.superlatives.length >= 1);
     assert.deepEqual(recap.history[0].heatmap, [91, null]);
     assert.equal(recap.history[0].favoriteMoment, true);
+    assert.equal(recap.history[0].dedication, 'Go Alice!');
 
     const battleRes = await fetch(`${baseUrl}/api/battle`);
     const battle = await battleRes.json();
@@ -785,6 +787,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(hostHtml, /Speaker \/ HDMI output tested/);
   assert.match(hostHtml, /Gift Mode saved and previewed privately/);
   assert.match(hostHtml, /btn-favorite-moment/);
+  assert.match(hostHtml, /wrapup-dedication-card/);
   assert.match(hostJs, /outputPreflightTested === true/);
   assert.match(hostJs, /function getPreflightChecks\(\)/);
   assert.match(hostJs, /Finish preflight first/);
@@ -794,6 +797,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(hostHtml, /id="wrapup-vocal-score"/);
   assert.match(hostJs, /wrapup\.measuredVocalScore/);
   assert.match(hostJs, /MARK_FAVORITE/);
+  assert.match(hostJs, /wrapup\.dedication/);
   assert.match(serverSource, /favoriteMoment/);
   assert.match(recapHtml, /Favorite moment/);
   assert.match(hostHtml, /15s Highlight · Stage \+ Audio/);

@@ -1068,6 +1068,12 @@
           : 'Unscored by design: this build records crowd hype without inventing pitch or vocal-match results.';
     }
     document.getElementById('wrapup-mc-line').textContent = wrapup.mcLine || '';
+    const dedicationCard = document.getElementById('wrapup-dedication-card');
+    const dedicationText = document.getElementById('wrapup-dedication');
+    if (dedicationCard && dedicationText) {
+      dedicationText.textContent = wrapup.dedication ? `“${wrapup.dedication}”` : '';
+      dedicationCard.classList.toggle('hidden', !wrapup.dedication);
+    }
 
     const encoreBadge = document.getElementById('wrapup-encore-badge');
     if (wrapup.autoEncore) {
