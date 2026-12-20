@@ -7,7 +7,7 @@
   const audio = new window.KaraokeAudioEngine();
   let ws = null;
   let roomState = null;
-  let giftState = { enabled: false, revealed: false, honoreeName: '', welcome: '', dedication: '', secretQueue: [] };
+  let giftState = { enabled: false, revealed: false, honoreeName: '', honoreeAvatar: '🎁', welcome: '', dedication: '', secretQueue: [] };
   let catalog = [];
   let localLibrary = [];
   let guestLinkConfig = {};
@@ -1237,8 +1237,9 @@
       } else if (msg.type === 'GIFT_STATE') {
         giftState = msg.gift || giftState;
         const fields = {
-          'gift-honoree-name': giftState.honoreeName || '',
-          'gift-welcome': giftState.welcome || '',
+         'gift-honoree-name': giftState.honoreeName || '',
+         'gift-honoree-avatar': giftState.honoreeAvatar || '🎁',
+         'gift-welcome': giftState.welcome || '',
           'gift-dedication': giftState.dedication || ''
         };
         Object.entries(fields).forEach(([id, value]) => {
@@ -2141,7 +2142,8 @@
     sendWs({
       type: 'SET_GIFT_MODE',
       enabled: true,
-      honoreeName: document.getElementById('gift-honoree-name').value.trim(),
+       honoreeName: document.getElementById('gift-honoree-name').value.trim(),
+       honoreeAvatar: document.getElementById('gift-honoree-avatar').value,
       welcome: document.getElementById('gift-welcome').value.trim(),
       dedication: document.getElementById('gift-dedication').value.trim()
     });
@@ -2157,7 +2159,8 @@
     const welcome = document.getElementById('gift-welcome').value.trim() || 'Tonight is your stage.';
     const dedication = document.getElementById('gift-dedication').value.trim() || 'A song chosen especially for you.';
     const planned = Array.isArray(giftState.secretQueue) ? giftState.secretQueue : [];
-    preview.innerHTML = `<strong>Private preview for ${escapeHtml(name)}</strong><div class="mt-sm">${escapeHtml(welcome)}</div><div class="text-xs text-muted mt-sm">${escapeHtml(dedication)}</div><div class="text-xs text-dim mt-sm">${planned.length ? `${planned.length} private song${planned.length === 1 ? '' : 's'} planned.` : 'No private songs planned yet.'} Nothing is revealed by preview.</div>`;
+     const avatar = document.getElementById('gift-honoree-avatar')?.value || '🎁';
+     preview.innerHTML = `<strong>${escapeHtml(avatar)} Private preview for ${escapeHtml(name)}</strong><div class="mt-sm">${escapeHtml(welcome)}</div><div class="text-xs text-muted mt-sm">${escapeHtml(dedication)}</div><div class="text-xs text-dim mt-sm">${planned.length ? `${planned.length} private song${planned.length === 1 ? '' : 's'} planned.` : 'No private songs planned yet.'} Nothing is revealed by preview.</div>`;
     preview.classList.remove('hidden');
     giftPreviewed = true;
     updatePreflightChecklist();
@@ -2167,6 +2170,10 @@
       giftPreviewed = false;
       updatePreflightChecklist();
     });
+  });
+  document.getElementById('gift-honoree-avatar')?.addEventListener('change', () => {
+    giftPreviewed = false;
+    updatePreflightChecklist();
   });
   document.getElementById('btn-add-gift-song').addEventListener('click', () => {
     const songId = els.giftSongSelect?.value;

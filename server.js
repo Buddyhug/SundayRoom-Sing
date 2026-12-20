@@ -33,6 +33,7 @@ const MAX_CONCURRENT_STEM_JOBS = 2;
 
 const ALLOWED_AVATARS = new Set(['🎤', '🎸', '👑', '🌟', '🔥', '🎧', '🦊', '🚀', '⚡', '🎷']);
 const ALLOWED_BADGE_COLORS = new Set(['gold', 'coral', 'teal', 'emerald', 'amber']);
+const GIFT_AVATARS = new Set(['🎁', '💖', '🌟', '👑', '🎤', '🌹', '✨']);
 const ALLOWED_REACTIONS = new Set(['🔥', '🎤', '👏', '🎸', '💃', '🏆', '⭐', '🎉']);
 
 const PROFANITY_LIST = [
@@ -122,7 +123,7 @@ const WS_ACTION_FIELDS = Object.freeze({
   TOGGLE_CROWD_EVENTS: ['enabled'],
   TOGGLE_COZY_MODE: ['enabled'],
   SET_ENCORE_SETTINGS: ['enabled', 'difficulty', 'tapMode'],
-  SET_GIFT_MODE: ['enabled', 'honoreeName', 'welcome', 'dedication'],
+  SET_GIFT_MODE: ['enabled', 'honoreeName', 'honoreeAvatar', 'welcome', 'dedication'],
   REVEAL_GIFT: [],
   ADD_GIFT_SONG: ['songId', 'libraryId'],
   CLEAR_GIFT_QUEUE: [],
@@ -196,6 +197,10 @@ function normalizeVocalRangeSnapshot(value) {
     sampleCount: Math.round(sampleCount),
     ...(typeof value.updatedAt === 'string' ? { updatedAt: sanitizeText(value.updatedAt, 40) } : {})
   };
+}
+
+function normalizeGiftAvatar(value) {
+  return GIFT_AVATARS.has(value) ? value : '🎁';
 }
 
 function validateWsMessage(msg) {
@@ -1285,6 +1290,7 @@ function createRoomState(code) {
       enabled: false,
       revealed: false,
       honoreeName: '',
+      honoreeAvatar: '🎁',
       welcome: '',
       dedication: '',
       secretQueue: []
@@ -1423,6 +1429,7 @@ function publicRoomState(room) {
       enabled: room?.gift?.enabled === true,
       revealed: room?.gift?.revealed === true,
       honoreeName: room?.gift?.revealed ? publicText(room?.gift?.honoreeName, 64) : '',
+      honoreeAvatar: room?.gift?.revealed ? normalizeGiftAvatar(room?.gift?.honoreeAvatar) : '',
       welcome: room?.gift?.revealed ? publicText(room?.gift?.welcome, 240) : '',
       dedication: room?.gift?.revealed ? publicText(room?.gift?.dedication, 240) : ''
     },
@@ -1506,6 +1513,7 @@ function privateGiftState(room) {
       enabled: room?.gift?.enabled === true,
       revealed: room?.gift?.revealed === true,
       honoreeName: publicText(room?.gift?.honoreeName, 64),
+      honoreeAvatar: normalizeGiftAvatar(room?.gift?.honoreeAvatar),
       welcome: publicText(room?.gift?.welcome, 240),
       dedication: publicText(room?.gift?.dedication, 240),
       secretQueue: (Array.isArray(room?.gift?.secretQueue) ? room.gift.secretQueue : []).slice(0, 20).map((song) => ({
@@ -3402,10 +3410,11 @@ function createServerInstance(options = {}) {
         }
 
         case 'SET_GIFT_MODE': {
-          room.gift = room.gift || { enabled: false, revealed: false, honoreeName: '', welcome: '', dedication: '' };
+          room.gift = room.gift || { enabled: false, revealed: false, honoreeName: '', honoreeAvatar: '🎁', welcome: '', dedication: '' };
           room.gift.enabled = msg.enabled !== false;
           room.gift.revealed = false;
           room.gift.honoreeName = sanitizeText(msg.honoreeName || '', 64);
+          room.gift.honoreeAvatar = normalizeGiftAvatar(msg.honoreeAvatar);
           room.gift.welcome = sanitizeText(msg.welcome || '', 240);
           room.gift.dedication = sanitizeText(msg.dedication || '', 240);
           if (room.gift.enabled) {
@@ -3419,7 +3428,7 @@ function createServerInstance(options = {}) {
         }
 
         case 'REVEAL_GIFT': {
-          room.gift = room.gift || { enabled: false, revealed: false, honoreeName: '', welcome: '', dedication: '' };
+          room.gift = room.gift || { enabled: false, revealed: false, honoreeName: '', honoreeAvatar: '🎁', welcome: '', dedication: '' };
           if (!room.gift.enabled) return sendJson(ws, { type: 'ERROR', message: 'Set up Gift Mode before revealing it.' });
           room.gift.revealed = true;
           persistRooms();
@@ -3460,7 +3469,7 @@ function createServerInstance(options = {}) {
             ...song,
             guestId: 'gift-honoree',
             singerName,
-            singerAvatar: '🎁',
+             singerAvatar: normalizeGiftAvatar(room.gift.honoreeAvatar),
             partnerName: '',
             mode: 'single',
             dedication: room.gift.dedication || 'A song chosen especially for you.',

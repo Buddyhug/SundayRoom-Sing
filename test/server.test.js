@@ -263,8 +263,12 @@ test('Christmas Gift setlist stays private until the host reveals it', async () 
     assert.equal(Object.prototype.hasOwnProperty.call(privateBeforeReveal.room.gift, 'secretQueue'), false);
 
     const setupP = waitForMessage(hostWs, (msg) => msg.type === 'GIFT_STATE' && msg.gift.welcome === 'Tonight is your stage.');
-    hostWs.send(JSON.stringify({ type: 'SET_GIFT_MODE', enabled: true, honoreeName: 'Guest', welcome: 'Tonight is your stage.', dedication: 'For you.' }));
+    hostWs.send(JSON.stringify({ type: 'SET_GIFT_MODE', enabled: true, honoreeName: 'Guest', honoreeAvatar: '🌟', welcome: 'Tonight is your stage.', dedication: 'For you.' }));
     await setupP;
+    const privateGiftP = waitForMessage(hostWs, (message) => message.type === 'GIFT_STATE' && message.gift.welcome === 'Tonight is your stage.');
+    hostWs.send(JSON.stringify({ type: 'SET_GIFT_MODE', enabled: true, honoreeName: 'Guest', honoreeAvatar: '🌟', welcome: 'Tonight is your stage.', dedication: 'For you.' }));
+    const privateGift = (await privateGiftP).gift;
+    assert.equal(privateGift.honoreeAvatar, '🌟');
     const giftStateP = waitForMessage(hostWs, (msg) => msg.type === 'GIFT_STATE' && msg.gift.secretQueue?.length === 1);
     hostWs.send(JSON.stringify({ type: 'ADD_GIFT_SONG', songId: 'despacito' }));
     await giftStateP;
@@ -279,7 +283,9 @@ test('Christmas Gift setlist stays private until the host reveals it', async () 
     hostWs.send(JSON.stringify({ type: 'REVEAL_GIFT_QUEUE' }));
     const revealed = await revealP;
     assert.equal(revealed.room.gift.welcome, 'Tonight is your stage.');
+    assert.equal(revealed.room.gift.honoreeAvatar, '🌟');
     assert.equal(revealed.room.nowPlaying?.id, 'despacito');
+    assert.equal(revealed.room.nowPlaying?.singerAvatar, '🌟');
     const revealedRecap = await (await fetch(`${baseUrl}/api/recap/GIFT`, recapHeaders)).json();
     assert.equal(revealedRecap.gift.welcome, 'Tonight is your stage.');
   } finally {
@@ -631,6 +637,7 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(hostHtml, /id="btn-reveal-gift-queue"/);
   assert.match(hostHtml, /id="btn-preview-gift"/);
   assert.match(hostHtml, /id="gift-preview"/);
+  assert.match(hostHtml, /id="gift-honoree-avatar"/);
   assert.match(hostJs, /Nothing is revealed by preview/);
   assert.match(hostJs, /ADD_GIFT_SONG/);
   assert.match(hostJs, /REVEAL_GIFT_QUEUE/);
@@ -657,7 +664,10 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(serverSource, /Enable Gift Mode before planning a private setlist/);
   assert.match(serverSource, /Set up Gift Mode before revealing its setlist/);
   assert.match(serverSource, /honoreeName: room\?\.gift\?\.revealed/);
+  assert.match(serverSource, /honoreeAvatar: room\?\.gift\?\.revealed/);
+  assert.match(serverSource, /normalizeGiftAvatar/);
   assert.match(singJs, /Christmas Gift Night/);
+  assert.match(singJs, /data-gift-field="honoreeAvatar"/);
   assert.match(singJs, /Advanced local media import/);
   assert.match(singJs, /Advanced soundcheck & device diagnostics/);
   assert.match(singHtml, /id="connection-recovery"/);

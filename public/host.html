@@ -780,8 +780,18 @@
             <label for="gift-honoree-name" style="margin:0;">Christmas Gift Night</label>
             <span class="badge badge-teal" id="gift-mode-status">Off</span>
           </div>
-          <input class="mt-sm" id="gift-honoree-name" maxlength="64" placeholder="Guest of honor name" />
-          <textarea class="mt-sm" id="gift-welcome" maxlength="240" rows="2" placeholder="Welcome message (kept private until reveal)"></textarea>
+           <input class="mt-sm" id="gift-honoree-name" maxlength="64" placeholder="Guest of honor name" />
+           <label class="text-xs text-muted mt-sm" for="gift-honoree-avatar">Guest-of-honor avatar</label>
+           <select class="mt-sm" id="gift-honoree-avatar" aria-label="Guest-of-honor avatar">
+             <option value="🎁">🎁 Gift</option>
+             <option value="💖">💖 Heart</option>
+             <option value="🌟">🌟 Star</option>
+             <option value="👑">👑 Crown</option>
+             <option value="🎤">🎤 Singer</option>
+             <option value="🌹">🌹 Rose</option>
+             <option value="✨">✨ Sparkle</option>
+           </select>
+           <textarea class="mt-sm" id="gift-welcome" maxlength="240" rows="2" placeholder="Welcome message (kept private until reveal)"></textarea>
           <textarea class="mt-sm" id="gift-dedication" maxlength="240" rows="2" placeholder="Opening dedication (kept private until reveal)"></textarea>
           <div class="flex gap-xs mt-sm">
             <button id="btn-save-gift" class="btn btn-sm btn-gold" type="button">Save Gift Setup</button>
