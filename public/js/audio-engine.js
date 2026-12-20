@@ -1020,6 +1020,32 @@
       return true;
     }
 
+    getHighlightRecordingCapabilities(canvasEl = null) {
+      const mimeCandidates = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+      const mediaRecorder = typeof global.MediaRecorder === 'function';
+      const mediaStream = typeof global.MediaStream === 'function';
+      const canvasCapture = Boolean(canvasEl && typeof canvasEl.captureStream === 'function');
+      const audioTracks = this.recDest?.stream?.getAudioTracks?.() || [];
+      const mimeType = mediaRecorder && typeof global.MediaRecorder.isTypeSupported === 'function'
+        ? mimeCandidates.find((candidate) => global.MediaRecorder.isTypeSupported(candidate)) || ''
+        : mediaRecorder ? 'browser default' : '';
+      const staticSupported = mediaRecorder && mediaStream && canvasCapture && Boolean(mimeType);
+      const audioMixReady = audioTracks.length > 0;
+      let reason = '';
+      if (!mediaRecorder) reason = 'MediaRecorder is not supported in this browser.';
+      else if (!mediaStream) reason = 'MediaStream capture is not supported in this browser.';
+      else if (!canvasCapture) reason = 'Composed canvas capture is not supported in this browser.';
+      else if (!mimeType) reason = 'This browser has no compatible WebM recorder.';
+      else if (!audioMixReady) reason = 'Start local audio once before recording a highlight.';
+      return {
+        supported: staticSupported && audioMixReady,
+        staticSupported,
+        audioMixReady,
+        mimeType,
+        reason
+      };
+    }
+
     /**
      * 15-second Highlight Clip .webm recorder (stage canvas + mixed Web Audio)
      */
@@ -1031,13 +1057,9 @@
       if (!Number.isFinite(durationMs) || durationMs < 1000 || durationMs > 60000) {
         throw new Error('Highlight duration must be between 1 and 60 seconds.');
       }
-      if (typeof MediaRecorder === 'undefined') {
-        throw new Error('MediaRecorder is not supported in this browser');
-      }
+      const capabilities = this.getHighlightRecordingCapabilities(canvasEl);
+      if (!capabilities.staticSupported) throw new Error(capabilities.reason);
       const tracks = [];
-      if (!canvasEl || typeof canvasEl.captureStream !== 'function') {
-        throw new Error('This browser cannot capture the composed stage canvas.');
-      }
       let videoTracks;
       try {
         videoTracks = canvasEl.captureStream(24).getVideoTracks();
@@ -1049,7 +1071,7 @@
       if (this.recDest && this.recDest.stream) {
         tracks.push(...this.recDest.stream.getAudioTracks());
       }
-      if (tracks.length < 2) throw new Error('The highlight audio mix is unavailable.');
+      if (tracks.length < 2) throw new Error('The highlight audio mix is unavailable. Start local audio once, then retry.');
       const combined = new MediaStream(tracks);
       this.highlightChunks = [];
       const mimeCandidates = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];

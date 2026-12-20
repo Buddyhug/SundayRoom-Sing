@@ -5,7 +5,7 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest feature commit: `341d112` (`Show light bridge delivery status`)
+- Latest feature commit: pending (`Report honest highlight recording capability`)
 
 ## Current State
 
@@ -14,6 +14,8 @@ The local-first karaoke app includes a Host Stage, Guest Remote, Android phone a
 The active `/sing.html` route now keeps Host Stage as the only playback authority, shows Cozy status on Guest Remote, emits a wrap-up when the host ends a song, labels unverified results as `Unscored` / `Crowd hype`, preserves dedications, and presents a dismissible next-singer handoff card.
 
 The shared stage now includes a high-contrast, clock-driven `Next:` lyric line below the active lyric block on both Host Stage and Guest Remote, while the existing active/past lyric highlighting remains unchanged.
+
+The Host Stage now reports highlight recording capability before the user opts in: browser `MediaRecorder`, `MediaStream`, canvas capture, compatible WebM MIME type, and the mixed Web Audio destination are checked separately. The 15-second `.webm` download remains local-only and is explicitly described as a composited canvas of the visible stage layers rather than an automatic upload or cross-device recording.
 
 The Android phone/tablet client’s native request form now supports optional duet mode, partner name, and per-song dedication fields. These are sent through the existing signed `QUEUE_SONG` contract; single-song requests remain the default.
 

@@ -1213,9 +1213,14 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(hostJs, /No validated match/);
   assert.match(hostJs, /function drawHighlightFrame/);
   assert.match(hostJs, /recordHighlightClip\(highlightCanvas/);
+  assert.match(hostJs, /function updateHighlightRecordingStatus/);
+  assert.match(hostJs, /highlight-recording-status/);
   assert.match(hostJs, /function requireRecordingConsent/);
   assert.match(hostJs, /Confirm room recording consent/);
   assert.match(hostJs, /Recording Highlight…/);
+  assert.match(audioEngineJs, /getHighlightRecordingCapabilities/);
+  assert.match(audioEngineJs, /staticSupported/);
+  assert.match(audioEngineJs, /audioMixReady/);
   assert.match(audioEngineJs, /MediaRecorder\.isTypeSupported/);
   assert.match(audioEngineJs, /captureStream\(24\)/);
   assert.match(indexHtml, /pitch not measured/);

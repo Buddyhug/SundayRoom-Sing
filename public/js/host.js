@@ -152,6 +152,24 @@
     return false;
   }
 
+  function updateHighlightRecordingStatus() {
+    const status = document.getElementById('highlight-recording-status');
+    const button = document.getElementById('btn-highlight-clip');
+    if (!status || !button || typeof audio.getHighlightRecordingCapabilities !== 'function') return;
+    const capabilities = audio.getHighlightRecordingCapabilities(highlightCanvas);
+    if (!capabilities.staticSupported) {
+      status.textContent = `Highlight recorder unavailable: ${capabilities.reason}`;
+      button.disabled = true;
+      button.title = capabilities.reason;
+      return;
+    }
+    button.disabled = false;
+    button.title = 'Records the composed stage, lyrics, camera backdrop, and mixed audio locally';
+    status.textContent = capabilities.audioMixReady
+      ? `Highlight recorder ready · ${capabilities.mimeType}`
+      : 'Highlight recorder ready · local audio initializes when recording starts.';
+  }
+
   function renderGiftQueue() {
     if (!els.giftSongSelect) return;
     if (els.giftSongSelect.options.length === 0 && catalog.length > 0) {
@@ -1887,6 +1905,7 @@
       button.textContent = '15s Highlight · Stage + Audio';
       toast(err.message);
     }
+    updateHighlightRecordingStatus();
   });
 
   document.getElementById('ar-mode-select').addEventListener('change', async (e) => {
@@ -2416,6 +2435,7 @@
 
   // Bootstrap LAN IP + HTTPS port + yt-dlp status + Hall of Fame + WS + render loop
   loadAudioTimingSettings();
+  updateHighlightRecordingStatus();
   fetch('/api/health').then((r) => r.json()).then((d) => {
     guestLinkConfig = { lanIp: d.lanIp, guestOrigin: d.guestOrigin };
     if (d.httpsPort) serverHttpsPort = d.httpsPort;
