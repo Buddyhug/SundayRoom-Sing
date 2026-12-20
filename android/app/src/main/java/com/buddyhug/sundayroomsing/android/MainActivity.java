@@ -14,6 +14,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -40,6 +41,9 @@ public final class MainActivity extends Activity {
     private Thread micThread;
     private volatile boolean micRunning;
     private Button micPermission;
+    private CheckBox duetMode;
+    private EditText duetPartner;
+    private EditText queueDedication;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -90,6 +94,26 @@ public final class MainActivity extends Activity {
                 ? getIntent().getStringExtra("singerName")
                 : getPreferences(MODE_PRIVATE).getString("singerName", "Singer"));
         root.addView(singerName, fieldParams());
+
+        duetMode = new CheckBox(this);
+        duetMode.setText("REQUEST AS DUET");
+        duetMode.setTextColor(Color.WHITE);
+        duetMode.setContentDescription("Request the song as a duet");
+        root.addView(duetMode, fieldParams());
+
+        duetPartner = new EditText(this);
+        duetPartner.setHint("Duet partner (optional)");
+        duetPartner.setSingleLine(true);
+        duetPartner.setContentDescription("Duet partner name");
+        duetPartner.setVisibility(android.view.View.GONE);
+        root.addView(duetPartner, fieldParams());
+        duetMode.setOnCheckedChangeListener((button, checked) -> duetPartner.setVisibility(checked ? android.view.View.VISIBLE : android.view.View.GONE));
+
+        queueDedication = new EditText(this);
+        queueDedication.setHint("Dedication for the stage (optional)");
+        queueDedication.setSingleLine(true);
+        queueDedication.setContentDescription("Optional song dedication");
+        root.addView(queueDedication, fieldParams());
 
         micPermission = new Button(this);
         micPermission.setText("ENABLE LOCAL MIC FEEDBACK");
@@ -178,7 +202,7 @@ public final class MainActivity extends Activity {
                 status.setText("Join a room before queuing a song");
                 return;
             }
-            roomClient.queueSong("bohemian-rhapsody", "Bohemian Rhapsody", "Queen", singerName.getText().toString());
+            queueSong("bohemian-rhapsody", "Bohemian Rhapsody", "Queen", singerName.getText().toString());
         });
         root.addView(queueDemo, fieldParams());
 
@@ -430,7 +454,7 @@ public final class MainActivity extends Activity {
                     status.setText("Join a room before queuing a song");
                     return;
                 }
-                roomClient.queueSong(song.id, song.title, song.artist,
+                queueSong(song.id, song.title, song.artist,
                         getPreferences(MODE_PRIVATE).getString("singerName", "Singer"));
                 Toast.makeText(this, "Request submitted: " + song.title, Toast.LENGTH_SHORT).show();
             });
@@ -471,5 +495,16 @@ public final class MainActivity extends Activity {
         view.setText(value);
         view.setTextColor(Color.LTGRAY);
         return view;
+    }
+
+    private void queueSong(String songId, String title, String artist, String singerName) {
+        if (roomClient == null) {
+            status.setText("Join a room before queuing a song");
+            return;
+        }
+        String mode = duetMode != null && duetMode.isChecked() ? "duet" : "single";
+        String partner = duetPartner == null ? "" : duetPartner.getText().toString().trim();
+        String dedication = queueDedication == null ? "" : queueDedication.getText().toString().trim();
+        roomClient.queueSong(songId, title, artist, singerName, mode, partner, dedication);
     }
 }

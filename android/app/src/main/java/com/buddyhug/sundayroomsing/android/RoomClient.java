@@ -80,7 +80,7 @@ final class RoomClient {
         connect(serverText, roomCode, guestName, savedAction);
     }
 
-    void queueSong(String songId, String title, String artist, String singerName) {
+    void queueSong(String songId, String title, String artist, String singerName, String mode, String partnerName, String dedication) {
         if (socket == null || !connected) {
             listener.onStatus("Join a room before queuing a song");
             return;
@@ -96,6 +96,9 @@ final class RoomClient {
             message.put("title", title);
             message.put("artist", artist);
             message.put("singerName", singerName);
+            message.put("mode", "duet".equals(mode) ? "duet" : "single");
+            message.put("partnerName", partnerName == null ? "" : partnerName.trim());
+            message.put("dedication", dedication == null ? "" : dedication.trim());
             pendingQueueTitle = title;
             if (socket.send(message.toString())) {
                 listener.onStatus("Submitting song to the room…");

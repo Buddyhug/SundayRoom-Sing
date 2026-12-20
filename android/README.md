@@ -17,7 +17,7 @@ This is the independent Android phone/tablet track (`9.0.0`). It is intentionall
 - Standalone Gradle project and debug APK build.
 - Host and guest room entry, signed session persistence, room-scoped token reset, reconnect backoff, and explicit disconnect.
 - Live room/playback summaries, demo-song queue action, health/capabilities readiness check, accessibility labels, and LAN HTTP development support.
-- Room catalog search by title or artist, real catalog queue requests, authenticated YouTube search, host-side local import/queue, and signed download progress polling.
+- Room catalog search by title or artist, real catalog queue requests with optional duet partner and dedication fields, authenticated YouTube search, host-side local import/queue, and signed download progress polling.
 - PowerShell install and launch helpers for USB or Wi-Fi ADB targets.
 
 ## Build sequence
