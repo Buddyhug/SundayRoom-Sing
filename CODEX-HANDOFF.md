@@ -5,7 +5,7 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest feature commit: `c75e8b9` (`Show Android TV media recovery state`)
+- Latest feature commit: `79eaf27` (`Show tvOS media recovery state`)
 
 ## Current State
 
