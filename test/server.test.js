@@ -932,7 +932,10 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(singJs, /guest-cozy/);
   assert.match(singJs, /data-action="dismiss-wrapup"/);
   assert.match(singJs, /stage-dedication/);
+  assert.match(singJs, /data-next-lyric/);
+  assert.match(singJs, /Next: \$\{nextLyricText\}/);
   assert.match(singCss, /\.stage-dedication/);
+  assert.match(singCss, /\.stage-next-line/);
   assert.match(singJs, /Crowd hype \/ unscored/);
   assert.match(singJs, /type: 'SONG_WRAPUP'/);
   assert.match(singJs, /Optional party tools &amp; device diagnostics/);

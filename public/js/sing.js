@@ -740,7 +740,7 @@
       : `<div class="stage-controls"><span class="small-note" data-playback-status>${escapeHtml(playbackStatus)}</span><span class="small-note mono" data-playback-time></span></div>`;
     const mediaNote = isHostStage ? 'Guests receive the synchronized room clock.' : 'Audio and media stay on the Host Stage.';
     const dedicationCard = current.dedication ? `<div class="stage-dedication" role="note">“${escapeHtml(current.dedication)}”</div>` : '';
-    return `<div class="stage-content"><div class="eyebrow">Now singing${isHostStage ? ` · ${mediaLabel}` : ''}</div><h2 class="stage-title">${escapeHtml(current.title)}</h2><div class="stage-artist">${escapeHtml(current.artist || 'SundayRoom Sing')} · ${escapeHtml(current.singerName || 'Singer')}${performanceMode}</div>${dedicationCard}${stageGraphics}${mediaElement}<div class="lyrics" id="lyrics">${lyricMarkup}</div><div class="progress"><span id="stageProgress"></span></div>${stageControls}<div class="stage-media-note">${mediaNote}</div></div>`;
+    return `<div class="stage-content"><div class="eyebrow">Now singing${isHostStage ? ` · ${mediaLabel}` : ''}</div><h2 class="stage-title">${escapeHtml(current.title)}</h2><div class="stage-artist">${escapeHtml(current.artist || 'SundayRoom Sing')} · ${escapeHtml(current.singerName || 'Singer')}${performanceMode}</div>${dedicationCard}${stageGraphics}${mediaElement}<div class="lyrics" id="lyrics">${lyricMarkup}</div><div class="stage-next-line" data-next-lyric role="status" aria-live="polite">Next: —</div><div class="progress"><span id="stageProgress"></span></div>${stageControls}<div class="stage-media-note">${mediaNote}</div></div>`;
   }
 
   function wrapupMarkup() {
@@ -2285,6 +2285,10 @@
         }
       }
     });
+    const nextLyric = lyricElements[activeLyricIndex + 1] || (activeLyricIndex < 0 ? lyricElements[0] : null);
+    const nextLyricText = nextLyric?.querySelector('.lyric-primary')?.textContent?.trim() || nextLyric?.textContent?.trim() || '';
+    const nextLyricElement = document.querySelector('[data-next-lyric]');
+    if (nextLyricElement) nextLyricElement.textContent = nextLyricText ? `Next: ${nextLyricText}` : 'Next: —';
     if (stageCdgPlayer) stageCdgPlayer.renderToTime(position);
     if (state.mode === 'host' && state.room?.playback?.isPlaying && Date.now() - state.playback.lastSyncAt >= 1000) {
       state.playback.lastSyncAt = Date.now();
