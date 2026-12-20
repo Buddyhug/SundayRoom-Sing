@@ -485,6 +485,11 @@ test('End-to-end REST API, WebSocket room lifecycle, cooldowns, and JSON persist
     const cozyBattleErrorP = waitForMessage(guestWs, (m) => m.type === 'ERROR' && /Battle voting is disabled in Cozy mode/.test(m.message));
     guestWs.send(JSON.stringify({ type: 'BATTLE_VOTE', team: 'A' }));
     await cozyBattleErrorP;
+    const cozyRecap = await (await fetch(`${baseUrl}/api/recap/GOLD`)).json();
+    assert.equal(cozyRecap.cozyMode, true);
+    assert.equal(cozyRecap.guestCount, 1);
+    assert.deepEqual(cozyRecap.guestStats, []);
+    assert.deepEqual(cozyRecap.superlatives, []);
     const cozyOffP = waitForMessage(hostWs, (m) => m.type === 'ROOM_STATE' && m.room.settings.cozyMode === false);
     hostWs.send(JSON.stringify({ type: 'TOGGLE_COZY_MODE', enabled: false }));
     await cozyOffP;
@@ -1097,6 +1102,10 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(recapHtml, /formatScore/);
   assert.match(recapHtml, /pitch not measured/);
   assert.match(recapHtml, /btn-export-recap/);
+  assert.match(recapHtml, /cozy-recap-note/);
+  assert.match(recapHtml, /Competitive standings, superlatives, and scores are intentionally hidden/);
+  assert.match(serverSource, /guestStats: cozyMode \? \[\]/);
+  assert.match(serverSource, /guestCount: Object\.keys\(room\.guests/);
   assert.match(recapHtml, /sundayroom-recap-\$\{recapData\.code/);
   assert.match(recapHtml, /formatVocalScore/);
   assert.match(serverSource, /measuredVocalScore: measuredPitch \? pitchAccuracy : null/);

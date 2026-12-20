@@ -2358,6 +2358,7 @@ function createServerInstance(options = {}) {
     const avgHype = history.length
       ? Math.round(history.reduce((s, h) => s + (h.hype || 0), 0) / history.length)
       : room.hype;
+    const cozyMode = room.settings?.cozyMode === true;
 
     res.json({
       code: publicText(room.code, 10),
@@ -2374,8 +2375,10 @@ function createServerInstance(options = {}) {
       totalSongs: history.length,
       averageHype: publicNumber(avgHype, 0, 100, 0),
       history: history.slice(-200).map(publicHistoryEntry).filter(Boolean),
-      guestStats: Object.values(room.guests || {}).slice(0, 500).map(publicGuest).filter(Boolean),
-      superlatives: computeSuperlatives(room),
+      cozyMode,
+      guestCount: Object.keys(room.guests || {}).length,
+      guestStats: cozyMode ? [] : Object.values(room.guests || {}).slice(0, 500).map(publicGuest).filter(Boolean),
+      superlatives: cozyMode ? [] : computeSuperlatives(room),
       canReset: session?.role === 'host' && session.roomCode === code
     });
   });

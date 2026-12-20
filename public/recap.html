@@ -154,7 +154,9 @@
         </div>
       </div>
 
-      <section class="panel">
+      <div id="cozy-recap-note" class="muted-box hidden" role="status">Christmas Cozy recap · supportive memories only. Competitive standings, superlatives, and scores are intentionally hidden.</div>
+
+      <section class="panel" id="superlatives-section">
         <div class="flex items-center justify-between">
           <h2>End-of-Night Superlatives</h2>
           <span class="badge badge-gold">Gold Edition Awards</span>
@@ -162,7 +164,7 @@
         <div class="award-grid" id="superlatives-grid"></div>
       </section>
 
-      <section class="panel mt-md">
+      <section class="panel mt-md" id="guest-stats-section">
         <h2>Official Setlist &amp; Stage Scores</h2>
         <div id="setlist-list" class="mt-sm"></div>
       </section>
@@ -249,8 +251,11 @@
 
           document.getElementById('stat-songs').textContent = data.totalSongs;
           document.getElementById('stat-hype').textContent = `${data.averageHype}%`;
-          document.getElementById('stat-guests').textContent = data.guestStats.length;
+          document.getElementById('stat-guests').textContent = data.guestCount ?? data.guestStats.length;
           document.getElementById('stat-vibe').textContent = data.vibe || 'gold';
+          document.getElementById('cozy-recap-note').classList.toggle('hidden', data.cozyMode !== true);
+          document.getElementById('superlatives-section').classList.toggle('hidden', data.cozyMode === true);
+          document.getElementById('guest-stats-section').classList.toggle('hidden', data.cozyMode === true);
 
           const awardsEl = document.getElementById('superlatives-grid');
           if (data.superlatives && data.superlatives.length > 0) {
