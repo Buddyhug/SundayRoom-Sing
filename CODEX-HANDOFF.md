@@ -5,7 +5,7 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest feature commit: `933ddcb` (`Cover Host Stage media failure recovery`)
+- Latest feature commit: `c75e8b9` (`Show Android TV media recovery state`)
 
 ## Current State
 
