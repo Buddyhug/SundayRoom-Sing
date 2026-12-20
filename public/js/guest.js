@@ -19,6 +19,7 @@
   let triviaAnsweredRoundId = '';
   let triviaResultText = '';
   let triviaExpiryTimer = null;
+  let giftCountdownTimer = null;
 
   let guestId = localStorage.getItem('karaoke_guest_id');
   if (!guestId) {
@@ -72,6 +73,11 @@
     hdrEncoreStatus: document.getElementById('hdr-encore-status'),
     hdrPoints: document.getElementById('hdr-points'),
     cozyBanner: document.getElementById('cozy-mode-banner'),
+    giftWelcomeCard: document.getElementById('gift-welcome-card'),
+    giftWelcomeTitle: document.getElementById('gift-welcome-title'),
+    giftWelcomeMessage: document.getElementById('gift-welcome-message'),
+    giftWelcomeDedication: document.getElementById('gift-welcome-dedication'),
+    giftWelcomeCountdown: document.getElementById('gift-welcome-countdown'),
     catalogSearch: document.getElementById('catalog-search'),
     catalogList: document.getElementById('catalog-list'),
     queueList: document.getElementById('guest-queue-list'),
@@ -190,6 +196,23 @@
     // Blind Audition chair button visibility
     const cozyMode = roomState.settings?.cozyMode === true;
     els.cozyBanner?.classList.toggle('hidden', !cozyMode);
+    if (giftCountdownTimer) {
+      clearTimeout(giftCountdownTimer);
+      giftCountdownTimer = null;
+    }
+    const gift = roomState.gift;
+    if (gift?.revealed && els.giftWelcomeCard) {
+      els.giftWelcomeCard.classList.remove('hidden');
+      els.giftWelcomeTitle.textContent = `${gift.honoreeAvatar || '🎁'} Tonight is your stage${gift.honoreeName ? `, ${gift.honoreeName}` : ''}.`;
+      els.giftWelcomeMessage.textContent = gift.welcome || '';
+      els.giftWelcomeDedication.textContent = gift.dedication || '';
+      const remaining = Math.max(0, Math.ceil((Number(gift.countdownEndsAt || 0) - Date.now()) / 1000));
+      els.giftWelcomeCountdown.classList.toggle('hidden', remaining <= 0);
+      els.giftWelcomeCountdown.textContent = remaining > 0 ? `Opening in ${remaining}…` : '';
+      if (remaining > 0) giftCountdownTimer = setTimeout(() => renderRoom(), Math.min(1000, remaining * 1000));
+    } else {
+      els.giftWelcomeCard?.classList.add('hidden');
+    }
     els.turnChairBtn.classList.toggle('hidden', !roomState.settings?.blindAudition || cozyMode);
     renderLyricChallenge(roomState.lyricChallenge);
     renderTrivia(roomState.triviaChallenge);

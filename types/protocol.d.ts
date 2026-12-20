@@ -2,11 +2,11 @@
  * karaoke-mvp v10.0 Gold Edition — TypeScript Protocol & Domain Definitions
  */
 
-export type RoomVibe = 'gold' | 'club' | 'lounge' | 'arena' | 'retro' | 'neon-sunset' | 'emerald-vip';
+export type RoomVibe = 'gold' | 'club' | 'lounge' | 'arena' | 'retro' | 'neon-sunset' | 'emerald-vip' | 'christmas';
 export type McStyle = 'toast' | 'roast' | 'hype';
 export type PerformanceMode = 'single' | 'duet' | 'multi';
 export type DuetPart = 'A' | 'B' | 'ALL';
-export type ScoringStatus = 'unscored' | 'legacy-unverified' | 'measured';
+export type ScoringStatus = 'unscored' | 'unscored-cozy' | 'legacy-unverified' | 'measured';
 
 export type ClientMessageType =
   | 'PING'
@@ -39,6 +39,13 @@ export type ClientMessageType =
   | 'TOGGLE_SIP'
   | 'TOGGLE_BILINGUAL'
   | 'TOGGLE_CROWD_EVENTS'
+  | 'TOGGLE_COZY_MODE'
+  | 'SET_ENCORE_SETTINGS'
+  | 'SET_GIFT_MODE'
+  | 'REVEAL_GIFT'
+  | 'ADD_GIFT_SONG'
+  | 'CLEAR_GIFT_QUEUE'
+  | 'REVEAL_GIFT_QUEUE'
   | 'CROWD_EVENT'
   | 'ROLE_SWAP'
   | 'BATTLE_VOTE'
@@ -111,6 +118,13 @@ export type ClientMessage =
   | (ClientMessageBase & { type: 'TOGGLE_SIP'; enabled?: boolean })
   | (ClientMessageBase & { type: 'TOGGLE_BILINGUAL'; enabled?: boolean })
   | (ClientMessageBase & { type: 'TOGGLE_CROWD_EVENTS'; enabled?: boolean })
+  | (ClientMessageBase & { type: 'TOGGLE_COZY_MODE'; enabled?: boolean })
+  | (ClientMessageBase & { type: 'SET_ENCORE_SETTINGS'; enabled?: boolean; difficulty?: 'Easy' | 'Normal' | 'Expert'; tapMode?: boolean })
+  | (ClientMessageBase & { type: 'SET_GIFT_MODE'; enabled?: boolean; honoreeName?: string; honoreeAvatar?: string; welcome?: string; dedication?: string; countdownSec?: 0 | 5 | 10 | 15 })
+  | (ClientMessageBase & { type: 'REVEAL_GIFT' })
+  | (ClientMessageBase & { type: 'ADD_GIFT_SONG'; songId?: string; libraryId?: string })
+  | (ClientMessageBase & { type: 'CLEAR_GIFT_QUEUE' })
+  | (ClientMessageBase & { type: 'REVEAL_GIFT_QUEUE' })
   | (ClientMessageBase & { type: 'CROWD_EVENT'; event: CrowdEventType; from?: string; payload?: Record<string, unknown> | null })
   | (ClientMessageBase & { type: 'ROLE_SWAP' })
   | (ClientMessageBase & { type: 'BATTLE_VOTE'; team: 'A' | 'B' })
@@ -252,6 +266,19 @@ export interface RoomSettings {
   sipCue: boolean;
   bilingual: boolean;
   crowdEventsEnabled: boolean;
+  cozyMode: boolean;
+  encore: { enabled: boolean; difficulty: 'Easy' | 'Normal' | 'Expert'; tapMode: boolean };
+}
+
+export interface GiftState {
+  enabled: boolean;
+  revealed: boolean;
+  honoreeName: string;
+  honoreeAvatar: string;
+  welcome: string;
+  dedication: string;
+  countdownSec: number;
+  countdownEndsAt: number;
 }
 
 export interface RoomState {
@@ -259,6 +286,7 @@ export interface RoomState {
   createdAt: string;
   vibe: RoomVibe;
   settings: RoomSettings;
+  gift: GiftState;
   guests: Record<string, GuestSession>;
   queue: QueuedSong[];
   pendingQueue: QueuedSong[];

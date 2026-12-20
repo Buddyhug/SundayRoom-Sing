@@ -263,12 +263,13 @@ test('Christmas Gift setlist stays private until the host reveals it', async () 
     assert.equal(Object.prototype.hasOwnProperty.call(privateBeforeReveal.room.gift, 'secretQueue'), false);
 
     const setupP = waitForMessage(hostWs, (msg) => msg.type === 'GIFT_STATE' && msg.gift.welcome === 'Tonight is your stage.');
-    hostWs.send(JSON.stringify({ type: 'SET_GIFT_MODE', enabled: true, honoreeName: 'Guest', honoreeAvatar: '🌟', welcome: 'Tonight is your stage.', dedication: 'For you.' }));
+    hostWs.send(JSON.stringify({ type: 'SET_GIFT_MODE', enabled: true, honoreeName: 'Guest', honoreeAvatar: '🌟', welcome: 'Tonight is your stage.', dedication: 'For you.', countdownSec: 5 }));
     await setupP;
     const privateGiftP = waitForMessage(hostWs, (message) => message.type === 'GIFT_STATE' && message.gift.welcome === 'Tonight is your stage.');
-    hostWs.send(JSON.stringify({ type: 'SET_GIFT_MODE', enabled: true, honoreeName: 'Guest', honoreeAvatar: '🌟', welcome: 'Tonight is your stage.', dedication: 'For you.' }));
+    hostWs.send(JSON.stringify({ type: 'SET_GIFT_MODE', enabled: true, honoreeName: 'Guest', honoreeAvatar: '🌟', welcome: 'Tonight is your stage.', dedication: 'For you.', countdownSec: 5 }));
     const privateGift = (await privateGiftP).gift;
     assert.equal(privateGift.honoreeAvatar, '🌟');
+    assert.equal(privateGift.countdownSec, 5);
     const giftStateP = waitForMessage(hostWs, (msg) => msg.type === 'GIFT_STATE' && msg.gift.secretQueue?.length === 1);
     hostWs.send(JSON.stringify({ type: 'ADD_GIFT_SONG', songId: 'despacito' }));
     await giftStateP;
@@ -284,6 +285,8 @@ test('Christmas Gift setlist stays private until the host reveals it', async () 
     const revealed = await revealP;
     assert.equal(revealed.room.gift.welcome, 'Tonight is your stage.');
     assert.equal(revealed.room.gift.honoreeAvatar, '🌟');
+    assert.equal(revealed.room.gift.countdownSec, 5);
+    assert.ok(revealed.room.gift.countdownEndsAt > Date.now());
     assert.equal(revealed.room.nowPlaying?.id, 'despacito');
     assert.equal(revealed.room.nowPlaying?.singerAvatar, '🌟');
     const revealedRecap = await (await fetch(`${baseUrl}/api/recap/GIFT`, recapHeaders)).json();
@@ -913,7 +916,15 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(serverSource, /honoreeName: room\?\.gift\?\.revealed/);
   assert.match(serverSource, /honoreeAvatar: room\?\.gift\?\.revealed/);
   assert.match(serverSource, /normalizeGiftAvatar/);
+  assert.match(serverSource, /normalizeGiftCountdown/);
   assert.match(singJs, /Christmas Gift Night/);
+  assert.match(singJs, /giftCountdownTimer/);
+  assert.match(singJs, /Opening in/);
+  assert.match(singHtml, /id="connection-recovery-snapshot"/);
+  assert.match(hostHtml, /id="gift-countdown"/);
+  assert.match(hostJs, /countdownSec: Number/);
+  assert.match(guestJs, /gift-welcome-countdown/);
+  assert.match(protocolDts, /countdownSec\?: 0 \| 5 \| 10 \| 15/);
   assert.match(singJs, /data-gift-field="honoreeAvatar"/);
   assert.match(singJs, /partyTriviaMarkup/);
   assert.match(singJs, /data-action="start-trivia"/);

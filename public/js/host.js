@@ -7,7 +7,7 @@
   const audio = new window.KaraokeAudioEngine();
   let ws = null;
   let roomState = null;
-  let giftState = { enabled: false, revealed: false, honoreeName: '', honoreeAvatar: '🎁', welcome: '', dedication: '', secretQueue: [] };
+  let giftState = { enabled: false, revealed: false, honoreeName: '', honoreeAvatar: '🎁', welcome: '', dedication: '', countdownSec: 0, countdownEndsAt: 0, secretQueue: [] };
   let catalog = [];
   let localLibrary = [];
   let guestLinkConfig = {};
@@ -1309,7 +1309,8 @@
          'gift-honoree-name': giftState.honoreeName || '',
          'gift-honoree-avatar': giftState.honoreeAvatar || '🎁',
          'gift-welcome': giftState.welcome || '',
-          'gift-dedication': giftState.dedication || ''
+          'gift-dedication': giftState.dedication || '',
+          'gift-countdown': giftState.countdownSec || 0
         };
         Object.entries(fields).forEach(([id, value]) => {
           const field = document.getElementById(id);
@@ -2264,9 +2265,10 @@
       type: 'SET_GIFT_MODE',
       enabled: true,
        honoreeName: document.getElementById('gift-honoree-name').value.trim(),
-       honoreeAvatar: document.getElementById('gift-honoree-avatar').value,
+      honoreeAvatar: document.getElementById('gift-honoree-avatar').value,
       welcome: document.getElementById('gift-welcome').value.trim(),
-      dedication: document.getElementById('gift-dedication').value.trim()
+      dedication: document.getElementById('gift-dedication').value.trim(),
+      countdownSec: Number(document.getElementById('gift-countdown').value) || 0
     });
     toast('Gift setup saved privately.');
   });
@@ -2286,7 +2288,7 @@
     giftPreviewed = true;
     updatePreflightChecklist();
   });
-  ['gift-honoree-name', 'gift-welcome', 'gift-dedication'].forEach((id) => {
+  ['gift-honoree-name', 'gift-welcome', 'gift-dedication', 'gift-countdown'].forEach((id) => {
     document.getElementById(id)?.addEventListener('input', () => {
       giftPreviewed = false;
       updatePreflightChecklist();

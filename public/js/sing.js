@@ -18,7 +18,7 @@
     code: params.get('room') || localStorage.getItem(`${storageKey}${initialMode}.code`) || '',
     name: localStorage.getItem(`${storageKey}guest.name`) || '',
     room: null,
-    gift: { enabled: false, revealed: false, honoreeName: '', honoreeAvatar: '🎁', welcome: '', dedication: '', secretQueue: [] },
+    gift: { enabled: false, revealed: false, honoreeName: '', honoreeAvatar: '🎁', welcome: '', dedication: '', countdownSec: 0, countdownEndsAt: 0, secretQueue: [] },
     wrapup: null,
     catalog: [],
     library: [],
@@ -83,6 +83,7 @@
   let soundcheckDevicesLoaded = false;
   let soundcheckDeviceListenerBound = false;
   let triviaExpiryTimer = null;
+  let giftCountdownTimer = null;
   let wrapupTimer = null;
 
   function escapeHtml(value) {
@@ -804,7 +805,7 @@
     const queue = Array.isArray(gift.secretQueue) ? gift.secretQueue : [];
     const options = state.catalog.map((song) => `<option value="${escapeHtml(song.id)}">${escapeHtml(song.title)} — ${escapeHtml(song.artist)}</option>`).join('');
     const queueMarkup = queue.length ? queue.map((song, index) => `<div class="small-note">${index + 1}. <strong>${escapeHtml(song.title)}</strong> — ${escapeHtml(song.artist || '')}</div>`).join('') : '<div class="small-note">No private songs planned yet.</div>';
-    return `<section class="panel section-gap" data-gift-panel><div class="panel-header"><div><div class="eyebrow">Christmas Gift Night</div><h2>Private Gift setup</h2></div><span class="pill">${gift.revealed ? 'Revealed' : gift.enabled ? 'Private' : 'Off'}</span></div>${sharedGiftPreflightMarkup()}<input data-gift-field="honoreeName" maxlength="64" placeholder="Guest of honor" value="${escapeHtml(gift.honoreeName || '')}" /><select class="section-gap" data-gift-field="honoreeAvatar" aria-label="Guest-of-honor avatar"><option value="🎁" ${gift.honoreeAvatar === '🎁' ? 'selected' : ''}>🎁 Gift</option><option value="💖" ${gift.honoreeAvatar === '💖' ? 'selected' : ''}>💖 Heart</option><option value="🌟" ${gift.honoreeAvatar === '🌟' ? 'selected' : ''}>🌟 Star</option><option value="👑" ${gift.honoreeAvatar === '👑' ? 'selected' : ''}>👑 Crown</option><option value="🎤" ${gift.honoreeAvatar === '🎤' ? 'selected' : ''}>🎤 Singer</option><option value="🌹" ${gift.honoreeAvatar === '🌹' ? 'selected' : ''}>🌹 Rose</option><option value="✨" ${gift.honoreeAvatar === '✨' ? 'selected' : ''}>✨ Sparkle</option></select><textarea class="section-gap" data-gift-field="welcome" maxlength="240" rows="2" placeholder="Welcome message">${escapeHtml(gift.welcome || '')}</textarea><textarea class="section-gap" data-gift-field="dedication" maxlength="240" rows="2" placeholder="Dedication">${escapeHtml(gift.dedication || '')}</textarea><div class="stage-controls"><button class="primary-button" data-action="gift-start">Start Christmas Night</button><button class="ghost-button" data-action="gift-preview">Preview</button><button class="primary-button" data-action="gift-save">Save privately</button><button class="ghost-button" data-action="gift-reveal">Reveal</button></div><div class="flex gap-xs section-gap"><select data-gift-song>${options}</select><button class="ghost-button" data-action="gift-add">Add song</button></div><div class="muted-box">${queueMarkup}</div><div class="stage-controls section-gap"><button class="ghost-button" data-action="gift-reveal-queue">Reveal &amp; queue setlist</button><button class="danger-button" data-action="gift-clear">Clear setlist</button><a class="ghost-button" href="/recap.html" data-action="gift-keepsake">Keepsake</a></div></section>`;
+    return `<section class="panel section-gap" data-gift-panel><div class="panel-header"><div><div class="eyebrow">Christmas Gift Night</div><h2>Private Gift setup</h2></div><span class="pill">${gift.revealed ? 'Revealed' : gift.enabled ? 'Private' : 'Off'}</span></div>${sharedGiftPreflightMarkup()}<input data-gift-field="honoreeName" maxlength="64" placeholder="Guest of honor" value="${escapeHtml(gift.honoreeName || '')}" /><select class="section-gap" data-gift-field="honoreeAvatar" aria-label="Guest-of-honor avatar"><option value="🎁" ${gift.honoreeAvatar === '🎁' ? 'selected' : ''}>🎁 Gift</option><option value="💖" ${gift.honoreeAvatar === '💖' ? 'selected' : ''}>💖 Heart</option><option value="🌟" ${gift.honoreeAvatar === '🌟' ? 'selected' : ''}>🌟 Star</option><option value="👑" ${gift.honoreeAvatar === '👑' ? 'selected' : ''}>👑 Crown</option><option value="🎤" ${gift.honoreeAvatar === '🎤' ? 'selected' : ''}>🎤 Singer</option><option value="🌹" ${gift.honoreeAvatar === '🌹' ? 'selected' : ''}>🌹 Rose</option><option value="✨" ${gift.honoreeAvatar === '✨' ? 'selected' : ''}>✨ Sparkle</option></select><label class="field-label" for="gift-countdown">Opening countdown<select id="gift-countdown" data-gift-field="countdownSec"><option value="0">No countdown</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option></select></label><textarea class="section-gap" data-gift-field="welcome" maxlength="240" rows="2" placeholder="Welcome message">${escapeHtml(gift.welcome || '')}</textarea><textarea class="section-gap" data-gift-field="dedication" maxlength="240" rows="2" placeholder="Dedication">${escapeHtml(gift.dedication || '')}</textarea><div class="stage-controls"><button class="primary-button" data-action="gift-start">Start Christmas Night</button><button class="ghost-button" data-action="gift-preview">Preview</button><button class="primary-button" data-action="gift-save">Save privately</button><button class="ghost-button" data-action="gift-reveal">Reveal</button></div><div class="flex gap-xs section-gap"><select data-gift-song>${options}</select><button class="ghost-button" data-action="gift-add">Add song</button></div><div class="muted-box">${queueMarkup}</div><div class="stage-controls section-gap"><button class="ghost-button" data-action="gift-reveal-queue">Reveal &amp; queue setlist</button><button class="danger-button" data-action="gift-clear">Clear setlist</button><a class="ghost-button" href="/recap.html" data-action="gift-keepsake">Keepsake</a></div></section>`;
   }
 
   function lyricChallengeMarkup() {
@@ -972,7 +973,19 @@
     const gift = room?.gift;
     if (!gift?.revealed) return '';
     const title = gift.honoreeName ? `Tonight is your stage, ${escapeHtml(gift.honoreeName)}.` : 'Tonight is your stage.';
-    return `<section class="panel section-gap" style="border-color:rgba(231,184,92,.55);background:linear-gradient(135deg,rgba(107,28,37,.28),rgba(13,63,45,.28));"><div class="eyebrow">Christmas Gift Night</div><h2 style="margin-top:8px;">${escapeHtml(gift.honoreeAvatar || '🎁')} ${title}</h2>${gift.welcome ? `<p class="section-gap">${escapeHtml(gift.welcome)}</p>` : ''}${gift.dedication ? `<div class="muted-box">${escapeHtml(gift.dedication)}</div>` : ''}<div class="small-note section-gap">Cozy mode is on · supportive room · no scores or sabotage.</div></section>`;
+    const remaining = Math.max(0, Math.ceil((Number(gift.countdownEndsAt || 0) - Date.now()) / 1000));
+    const countdown = remaining > 0 ? `<div class="gift-countdown" data-gift-countdown role="status" aria-live="polite">Opening in ${remaining}…</div>` : '';
+    return `<section class="panel section-gap" style="border-color:rgba(231,184,92,.55);background:linear-gradient(135deg,rgba(107,28,37,.28),rgba(13,63,45,.28));"><div class="eyebrow">Christmas Gift Night</div><h2 style="margin-top:8px;">${escapeHtml(gift.honoreeAvatar || '🎁')} ${title}</h2>${countdown}${gift.welcome ? `<p class="section-gap">${escapeHtml(gift.welcome)}</p>` : ''}${gift.dedication ? `<div class="muted-box">${escapeHtml(gift.dedication)}</div>` : ''}<div class="small-note section-gap">Cozy mode is on · supportive room · no scores or sabotage.</div></section>`;
+  }
+
+  function scheduleGiftCountdown() {
+    if (giftCountdownTimer) {
+      clearTimeout(giftCountdownTimer);
+      giftCountdownTimer = null;
+    }
+    if (state.mode !== 'guest' || !state.room?.gift?.revealed) return;
+    const remaining = Number(state.room.gift.countdownEndsAt || 0) - Date.now();
+    if (remaining > 0) giftCountdownTimer = window.setTimeout(() => render(), Math.min(1000, remaining + 50));
   }
 
   function scheduleChallengeExpiry() {
@@ -1015,7 +1028,8 @@
     }
     if (state.mode === 'host') {
       screen.querySelectorAll('[data-gift-field]').forEach((field) => {
-        field.value = state.gift?.[field.dataset.giftField] || '';
+        const value = state.gift?.[field.dataset.giftField];
+        field.value = value === undefined || value === null ? '' : String(value);
         ['input', 'change'].forEach((eventName) => field.addEventListener(eventName, () => {
           state.preflight.giftPreviewed = false;
           updateSharedGiftPreflight();
@@ -1028,6 +1042,7 @@
       giftContainer.innerHTML = giftWelcomeMarkup(state.room);
       screen.querySelector('.page')?.prepend(giftContainer.firstElementChild);
     }
+    scheduleGiftCountdown();
     mountGuestDuetPartnerField();
     mountHostSoundcheckPanel();
     bindHostSoundcheckControls();
@@ -1985,6 +2000,7 @@
     }
     if (action.startsWith('gift-')) {
       const fields = Object.fromEntries([...screen.querySelectorAll('[data-gift-field]')].map((field) => [field.dataset.giftField, field.value.trim()]));
+      if (Object.prototype.hasOwnProperty.call(fields, 'countdownSec')) fields.countdownSec = Number(fields.countdownSec) || 0;
       if (action === 'gift-save') {
         state.preflight.giftPreviewed = false;
         send({ type: 'SET_GIFT_MODE', enabled: true, ...fields });

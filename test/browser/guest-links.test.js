@@ -215,3 +215,31 @@ test('mobile guests recover from an invalid code and follow requests from search
     assert.deepEqual(errors, []);
   });
 });
+
+test('Gift Night reveals its welcome and opening countdown only after host reveal', { timeout: 45000 }, async (t) => {
+  const { httpPort } = await setup(t);
+  const origin = `http://localhost:${httpPort}`;
+  await withBrowser(async (browser) => {
+    const host = await browser.newPage();
+    const guest = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    for (const page of [host, guest]) page.setDefaultTimeout(8000);
+
+    await host.goto(`${origin}/sing.html?mode=host`);
+    const joinUrl = await host.getByRole('link', { name: 'open the guest link' }).getAttribute('href');
+    const room = new URL(joinUrl).searchParams.get('room');
+    await guest.goto(`${origin}/sing.html?mode=guest&room=${room}`);
+    await guest.getByText(`Guest remote · Room ${room}`, { exact: true }).waitFor();
+    assert.equal(await guest.getByText('Tonight is your stage', { exact: false }).count(), 0);
+
+    await host.getByPlaceholder('Guest of honor').fill('Gift Guest');
+    await host.getByLabel('Opening countdown').selectOption('15');
+    await host.getByPlaceholder('Welcome message').fill('A private welcome for you.');
+    await host.getByRole('button', { name: 'Save privately', exact: true }).click();
+    host.once('dialog', (dialog) => dialog.accept());
+    await host.getByRole('button', { name: 'Reveal', exact: true }).click();
+    await guest.getByText('Christmas Gift Night', { exact: true }).waitFor();
+    await guest.getByText('Tonight is your stage, Gift Guest.', { exact: false }).waitFor();
+    await guest.getByText('A private welcome for you.', { exact: true }).waitFor();
+    await guest.getByText('Opening in', { exact: false }).waitFor();
+  });
+});

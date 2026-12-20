@@ -139,7 +139,7 @@ const WS_ACTION_FIELDS = Object.freeze({
   TOGGLE_CROWD_EVENTS: ['enabled'],
   TOGGLE_COZY_MODE: ['enabled'],
   SET_ENCORE_SETTINGS: ['enabled', 'difficulty', 'tapMode'],
-  SET_GIFT_MODE: ['enabled', 'honoreeName', 'honoreeAvatar', 'welcome', 'dedication'],
+  SET_GIFT_MODE: ['enabled', 'honoreeName', 'honoreeAvatar', 'welcome', 'dedication', 'countdownSec'],
   REVEAL_GIFT: [],
   ADD_GIFT_SONG: ['songId', 'libraryId'],
   CLEAR_GIFT_QUEUE: [],
@@ -220,6 +220,11 @@ function normalizeGiftAvatar(value) {
   return GIFT_AVATARS.has(value) ? value : '🎁';
 }
 
+function normalizeGiftCountdown(value) {
+  const seconds = Number(value);
+  return [0, 5, 10, 15].includes(seconds) ? seconds : 0;
+}
+
 function validateWsMessage(msg) {
   if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return 'Message must be a JSON object.';
   if (typeof msg.type !== 'string' || msg.type.length === 0 || msg.type.length > 48) {
@@ -272,7 +277,8 @@ function validateWsMessage(msg) {
     ['preferredTempo', 0.7, 1.4, false],
     ['preferredKey', -6, 6, true],
     ['choiceIndex', 0, 3, true],
-    ['questionIndex', 0, 99, true]
+    ['questionIndex', 0, 99, true],
+    ['countdownSec', 0, 30, true]
   ]) {
     const error = optionalNumber(field, min, max, integer);
     if (error) return error;
@@ -1312,6 +1318,8 @@ function createRoomState(code) {
       honoreeAvatar: '🎁',
       welcome: '',
       dedication: '',
+      countdownSec: 0,
+      countdownEndsAt: 0,
       secretQueue: []
     },
     guests: {},
@@ -1454,7 +1462,9 @@ function publicRoomState(room) {
       honoreeName: room?.gift?.revealed ? publicText(room?.gift?.honoreeName, 64) : '',
       honoreeAvatar: room?.gift?.revealed ? normalizeGiftAvatar(room?.gift?.honoreeAvatar) : '',
       welcome: room?.gift?.revealed ? publicText(room?.gift?.welcome, 240) : '',
-      dedication: room?.gift?.revealed ? publicText(room?.gift?.dedication, 240) : ''
+      dedication: room?.gift?.revealed ? publicText(room?.gift?.dedication, 240) : '',
+      countdownSec: room?.gift?.revealed ? normalizeGiftCountdown(room?.gift?.countdownSec) : 0,
+      countdownEndsAt: room?.gift?.revealed ? publicNumber(room?.gift?.countdownEndsAt, 0, Number.MAX_SAFE_INTEGER, 0) : 0
     },
     settings: {
       approvalRequired: settings.approvalRequired === true,
@@ -1541,6 +1551,8 @@ function privateGiftState(room) {
       honoreeAvatar: normalizeGiftAvatar(room?.gift?.honoreeAvatar),
       welcome: publicText(room?.gift?.welcome, 240),
       dedication: publicText(room?.gift?.dedication, 240),
+      countdownSec: normalizeGiftCountdown(room?.gift?.countdownSec),
+      countdownEndsAt: publicNumber(room?.gift?.countdownEndsAt, 0, Number.MAX_SAFE_INTEGER, 0),
       secretQueue: (Array.isArray(room?.gift?.secretQueue) ? room.gift.secretQueue : []).slice(0, 20).map((song) => ({
         id: publicText(song.id, 80),
         title: publicText(song.title, 160),
@@ -1549,6 +1561,14 @@ function privateGiftState(room) {
       }))
     }
   };
+}
+
+function revealGift(room) {
+  room.gift.revealed = true;
+  if (!Number.isFinite(Number(room.gift.countdownEndsAt)) || Number(room.gift.countdownEndsAt) <= 0) {
+    const countdownSec = normalizeGiftCountdown(room.gift.countdownSec);
+    room.gift.countdownEndsAt = countdownSec > 0 ? Date.now() + countdownSec * 1000 : 0;
+  }
 }
 
 function publicLyricChallenge(challenge) {
@@ -3723,13 +3743,15 @@ function createServerInstance(options = {}) {
         }
 
         case 'SET_GIFT_MODE': {
-          room.gift = room.gift || { enabled: false, revealed: false, honoreeName: '', honoreeAvatar: '🎁', welcome: '', dedication: '' };
+          room.gift = room.gift || { enabled: false, revealed: false, honoreeName: '', honoreeAvatar: '🎁', welcome: '', dedication: '', countdownSec: 0, countdownEndsAt: 0 };
           room.gift.enabled = msg.enabled !== false;
           room.gift.revealed = false;
+          room.gift.countdownEndsAt = 0;
           room.gift.honoreeName = sanitizeText(msg.honoreeName || '', 64);
           room.gift.honoreeAvatar = normalizeGiftAvatar(msg.honoreeAvatar);
           room.gift.welcome = sanitizeText(msg.welcome || '', 240);
           room.gift.dedication = sanitizeText(msg.dedication || '', 240);
+          room.gift.countdownSec = normalizeGiftCountdown(msg.countdownSec);
           if (room.gift.enabled) {
             room.settings.cozyMode = true;
             room.vibe = 'christmas';
@@ -3741,9 +3763,9 @@ function createServerInstance(options = {}) {
         }
 
         case 'REVEAL_GIFT': {
-          room.gift = room.gift || { enabled: false, revealed: false, honoreeName: '', honoreeAvatar: '🎁', welcome: '', dedication: '' };
+          room.gift = room.gift || { enabled: false, revealed: false, honoreeName: '', honoreeAvatar: '🎁', welcome: '', dedication: '', countdownSec: 0, countdownEndsAt: 0 };
           if (!room.gift.enabled) return sendJson(ws, { type: 'ERROR', message: 'Set up Gift Mode before revealing it.' });
-          room.gift.revealed = true;
+          revealGift(room);
           persistRooms();
           broadcastRoomState(code);
           sendJson(ws, privateGiftState(room));
@@ -3751,7 +3773,7 @@ function createServerInstance(options = {}) {
         }
 
         case 'ADD_GIFT_SONG': {
-          room.gift = room.gift || { enabled: false, revealed: false, honoreeName: '', welcome: '', dedication: '', secretQueue: [] };
+          room.gift = room.gift || { enabled: false, revealed: false, honoreeName: '', welcome: '', dedication: '', countdownSec: 0, countdownEndsAt: 0, secretQueue: [] };
           if (!room.gift.enabled) return sendJson(ws, { type: 'ERROR', message: 'Enable Gift Mode before planning a private setlist.' });
           room.gift.secretQueue = Array.isArray(room.gift.secretQueue) ? room.gift.secretQueue : [];
           if (room.gift.secretQueue.length >= 20) return sendJson(ws, { type: 'ERROR', message: 'Gift setlist is limited to 20 songs.' });
@@ -3765,7 +3787,7 @@ function createServerInstance(options = {}) {
         }
 
         case 'CLEAR_GIFT_QUEUE': {
-          room.gift = room.gift || { enabled: false, revealed: false, honoreeName: '', welcome: '', dedication: '', secretQueue: [] };
+          room.gift = room.gift || { enabled: false, revealed: false, honoreeName: '', welcome: '', dedication: '', countdownSec: 0, countdownEndsAt: 0, secretQueue: [] };
           room.gift.secretQueue = [];
           persistRooms();
           sendJson(ws, privateGiftState(room));
@@ -3773,7 +3795,7 @@ function createServerInstance(options = {}) {
         }
 
         case 'REVEAL_GIFT_QUEUE': {
-          room.gift = room.gift || { enabled: false, revealed: false, honoreeName: '', welcome: '', dedication: '', secretQueue: [] };
+          room.gift = room.gift || { enabled: false, revealed: false, honoreeName: '', welcome: '', dedication: '', countdownSec: 0, countdownEndsAt: 0, secretQueue: [] };
           if (!room.gift.enabled) return sendJson(ws, { type: 'ERROR', message: 'Set up Gift Mode before revealing its setlist.' });
           const secretSongs = Array.isArray(room.gift.secretQueue) ? room.gift.secretQueue.splice(0, 20) : [];
           const singerName = sanitizeText(room.gift.honoreeName || 'Guest of Honor', 32);
@@ -3790,7 +3812,7 @@ function createServerInstance(options = {}) {
             autoApproved: true,
             queuedAt: new Date().toISOString()
           }));
-          room.gift.revealed = true;
+          revealGift(room);
           persistRooms();
           broadcastRoomState(code);
           sendJson(ws, privateGiftState(room));
