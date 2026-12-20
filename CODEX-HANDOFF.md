@@ -5,7 +5,7 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest commit: `1e485ab` (`Refresh Codex handoff`)
+- Latest commit: `8666e60` (`Verify Gift restart privacy`)
 
 ## Current State
 
@@ -27,7 +27,7 @@ The active `/sing.html` route now keeps Host Stage as the only playback authorit
 
 ## Verification
 
-`npm run verify` passes `37/37` server tests and Docker Compose validation. `npm run test:browser` passes all `6/6` browser tests. `npm run native:contract` passes all six client contract checks.
+`npm run verify` passes `38/38` server tests and Docker Compose validation. `npm run test:browser` passes all `6/6` browser tests. `npm run native:contract` passes all six client contract checks. `npm run native:build` compiles both Android debug APKs and validates their artifacts. `npm run release:preflight -- http://localhost:3100` passes against the current SundayRoom process.
 
 Roadmap checkpoint currently reports:
 
@@ -42,7 +42,7 @@ Physical phone/tablet LAN acceptance still needs a real phone or tablet. Shield/
 
 ## Recommended Next Work
 
-1. Resolve the local server process/port used by `release:preflight` if release preflight is needed.
+1. Use the SundayRoom URL printed by the server; on this workspace the active process is `http://localhost:3100` while another service occupies `3000`.
 2. Run physical Android LAN acceptance when a phone/tablet is available; do not substitute an emulator for the real-device gate.
 3. Exercise the new wrap-up card, Cozy toggle, Gift preflight, Finish the Lyrics, and Party Trivia on the actual Shield/TV setup.
 4. Then continue larger roadmap work toward `3.0.8` and beyond without claiming hardware acceptance until exercised.
