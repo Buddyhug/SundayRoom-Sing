@@ -5,7 +5,7 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest feature commit: pending (`Add installable local shell and cross-platform kiosk launch`)
+- Latest feature commit: `c3311ee` (`Add installable local shell and cross-platform kiosk launch`)
 
 ## Current State
 
