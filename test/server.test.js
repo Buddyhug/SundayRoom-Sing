@@ -173,6 +173,22 @@ test('local library bounds lyric metadata, keeps IDs stable, and rejects symlink
   }
 });
 
+test('PWA and desktop packaging contracts stay local-first and cross-platform', () => {
+  const root = path.join(__dirname, '..');
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'public', 'manifest.webmanifest'), 'utf8'));
+  const appServiceWorker = fs.readFileSync(path.join(root, 'public', 'app-sw.js'), 'utf8');
+  const desktopPackage = JSON.parse(fs.readFileSync(path.join(root, 'desktop', 'package.json'), 'utf8'));
+  const kioskLauncher = fs.readFileSync(path.join(root, 'desktop', 'start-kiosk.js'), 'utf8');
+  assert.equal(manifest.start_url, '/sing.html?mode=guest');
+  assert.equal(manifest.display, 'standalone');
+  assert.ok(manifest.icons.some((icon) => icon.src === '/icon.svg'));
+  assert.match(appServiceWorker, /CACHE_URLS/);
+  assert.match(appServiceWorker, /if \(url\.origin !== self\.location\.origin/);
+  assert.doesNotMatch(appServiceWorker, /\/api\//);
+  assert.equal(desktopPackage.scripts['start:kiosk'], 'node start-kiosk.js');
+  assert.match(kioskLauncher, /KARAOKE_KIOSK: '1'/);
+});
+
 test('local library probes valid WAV duration and labels fallback estimates', () => {
   const songsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'karaoke-duration-songs-'));
   try {

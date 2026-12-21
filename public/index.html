@@ -3,8 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#080a12" />
+  <meta name="application-name" content="SundayRoom Sing" />
   <title>SundayRoom Sing — Launch Hub</title>
   <meta name="description" content="Local-first, remote-friendly living-room karaoke. Host the stage, invite guests, and sing from your authorized local library." />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/css/stage.css" />
   <style>
     .hub-wrap {
@@ -528,6 +532,9 @@
       setInterval(pollHealth, 5000);
       setInterval(pollBattle, 10000);
     })();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/app-sw.js', { scope: '/' }).catch(() => {});
   </script>
 </body>
 </html>

@@ -4,7 +4,10 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#080a12" />
+  <meta name="application-name" content="SundayRoom Sing" />
   <title>SundayRoom Sing</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/css/sing.css" />
 </head>
 <body>
@@ -44,6 +47,7 @@
   <script src="/js/vocal-range.js"></script>
   <script src="/js/sing.js"></script>
   <script>
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/app-sw.js', { scope: '/' }).catch(() => {});
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sing-sw.js', { scope: '/sing.html' }).catch(() => {});
     }

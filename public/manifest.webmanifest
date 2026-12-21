@@ -1,0 +1,31 @@
+{
+  "name": "SundayRoom Sing",
+  "short_name": "SundayRoom",
+  "description": "Local-first karaoke stage and guest remote for a private home network.",
+  "start_url": "/sing.html?mode=guest",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#080a12",
+  "theme_color": "#080a12",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Join a room",
+      "short_name": "Join",
+      "url": "/sing.html?mode=guest"
+    },
+    {
+      "name": "Host Stage",
+      "short_name": "Host",
+      "url": "/sing.html?mode=host"
+    }
+  ]
+}

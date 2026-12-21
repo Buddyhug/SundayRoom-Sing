@@ -5,11 +5,13 @@
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `main`
 - Working tree: clean at handoff
-- Latest feature commit: `a2bbcdc` (`Keep highlight clips local until explicit export`)
+- Latest feature commit: pending (`Add installable local shell and cross-platform kiosk launch`)
 
 ## Current State
 
 The local-first karaoke app includes a Host Stage, Guest Remote, Android phone and Android TV clients, Apple client scaffolds, local media playback, synchronized lyrics, QR joining, signed room sessions, queue approval, Christmas Gift Mode, honest unscored behavior, optional Encore gameplay, transparent Guest Remote Duet picks with online partner selection, shared-route Finish the Lyrics, Party Trivia, and Music Trivia, shared Gift Night preflight, Cozy mode controls, a shared song wrap-up handoff, explicit Android saved-session resume, a local reconnect snapshot, and a private Gift Night opening countdown.
+
+The launch and guest surfaces now expose an installable PWA manifest and a root-scoped static-shell service worker. It caches only allowlisted HTML/CSS/JavaScript/icon assets for a standalone phone/guest shell, never API responses, WebSocket state, authorized media, or provider URLs. The Electron kiosk package now uses a Node launcher that sets `KARAOKE_KIOSK` cross-platform instead of a Unix-only `KARAOKE_KIOSK=1 electron .` command.
 
 The active `/sing.html` route now keeps Host Stage as the only playback authority, shows Cozy status on Guest Remote, emits a wrap-up when the host ends a song, labels unverified results as `Unscored` / `Crowd hype`, preserves dedications, and presents a dismissible next-singer handoff card.
 

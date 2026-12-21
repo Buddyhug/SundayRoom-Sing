@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">SundayRoom Sing</title>
+  <desc id="desc">A violet stage light and gold music note on a midnight background.</desc>
+  <rect width="512" height="512" rx="112" fill="#080a12"/>
+  <circle cx="256" cy="246" r="154" fill="#32257d" opacity=".9"/>
+  <path d="M294 113v205.5c0 38.4-27.4 69.5-61.2 69.5S172 357.4 172 319s27.4-69.5 61.2-69.5c13.2 0 25.4 5.2 35.3 14.1V151l139-36v57l-113.5 29.4V319c0 38.4-27.4 69.5-61.2 69.5S172 357.4 172 350s27.4-69.5 61.2-69.5c13.2 0 25.4 5.2 35.3 14.1V113z" fill="#f5b841"/>
+</svg>

@@ -8,7 +8,7 @@ Launches the embedded `karaoke-mvp` server (with `karaoke.local` mDNS discovery)
 cd desktop
 npm install
 npm start          # Standard desktop window (press F11 for fullscreen)
-npm run start:kiosk # Launch directly in TV fullscreen kiosk mode
+npm run start:kiosk # Launch directly in TV fullscreen kiosk mode (Windows and macOS)
 ```
 
 ## Build a Windows Installer (`.exe`)
