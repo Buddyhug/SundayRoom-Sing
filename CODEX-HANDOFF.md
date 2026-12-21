@@ -15,6 +15,8 @@ The launch and guest surfaces now expose an installable PWA manifest and a root-
 
 The active `/sing.html` route now keeps Host Stage as the only playback authority, shows Cozy status on Guest Remote, emits a wrap-up when the host ends a song, labels unverified results as `Unscored` / `Crowd hype`, preserves dedications, and presents a dismissible next-singer handoff card.
 
+The legacy `public/host.html` Host Stage now publishes revisioned `PLAYBACK_UPDATE` messages when the host plays, pauses, encounters a local media failure, or reaches song end, and applies newer `PLAYBACK_STATE` snapshots from the server. Connected read-only stages can follow the authoritative host clock instead of remaining on a stale paused snapshot.
+
 The shared stage now includes a high-contrast, clock-driven `Next:` lyric line below the active lyric block on both Host Stage and Guest Remote, while the existing active/past lyric highlighting remains unchanged.
 
 The Host Stage now reports highlight recording capability before the user opts in: browser `MediaRecorder`, `MediaStream`, canvas capture, compatible WebM MIME type, and the mixed Web Audio destination are checked separately. The 15-second `.webm` clip is retained only as a tab-local object URL after recording; the host explicitly exports or deletes it, and it is explicitly described as a composited canvas of the visible stage layers rather than an automatic upload or cross-device recording.
@@ -157,7 +159,7 @@ Host microphone monitoring now defaults to OFF on a fresh browser and the initia
 
 ## Verification
 
-`npm test` passes `42/42` server tests and Docker Compose validation. Browser coverage passes all `11/11` tests with the repository's bounded `--test-concurrency=2` runner, including the malformed local-media decode recovery, both offline shell recoveries, first-run offline guidance, legacy Guest Remote socket-drop recovery, the shared and legacy online duet partner picker flow, and Gift Night reveal/countdown. `npm run native:contract` passes all six native client contract checks plus the Apple TV media-recovery check. `npm run android:build` and `npm run androidtv:build` both pass; `node scripts/check-native-artifacts.mjs` validates both APKs, including the new Android request form. `npm run release:preflight -- http://localhost:3100` passes against the current SundayRoom process.
+`npm test` passes `43/43` server tests and Docker Compose validation. Browser coverage passes all `12/12` tests with the repository's serial `--test-concurrency=1` runner, including the malformed local-media decode recovery, legacy Host `PLAYBACK_UPDATE` publication, both offline shell recoveries, first-run offline guidance, legacy Guest Remote socket-drop recovery, the shared and legacy online duet partner picker flow, and Gift Night reveal/countdown. `npm run native:contract` passes all seven native client contract checks, including Apple TV media recovery. `npm run android:build` and `npm run androidtv:build` both pass; `node scripts/check-native-artifacts.mjs` validates both APKs, including the Android request form. `npm run release:preflight -- http://localhost:3100` passes against the current SundayRoom process.
 
 Roadmap checkpoint currently reports:
 
@@ -168,14 +170,15 @@ Roadmap checkpoint currently reports:
 
 ## Known Blocker
 
-Physical phone/tablet LAN acceptance still needs a real phone or tablet. Shield/Android TV acceptance has passed previously. Release preflight must target the actual SundayRoom server process; port `3000` was occupied by another local service during the last attempt.
+Physical phone/tablet LAN acceptance still needs a real phone or tablet. The current Android TV debug APK was installed and launched on the physical Shield against `http://192.168.1.234:3100`; it rendered the joined room, title, lyrics, connected status, and read-only stage metadata, but the separate playback acceptance was not completed because another foreground app reclaimed the Shield. Do not claim the full hardware gate until the Shield can remain on SundayRoom and a physical phone/tablet joins the same room. Release preflight must target the actual SundayRoom server process; port `3000` may be occupied by another local service.
 
 ## Recommended Next Work
 
 1. Use the SundayRoom URL printed by the server; on this workspace the active process is `http://localhost:3100` while another service occupies `3000`.
 2. Run physical Android LAN acceptance when a phone/tablet is available; do not substitute an emulator for the real-device gate.
-3. Exercise the new wrap-up card, Cozy toggle, Gift preflight, Finish the Lyrics, Party Trivia, and Music Trivia on the actual Shield/TV setup.
-4. Then continue larger roadmap work toward `3.0.8` and beyond without claiming hardware acceptance until exercised.
+3. When the Shield is available, keep SundayRoom in the foreground and exercise room join, local track playback, pause/resume/seek, lyrics, reconnect, and the new host playback clock publication.
+4. Exercise the wrap-up card, Cozy toggle, Gift preflight, Finish the Lyrics, Party Trivia, and Music Trivia on the actual Shield/TV setup.
+5. Then continue larger roadmap work toward `3.0.8` and beyond without claiming hardware acceptance until exercised.
 
 ## Useful Commands
 

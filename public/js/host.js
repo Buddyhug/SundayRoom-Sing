@@ -152,6 +152,7 @@
     const stageVideoEl = document.getElementById('stage-video');
     if (stageVideoEl) stageVideoEl.pause();
     if (els.playPauseBtn) els.playPauseBtn.textContent = 'Play (Space)';
+    publishPlaybackState(false, elapsedSec);
     toast(`Playback unavailable: this ${label} could not be played by the browser.`);
   }
 
@@ -241,6 +242,26 @@
     if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify(payload));
     }
+  }
+
+  function publishPlaybackState(isPlaying = playing, position = elapsedSec) {
+    if (!roomState?.nowPlaying) return;
+    const video = document.getElementById('stage-video');
+    const mediaEl = video && !video.classList.contains('hidden')
+      ? video
+      : (audio.instrumentalStemEl || audio.backingAudioEl);
+    const mediaDuration = Number(mediaEl?.duration);
+    const durationSec = Number.isFinite(mediaDuration) && mediaDuration > 0 && mediaDuration <= 86400
+      ? mediaDuration
+      : Number(roomState.nowPlaying.durationSec || 0);
+    const payload = {
+      type: 'PLAYBACK_UPDATE',
+      isPlaying: Boolean(isPlaying),
+      positionSec: Math.max(0, Number(position) || 0),
+      durationSec
+    };
+    if (Number.isInteger(roomState.playback?.revision)) payload.revision = roomState.playback.revision;
+    sendWs(payload);
   }
 
   function formatTime(sec) {
@@ -444,6 +465,8 @@
     if (np && np.queueId !== lastSongQueueId) {
       lastSongQueueId = np.queueId;
       lastActiveLineIdx = -2;
+      elapsedSec = Math.max(0, Number(roomState.playback?.positionSec || 0));
+      playing = roomState.playback?.isPlaying === true;
       resetSongMetrics();
       audio.stopIntermission();
       audio.crossfadeMusic();
@@ -806,6 +829,7 @@
           audio.pauseBacking();
           if (stageVideoEl) stageVideoEl.pause();
           els.playPauseBtn.textContent = 'Play (Space)';
+          publishPlaybackState(false, duration);
           triggerSongWrapup();
         }
       }
@@ -1387,6 +1411,17 @@
         }
         sessionStorage.setItem('karaoke_host_room', roomState.code);
         renderRoomState();
+      } else if (msg.type === 'PLAYBACK_STATE' && roomState?.nowPlaying?.queueId === msg.playback?.queueId) {
+        if (Number(msg.playback.revision) <= Number(roomState.playback?.revision || 0)) return;
+        roomState.playback = msg.playback;
+        elapsedSec = Math.max(0, Number(msg.playback.positionSec || 0));
+        playing = msg.playback.isPlaying === true;
+        els.playPauseBtn.textContent = playing ? 'Pause (Space)' : 'Play (Space)';
+        if (!playing) {
+          audio.stopBeat();
+          audio.pauseBacking();
+          document.getElementById('stage-video')?.pause();
+        }
       } else if (msg.type === 'GIFT_STATE') {
         giftState = msg.gift || giftState;
         const fields = {
@@ -1615,6 +1650,7 @@
       audio.pauseBacking();
       if (isVideoPlaying) stageVideoEl.pause();
     }
+    publishPlaybackState(playing, elapsedSec);
   }
 
   els.playPauseBtn.addEventListener('click', togglePlayPause);

@@ -1300,6 +1300,9 @@ test('Sing Stage mounts the shared CD+G renderer and playback clock', () => {
   assert.match(hostJs, /function drawHighlightFrame/);
   assert.match(hostJs, /recordHighlightClip\(highlightCanvas/);
   assert.match(hostJs, /function updateHighlightRecordingStatus/);
+  assert.match(hostJs, /function publishPlaybackState/);
+  assert.match(hostJs, /type: 'PLAYBACK_UPDATE'/);
+  assert.match(hostJs, /msg\.type === 'PLAYBACK_STATE'/);
   assert.match(hostJs, /function reportPlaybackUnavailable/);
   assert.match(hostJs, /bindMediaError\(backingAudio, 'local audio'\)/);
   assert.match(hostJs, /bindMediaError\(stageVideoEl, 'local video'\)/);
