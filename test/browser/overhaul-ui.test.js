@@ -135,11 +135,13 @@ test('Synced Theme Switcher (Noche Colombiana & Christmas Cozy) and Encore Pitch
     await guest.waitForFunction(() => document.documentElement.getAttribute('data-vibe') === 'colombia');
     await guest.locator('.guest-theme', { hasText: 'Noche Colombiana' }).waitFor();
 
-    // 2. Queue a demo track (with real targetHz melody bars), enable Encore Pitch Highway + Expert + Tap mode
+    // 2. Queue a demo track (with real targetHz melody bars + A/B duet parts), enable Encore Pitch Highway + Expert + Tap mode
     await host.getByRole('button', { name: 'Queue demo lyric' }).first().click();
     await host.getByRole('button', { name: 'Start demo lyric clock' }).click();
     await host.locator('[data-action="toggle-encore"]').click();
     await host.locator('#singEncoreLane').waitFor({ state: 'visible' });
+    await host.locator('[data-encore-duet-a]').waitFor({ state: 'visible' });
+    await host.locator('[data-encore-duet-b]').waitFor({ state: 'visible' });
     await host.locator('[data-encore-difficulty]').selectOption('Expert');
     await host.locator('[data-encore-tap]').check();
     await guest.getByText('Encore is on · Expert · tap mode', { exact: true }).waitFor();
@@ -149,11 +151,20 @@ test('Synced Theme Switcher (Noche Colombiana & Christmas Cozy) and Encore Pitch
     await host.waitForFunction(() => Number((document.querySelector('[data-encore-score]')?.textContent || '0').replace(/,/g, '')) > 0);
     await host.waitForFunction(() => (document.querySelector('[data-encore-streak]')?.textContent || '').includes('1 STREAK'));
 
-    // 4. Enable Christmas Cozy mode: theme switches to christmas and Encore Pitch Highway hides respectfully
+    // 4. Finish song and enable Christmas Cozy mode: theme switches to christmas and Encore hides respectfully
+    await host.getByRole('button', { name: 'End song' }).click();
     await host.getByRole('button', { name: 'Christmas Cozy: Off' }).click();
     await host.waitForFunction(() => document.documentElement.getAttribute('data-vibe') === 'christmas');
     await guest.waitForFunction(() => document.documentElement.getAttribute('data-vibe') === 'christmas');
     await host.locator('#singEncoreLane').waitFor({ state: 'detached' });
+
+    // 5. Open themed Keepsake Recap poster: setlist stays visible in Cozy mode, guest standings stay hidden, and theme switcher works
+    await host.goto(`${origin}/recap.html?room=${room}`, { waitUntil: 'domcontentloaded' });
+    await host.waitForFunction(() => document.documentElement.getAttribute('data-vibe') === 'christmas');
+    await host.locator('#setlist-section').waitFor({ state: 'visible' });
+    await host.locator('#guest-stats-section').waitFor({ state: 'hidden' });
+    await host.locator('#recap-theme-select').selectOption('colombia');
+    await host.waitForFunction(() => document.documentElement.getAttribute('data-vibe') === 'colombia');
 
     assert.equal(await guest.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
     assert.deepEqual(errors, []);

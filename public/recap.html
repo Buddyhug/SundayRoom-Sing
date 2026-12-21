@@ -97,21 +97,116 @@
       letter-spacing: 0.14em;
       font-weight: 700;
     }
+    .recap-poster-shell {
+      position: relative;
+      border-radius: 26px;
+      padding: clamp(20px, 3vw, 34px);
+      border: 1px solid var(--border-subtle);
+      background:
+        radial-gradient(ellipse 85% 40% at 50% 0%, rgba(149, 124, 255, 0.12), transparent 65%),
+        var(--bg-surface);
+      box-shadow: 0 28px 72px rgba(0, 0, 0, 0.48);
+      overflow: hidden;
+    }
+    /* Christmas Cozy Keepsake Poster Theme */
+    html[data-vibe="christmas"] body {
+      background:
+        radial-gradient(ellipse 80% 48% at 50% -8%, rgba(245, 196, 81, 0.2), transparent 64%),
+        radial-gradient(ellipse 60% 45% at 15% 95%, rgba(16, 185, 129, 0.16), transparent 60%),
+        #07100d;
+    }
+    html[data-vibe="christmas"] .recap-poster-shell {
+      border-color: rgba(245, 196, 81, 0.42);
+      background:
+        radial-gradient(ellipse 85% 44% at 50% 0%, rgba(245, 196, 81, 0.16), transparent 60%),
+        radial-gradient(circle at 12% 92%, rgba(16, 185, 129, 0.14), transparent 48%),
+        #091512;
+    }
+    html[data-vibe="christmas"] .recap-poster-shell::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 36px;
+      pointer-events: none;
+      background-image:
+        radial-gradient(circle at 8% 12px, rgba(255, 229, 153, 0.95) 0 3px, rgba(245, 196, 81, 0.28) 6px, transparent 16px),
+        radial-gradient(circle at 22% 17px, rgba(255, 214, 102, 0.88) 0 2.5px, rgba(245, 196, 81, 0.22) 6px, transparent 15px),
+        radial-gradient(circle at 38% 11px, rgba(255, 240, 180, 0.95) 0 3px, rgba(245, 196, 81, 0.28) 7px, transparent 17px),
+        radial-gradient(circle at 54% 17px, rgba(255, 214, 102, 0.88) 0 2.5px, rgba(245, 196, 81, 0.22) 6px, transparent 15px),
+        radial-gradient(circle at 70% 11px, rgba(255, 240, 180, 0.95) 0 3px, rgba(245, 196, 81, 0.28) 7px, transparent 17px),
+        radial-gradient(circle at 86% 17px, rgba(255, 214, 102, 0.88) 0 2.5px, rgba(245, 196, 81, 0.22) 6px, transparent 15px),
+        radial-gradient(circle at 95% 12px, rgba(255, 229, 153, 0.95) 0 3px, rgba(245, 196, 81, 0.28) 6px, transparent 16px);
+      opacity: 0.9;
+    }
+    html[data-vibe="christmas"] #gift-keepsake {
+      border-color: rgba(245, 196, 81, 0.62) !important;
+      background: linear-gradient(135deg, rgba(245, 196, 81, 0.16), rgba(16, 185, 129, 0.16), rgba(107, 28, 37, 0.22)) !important;
+    }
+    /* Noche Colombiana Keepsake Poster Theme */
+    html[data-vibe="colombia"] body {
+      background:
+        radial-gradient(ellipse 85% 48% at 50% -8%, rgba(252, 209, 22, 0.2), transparent 62%),
+        radial-gradient(ellipse 60% 45% at 10% 96%, rgba(0, 56, 147, 0.26), transparent 60%),
+        radial-gradient(ellipse 52% 42% at 92% 92%, rgba(206, 17, 38, 0.2), transparent 58%),
+        #070a17;
+    }
+    html[data-vibe="colombia"] .recap-poster-shell {
+      border-color: rgba(252, 209, 22, 0.42);
+      background:
+        radial-gradient(ellipse 85% 42% at 50% 0%, rgba(252, 209, 22, 0.14), transparent 62%),
+        radial-gradient(circle at 12% 92%, rgba(0, 56, 147, 0.22), transparent 48%),
+        radial-gradient(circle at 88% 88%, rgba(206, 17, 38, 0.16), transparent 44%),
+        #0a0f22;
+    }
+    html[data-vibe="colombia"] .recap-poster-shell::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 5px;
+      pointer-events: none;
+      background: linear-gradient(90deg, #fcd116 0%, #fcd116 50%, #003893 50%, #003893 75%, #ce1126 75%, #ce1126 100%);
+      box-shadow: 0 2px 18px rgba(252, 209, 22, 0.42);
+    }
+    .recap-theme-select {
+      width: auto;
+      padding: 8px 12px;
+      font-size: 0.82rem;
+      border-radius: 999px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-elevated);
+      color: var(--ink, #f7f8fc);
+    }
     @media print {
+      * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
       .lookup-bar, .no-print { display: none !important; }
-      body { background: #101218 !important; }
+      body { background: #091512 !important; }
+      .recap-wrap { padding: 12px !important; }
+      .recap-poster-shell { box-shadow: none !important; }
     }
   </style>
 </head>
 <body>
   <main class="recap-wrap">
+    <div class="recap-poster-shell">
     <header class="recap-hero">
       <div>
         <a href="/" class="text-xs text-muted no-print">&larr; Back to Launch Hub</a>
-        <div class="mono text-xs" style="color:var(--gold);letter-spacing:0.12em;margin-top:10px;">NIGHT IN REVIEW · OFFICIAL SETLIST</div>
+        <div class="mono text-xs" id="recap-kicker" style="color:var(--gold);letter-spacing:0.12em;margin-top:10px;">NIGHT IN REVIEW · OFFICIAL SETLIST</div>
         <h1 style="font-size:clamp(1.9rem,4vw,2.75rem);margin-top:4px;">Party Recap <span class="mono" style="color:var(--gold-bright);" id="recap-code-title"></span></h1>
       </div>
       <div class="lookup-bar">
+        <select id="recap-theme-select" class="recap-theme-select no-print" aria-label="Poster theme">
+          <option value="gold">Velvet Concert</option>
+          <option value="christmas">Christmas Cozy</option>
+          <option value="colombia">Noche Colombiana</option>
+          <option value="club">Midnight Club</option>
+          <option value="retro">80s Synthwave</option>
+          <option value="emerald-vip">Emerald VIP</option>
+        </select>
         <input type="text" id="recap-room-input" maxlength="6" placeholder="ROOM" aria-label="Room code" />
         <button class="btn btn-gold" id="btn-load-recap">Load</button>
         <button class="btn" id="btn-copy-link">Copy Link</button>
@@ -150,7 +245,7 @@
         </div>
         <div class="stat-card">
           <div class="text-xs text-muted mono">ROOM VIBE</div>
-          <div class="stat-val" id="stat-vibe" style="text-transform:uppercase;font-size:1.45rem;padding-top:8px;">GOLD</div>
+          <div class="stat-val" id="stat-vibe" style="text-transform:uppercase;font-size:1.35rem;padding-top:8px;">GOLD</div>
         </div>
       </div>
 
@@ -164,15 +259,16 @@
         <div class="award-grid" id="superlatives-grid"></div>
       </section>
 
-      <section class="panel mt-md" id="guest-stats-section">
-        <h2>Official Setlist &amp; Stage Scores</h2>
+      <section class="panel mt-md" id="setlist-section">
+        <h2 id="setlist-heading">Official Setlist &amp; Stage Scores</h2>
         <div id="setlist-list" class="mt-sm"></div>
       </section>
 
-      <section class="panel mt-md">
+      <section class="panel mt-md" id="guest-stats-section">
         <h2>Guest Standings &amp; Party Points</h2>
         <div id="guest-stats-list" class="mt-sm"></div>
       </section>
+    </div>
     </div>
   </main>
 
@@ -182,6 +278,8 @@
     (function () {
       const params = new URLSearchParams(window.location.search);
       const input = document.getElementById('recap-room-input');
+      const themeSelect = document.getElementById('recap-theme-select');
+      const kickerEl = document.getElementById('recap-kicker');
       const codeTitle = document.getElementById('recap-code-title');
       const errorBox = document.getElementById('recap-error');
       const errorMsg = document.getElementById('recap-error-msg');
@@ -191,6 +289,36 @@
       const resetButton = document.getElementById('btn-reset-recap');
       const giftKeepsake = document.getElementById('gift-keepsake');
       let recapData = null;
+
+      function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>'"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[ch]));
+      }
+
+      const vibeLabels = {
+        gold: 'Velvet Concert',
+        christmas: 'Christmas Cozy',
+        colombia: 'Noche Colombiana',
+        club: 'Midnight Club',
+        retro: '80s Synthwave',
+        'emerald-vip': 'Emerald VIP'
+      };
+
+      function applyPosterTheme(vibe) {
+        const normalized = String(vibe || 'gold').trim().toLowerCase() || 'gold';
+        document.documentElement.setAttribute('data-vibe', normalized);
+        if (themeSelect && Array.from(themeSelect.options).some((opt) => opt.value === normalized)) {
+          themeSelect.value = normalized;
+        }
+        if (kickerEl) {
+          kickerEl.textContent = normalized === 'christmas'
+            ? 'CHRISTMAS COZY KEEPSAKE · OFFICIAL SETLIST'
+            : normalized === 'colombia'
+              ? 'NOCHE COLOMBIANA · FIESTA KEEPSAKE SETLIST'
+              : 'NIGHT IN REVIEW · OFFICIAL SETLIST';
+        }
+      }
+
+      themeSelect?.addEventListener('change', () => applyPosterTheme(themeSelect.value));
 
       function toast(msg) {
         const stack = document.getElementById('toast-stack');
@@ -233,7 +361,7 @@
           recapData = data;
           resetButton.classList.toggle('hidden', data.canReset !== true);
           exportButton.disabled = false;
-          document.documentElement.setAttribute('data-vibe', data.vibe || 'gold');
+          applyPosterTheme(data.vibe || 'gold');
           errorBox.classList.add('hidden');
           contentBox.classList.remove('hidden');
 
@@ -252,18 +380,21 @@
           document.getElementById('stat-songs').textContent = data.totalSongs;
           document.getElementById('stat-hype').textContent = `${data.averageHype}%`;
           document.getElementById('stat-guests').textContent = data.guestCount ?? data.guestStats.length;
-          document.getElementById('stat-vibe').textContent = data.vibe || 'gold';
+          document.getElementById('stat-vibe').textContent = vibeLabels[data.vibe] || (data.vibe || 'gold');
           document.getElementById('cozy-recap-note').classList.toggle('hidden', data.cozyMode !== true);
           document.getElementById('superlatives-section').classList.toggle('hidden', data.cozyMode === true);
           document.getElementById('guest-stats-section').classList.toggle('hidden', data.cozyMode === true);
+          document.getElementById('setlist-heading').textContent = data.cozyMode
+            ? 'Official Keepsake Setlist & Memories'
+            : 'Official Setlist & Stage Scores';
 
           const awardsEl = document.getElementById('superlatives-grid');
           if (data.superlatives && data.superlatives.length > 0) {
             awardsEl.innerHTML = data.superlatives.map((s) => `
               <div class="award-card">
-                <div class="badge badge-gold">${s.award}</div>
-                <h3 style="margin-top:12px;font-size:1.25rem;">${s.winner}</h3>
-                <p class="text-xs text-muted" style="margin:6px 0 0;">${s.detail}</p>
+                <div class="badge badge-gold">${escapeHtml(s.award)}</div>
+                <h3 style="margin-top:12px;font-size:1.25rem;">${escapeHtml(s.winner)}</h3>
+                <p class="text-xs text-muted" style="margin:6px 0 0;">${escapeHtml(s.detail)}</p>
               </div>
             `).join('');
           } else {
@@ -277,20 +408,22 @@
                 <div class="flex items-center gap-md" style="flex:1;min-width:240px;">
                   <span class="setlist-num">#${i + 1}</span>
                   <div>
-                    <div class="text-xs text-dim mono">${(h.mode || 'single').toUpperCase()}</div>
-                    <strong style="font-size:1.02rem;">${h.title}</strong> <span class="text-muted text-sm">— ${h.artist}</span>
+                    <div class="text-xs text-dim mono">${escapeHtml((h.mode || 'single').toUpperCase())}</div>
+                    <strong style="font-size:1.02rem;">${escapeHtml(h.title)}</strong> <span class="text-muted text-sm">— ${escapeHtml(h.artist)}</span>
                     <div class="text-sm" style="margin-top:3px;color:var(--gold-bright);">
-                      ${h.singerAvatar || '🎤'} ${h.singerName}${h.partnerName ? ` &amp; ${h.partnerName}` : ''}
+                      ${escapeHtml(h.singerAvatar || '🎤')} ${escapeHtml(h.singerName)}${h.partnerName ? ` &amp; ${escapeHtml(h.partnerName)}` : ''}
                     </div>
-                    ${h.dedication ? `<div class="text-xs text-muted" style="margin-top:4px;font-style:italic;">“${h.dedication}”</div>` : ''}
-                    ${h.mcLine ? `<div class="text-xs text-muted" style="margin-top:4px;font-style:italic;">"${h.mcLine}"</div>` : ''}
+                    ${h.dedication ? `<div class="text-xs text-muted" style="margin-top:4px;font-style:italic;">“${escapeHtml(h.dedication)}”</div>` : ''}
+                    ${h.mcLine ? `<div class="text-xs text-muted" style="margin-top:4px;font-style:italic;">"${escapeHtml(h.mcLine)}"</div>` : ''}
                   </div>
                 </div>
                 <div class="flex gap-xs items-center flex-wrap">
-                  <span class="badge badge-gold mono">${formatScore(h.score)}</span>
-                  <span class="badge badge-teal mono">${formatVocalScore(h.measuredVocalScore)}</span>
-                  <span class="badge badge-teal mono">${formatPitch(h.pitchAccuracy)}</span>
-                  <span class="badge badge-coral mono">${h.hype}% hype</span>
+                  ${data.cozyMode ? '' : `
+                    <span class="badge badge-gold mono">${escapeHtml(formatScore(h.score))}</span>
+                    <span class="badge badge-teal mono">${escapeHtml(formatVocalScore(h.measuredVocalScore))}</span>
+                    <span class="badge badge-teal mono">${escapeHtml(formatPitch(h.pitchAccuracy))}</span>
+                  `}
+                  <span class="badge badge-coral mono">${Number(h.hype || 0)}% hype</span>
                   ${h.favoriteMoment ? '<span class="badge badge-gold mono">★ Favorite moment</span>' : ''}
                 </div>
               </div>
@@ -307,11 +440,11 @@
                 <div class="flex items-center gap-sm">
                   <span class="setlist-num">#${idx + 1}</span>
                   <div>
-                    <strong>${g.avatar || '🎤'} ${g.name}</strong>
-                    <div class="text-xs text-muted">Sabotages: ${g.sabotagesUsed || 0} · Hype Drops: ${g.hypeSent || 0}</div>
+                    <strong>${escapeHtml(g.avatar || '🎤')} ${escapeHtml(g.name)}</strong>
+                    <div class="text-xs text-muted">Sabotages: ${Number(g.sabotagesUsed || 0)} · Hype Drops: ${Number(g.hypeSent || 0)}</div>
                   </div>
                 </div>
-                <span class="badge badge-gold mono">${g.points || 0} Party Pts</span>
+                <span class="badge badge-gold mono">${Number(g.points || 0)} Party Pts</span>
               </div>
             `).join('');
           } else {

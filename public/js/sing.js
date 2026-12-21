@@ -872,17 +872,24 @@
     const difficulty = escapeHtml(encore.difficulty || 'Normal');
     const tapMode = encore.tapMode === true;
     const micReady = state.soundcheck.active || Boolean(state.remoteMic && Date.now() - Number(state.remoteMic.receivedAt || 0) < 2500);
-    const inputLabel = tapMode ? 'Tap Mode' : (micReady ? 'Mic Live' : 'Mic or Tap off');
+    const inputLabel = tapMode ? 'Tap Mode' : (micReady ? (hostAudioEngine?.mic2Active ? 'Dual Mic Live' : 'Mic Live') : 'Mic or Tap off');
     const session = state.encore.session;
+    const hasDuetParts = current.mode === 'duet' || (Array.isArray(current.lines) && current.lines.some((line) => line?.part === 'A' || line?.part === 'B'));
+    const singerA = escapeHtml(current.singerName || 'Singer A');
+    const singerB = escapeHtml(current.partnerName || 'Partner B');
+    const duetLegend = hasDuetParts
+      ? `<span class="encore-duet-pill part-a" data-encore-duet-a>A · ${singerA}</span><span class="encore-duet-pill part-b" data-encore-duet-b>B · ${singerB}</span><span class="encore-duet-pill part-all">ALL</span>`
+      : '';
     const tapButton = tapMode
       ? '<button class="gold-button" type="button" data-action="encore-tap" style="padding:5px 12px;font-size:0.76rem;">Tap Note (T)</button>'
       : '';
-    return `<div class="encore-stage-wrap" data-encore-stage>
+    return `<div class="encore-stage-wrap" data-encore-stage data-encore-duet="${hasDuetParts ? 'true' : 'false'}">
       <div class="encore-hud">
         <div class="encore-hud-left">
-          <span class="eyebrow">Encore Pitch Highway</span>
+          <span class="eyebrow">${hasDuetParts ? 'Duet Pitch Highway' : 'Encore Pitch Highway'}</span>
           <span class="pill pill-gold">${difficulty}</span>
           <span class="pill" data-encore-input-badge>${escapeHtml(inputLabel)}</span>
+          ${duetLegend}
           ${tapButton}
         </div>
         <span class="encore-feedback-pill" data-encore-feedback aria-live="polite"></span>
@@ -2786,7 +2793,8 @@
       const start = Number(line.time) || 0;
       const nextTime = lines[index + 1] ? Number(lines[index + 1].time) : Number(current?.durationSec || start + 4.5);
       const end = Math.max(start + 1.1, Math.min(start + 5.2, nextTime - 0.18));
-      bars.push({ index, start, end, targetHz, gold: index % 4 === 3 });
+      const part = ['A', 'B', 'ALL'].includes(line?.part) ? line.part : 'ALL';
+      bars.push({ index, start, end, targetHz, part, gold: index % 4 === 3 });
     }
     return bars;
   }
@@ -2826,7 +2834,7 @@
     if (inputBadge) {
       const tapMode = state.room?.settings?.encore?.tapMode === true;
       const micReady = state.soundcheck.active || Boolean(state.remoteMic && Date.now() - Number(state.remoteMic.receivedAt || 0) < 2500);
-      inputBadge.textContent = tapMode ? 'Tap Mode' : (micReady ? 'Mic Live' : 'Mic or Tap off');
+      inputBadge.textContent = tapMode ? 'Tap Mode' : (micReady ? (hostAudioEngine?.mic2Active ? 'Dual Mic Live' : 'Mic Live') : 'Mic or Tap off');
     }
   }
 
@@ -2851,7 +2859,7 @@
       }
       state.encore.feedbackUntil = performance.now() + 950;
     }
-    state.encore.trail.push({ t: lyricPosition, hz: actualHz, hit });
+    state.encore.trail.push({ t: lyricPosition, hz: actualHz, hit, part: activeBar.part || 'ALL' });
     if (state.encore.trail.length > 90) state.encore.trail.shift();
     updateEncoreHud();
   }
@@ -2892,6 +2900,7 @@
     ctx.clearRect(0, 0, width, height);
 
     const bars = getEncoreBars(current);
+    const isDuetSong = current.mode === 'duet' || bars.some((bar) => bar.part === 'A' || bar.part === 'B');
     const vibe = state.room?.vibe || 'gold';
     const playheadX = Math.round(width * 0.28);
     const lookBehindSec = 1.8;
@@ -2917,38 +2926,57 @@
       return;
     }
 
-    // 2. Sample real mic or tap pitch at ~150ms cadence while playing
+    // 2. Sample real mic (Mic 1 + optional Mic 2 for duets) or tap pitch at ~150ms cadence while playing
     const now = performance.now();
     const activeBar = bars.find((bar) => lyricPosition >= bar.start && lyricPosition <= bar.end) || null;
     const tapActive = state.room?.settings?.encore?.tapMode === true && now <= state.encore.tapActiveUntil;
-    let liveHz = 0;
+    let liveHz1 = 0;
+    let liveHz2 = 0;
     if (state.soundcheck.active && hostAudioEngine?.samplePitch) {
       const micSample = hostAudioEngine.samplePitch();
       if (Number(micSample?.hz || 0) >= 75 && Number(micSample?.rms || 0) >= 0.01) {
-        liveHz = Number(micSample.hz);
+        liveHz1 = Number(micSample.hz);
+      }
+      if (hostAudioEngine.mic2Active && hostAudioEngine.sampleMic2) {
+        const mic2Sample = hostAudioEngine.sampleMic2();
+        if (Number(mic2Sample?.hz || 0) >= 75 && Number(mic2Sample?.rms || 0) >= 0.01) {
+          liveHz2 = Number(mic2Sample.hz);
+        }
       }
     } else if (state.remoteMic && Date.now() - Number(state.remoteMic.receivedAt || 0) < 2500 && Number(state.remoteMic.pitchHz || 0) >= 75) {
-      liveHz = Number(state.remoteMic.pitchHz);
+      liveHz1 = Number(state.remoteMic.pitchHz);
     } else if (tapActive && activeBar) {
-      liveHz = activeBar.targetHz;
+      liveHz1 = activeBar.targetHz;
     }
-    state.encore.currentHz = liveHz;
 
-    if (isPlaying && activeBar && liveHz > 0 && now - state.encore.lastSampleAt >= 150) {
+    // Pick the active scoring pitch (Part B prefers Mic 2 when connected; ALL picks closest singer)
+    let scoringHz = liveHz1;
+    if (activeBar && liveHz2 > 0) {
+      if (activeBar.part === 'B' || liveHz1 <= 0) {
+        scoringHz = liveHz2;
+      } else if (activeBar.part === 'ALL') {
+        const d1 = Math.abs(Math.log2(liveHz1 / activeBar.targetHz));
+        const d2 = Math.abs(Math.log2(liveHz2 / activeBar.targetHz));
+        scoringHz = d2 < d1 ? liveHz2 : liveHz1;
+      }
+    }
+    state.encore.currentHz = scoringHz;
+
+    if (isPlaying && activeBar && scoringHz > 0 && now - state.encore.lastSampleAt >= 150) {
       state.encore.lastSampleAt = now;
-      recordEncoreSample(liveHz, activeBar, lyricPosition);
+      recordEncoreSample(scoringHz, activeBar, lyricPosition);
     } else if (now >= state.encore.feedbackUntil && state.encore.feedbackText) {
       state.encore.feedbackText = '';
       updateEncoreHud();
     }
 
-    // 3. Draw scrolling target pitch bars
+    // 3. Draw scrolling target pitch bars (color-coded by Duet Part A / Part B / ALL + 2× Gold Bonus)
     const barHeight = 20;
     for (const bar of bars) {
       if (bar.end < lyricPosition - lookBehindSec || bar.start > lyricPosition + lookAheadSec) continue;
       const x1 = playheadX + (bar.start - lyricPosition) * pxPerSec;
       const x2 = playheadX + (bar.end - lyricPosition) * pxPerSec;
-      const bw = Math.max(24, x2 - x1);
+      const bw = Math.max(28, x2 - x1);
       const y = pitchToLaneY(bar.targetHz, height) - barHeight / 2;
       const wasHit = state.encore.hitLines.has(bar.index);
 
@@ -2963,8 +2991,20 @@
         goldGrad.addColorStop(1, 'rgba(255, 229, 153, 0.24)');
         ctx.fillStyle = goldGrad;
         ctx.fill();
-        ctx.strokeStyle = 'rgba(255, 224, 125, 0.85)';
-        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = 'rgba(255, 224, 125, 0.88)';
+        ctx.lineWidth = 1.7;
+        ctx.stroke();
+      } else if (isDuetSong && bar.part === 'A') {
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.24)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.8)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      } else if (isDuetSong && bar.part === 'B') {
+        ctx.fillStyle = 'rgba(244, 114, 182, 0.24)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(249, 168, 212, 0.82)';
+        ctx.lineWidth = 1.5;
         ctx.stroke();
       } else {
         ctx.fillStyle = vibe === 'colombia' ? 'rgba(37, 99, 235, 0.28)' : 'rgba(99, 126, 255, 0.25)';
@@ -2983,9 +3023,15 @@
         else ctx.rect(x1, y, progressW, barHeight);
         ctx.clip();
         const fillGrad = ctx.createLinearGradient(x1, y, x1 + bw, y);
-        if (bar.gold || wasHit) {
+        if (bar.gold || (wasHit && (!isDuetSong || bar.part === 'ALL'))) {
           fillGrad.addColorStop(0, '#f5b841');
           fillGrad.addColorStop(1, '#ffe599');
+        } else if (isDuetSong && bar.part === 'A') {
+          fillGrad.addColorStop(0, '#0284c7');
+          fillGrad.addColorStop(1, '#7dd3fc');
+        } else if (isDuetSong && bar.part === 'B') {
+          fillGrad.addColorStop(0, '#db2777');
+          fillGrad.addColorStop(1, '#f9a8d4');
         } else {
           fillGrad.addColorStop(0, '#49a8ff');
           fillGrad.addColorStop(1, '#957cff');
@@ -2995,6 +3041,12 @@
         ctx.restore();
       }
 
+      if (isDuetSong && bw >= 42) {
+        ctx.fillStyle = bar.part === 'A' ? '#e0f2fe' : (bar.part === 'B' ? '#fce7f3' : '#fef3c7');
+        ctx.font = '800 10px "JetBrains Mono", monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(bar.part, x1 + 8, y + 13.5);
+      }
       if (bar.gold) {
         ctx.fillStyle = '#ffe699';
         ctx.font = '800 10px "JetBrains Mono", monospace';
@@ -3025,8 +3077,9 @@
       ctx.lineWidth = 4;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#ffd97d';
-      ctx.shadowColor = 'rgba(245, 184, 65, 0.85)';
+      const lastPart = visibleTrail[visibleTrail.length - 1]?.part;
+      ctx.strokeStyle = isDuetSong && lastPart === 'A' ? '#7dd3fc' : (isDuetSong && lastPart === 'B' ? '#f9a8d4' : '#ffd97d');
+      ctx.shadowColor = isDuetSong && lastPart === 'A' ? 'rgba(56, 189, 248, 0.85)' : (isDuetSong && lastPart === 'B' ? 'rgba(244, 114, 182, 0.85)' : 'rgba(245, 184, 65, 0.85)');
       ctx.shadowBlur = 12;
       ctx.beginPath();
       visibleTrail.forEach((pt, idx) => {
@@ -3039,33 +3092,44 @@
       ctx.restore();
     }
 
-    // 6. Draw live singer pitch cursor orb at playhead
-    const displayHz = liveHz || (activeBar ? activeBar.targetHz : 0);
-    if (displayHz > 0) {
-      const cy = pitchToLaneY(displayHz, height);
-      const isLiveInput = liveHz > 0;
+    // 6. Draw live singer pitch cursor orb(s) at playhead (Mic 1 + optional Mic 2)
+    const drawOrb = (hz, isLiveInput, colors, tag = '') => {
+      if (hz <= 0) return;
+      const cy = pitchToLaneY(hz, height);
       ctx.save();
       ctx.beginPath();
       ctx.arc(playheadX, cy, isLiveInput ? 11 : 6, 0, Math.PI * 2);
-      ctx.fillStyle = isLiveInput ? 'rgba(255, 229, 153, 0.28)' : 'rgba(149, 124, 255, 0.22)';
+      ctx.fillStyle = isLiveInput ? colors.halo : 'rgba(149, 124, 255, 0.22)';
       ctx.fill();
       ctx.beginPath();
       ctx.arc(playheadX, cy, isLiveInput ? 6 : 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = isLiveInput ? '#fff4cc' : 'rgba(196, 210, 255, 0.7)';
-      ctx.shadowColor = isLiveInput ? '#f5b841' : '#957cff';
+      ctx.fillStyle = isLiveInput ? colors.core : 'rgba(196, 210, 255, 0.7)';
+      ctx.shadowColor = isLiveInput ? colors.glow : '#957cff';
       ctx.shadowBlur = isLiveInput ? 14 : 6;
       ctx.fill();
       if (isLiveInput) {
-        const noteName = hzToNoteName(liveHz);
-        if (noteName) {
+        const noteName = hzToNoteName(hz);
+        const label = [tag, noteName].filter(Boolean).join(' ');
+        if (label) {
           ctx.shadowBlur = 0;
-          ctx.fillStyle = '#ffe599';
+          ctx.fillStyle = colors.text;
           ctx.font = '700 11px "JetBrains Mono", monospace';
           ctx.textAlign = 'left';
-          ctx.fillText(noteName, playheadX + 12, cy + 4);
+          ctx.fillText(label, playheadX + 12, cy + 4);
         }
       }
       ctx.restore();
+    };
+
+    const p1Colors = isDuetSong
+      ? { halo: 'rgba(56, 189, 248, 0.32)', core: '#e0f2fe', glow: '#38bdf8', text: '#7dd3fc' }
+      : { halo: 'rgba(255, 229, 153, 0.28)', core: '#fff4cc', glow: '#f5b841', text: '#ffe599' };
+    const p2Colors = { halo: 'rgba(244, 114, 182, 0.32)', core: '#fce7f3', glow: '#f472b6', text: '#f9a8d4' };
+
+    const displayHz1 = liveHz1 || (activeBar && liveHz2 <= 0 ? activeBar.targetHz : 0);
+    drawOrb(displayHz1, liveHz1 > 0, p1Colors, isDuetSong && liveHz2 > 0 ? 'A' : '');
+    if (liveHz2 > 0) {
+      drawOrb(liveHz2, true, p2Colors, 'B');
     }
   }
 
