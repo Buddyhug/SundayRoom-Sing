@@ -9,6 +9,7 @@ const SHELL_PATHS = [
   '/js/lyrics-utils.js',
   '/js/cdg-player.js',
   '/js/audio-engine.js',
+  '/js/pitch-shift-worklet.js',
   '/js/vocal-range.js',
   '/js/sing.js'
 ];

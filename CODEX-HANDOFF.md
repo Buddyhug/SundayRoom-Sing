@@ -3,13 +3,14 @@
 ## Repository
 
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
-- Branch: `main`
-- Working tree: clean at handoff
-- Latest feature commit: `af88de6` (`Restore legacy Host playback clock publication`)
+- Branch: `overhaul/ui-audio-architecture`
+- Latest overhaul: Unified Velvet Concert Hall UI overhaul, zero-glitch persistent stage media, 60fps lyrics/visualizer, Guest Crowd tab, slim WS broadcasts, modularized server helpers, `AudioWorklet` pitch shifter, and MP3/FLAC/MP4 metadata + `/cover/:id` cover-art extraction.
 
 ## Current State
 
-The local-first karaoke app includes a Host Stage, Guest Remote, Android phone and Android TV clients, Apple client scaffolds, local media playback, synchronized lyrics, QR joining, signed room sessions, queue approval, Christmas Gift Mode, honest unscored behavior, optional Encore gameplay, transparent Guest Remote Duet picks with online partner selection, shared-route Finish the Lyrics, Party Trivia, and Music Trivia, shared Gift Night preflight, Cozy mode controls, a shared song wrap-up handoff, explicit Android saved-session resume, a local reconnect snapshot, and a private Gift Night opening countdown.
+The local-first karaoke app now shares a unified **Velvet Concert Hall** visual language across the Launch Hub (`public/index.html`), Cinema Host Stage & Guest Remote (`public/sing.html`, `public/css/sing.css`, `public/js/sing.js`), and shared tokens (`public/css/stage.css`). The Host Stage is stage-first above the fold with Concert View (`F` / `Space` shortcuts), 60fps `requestAnimationFrame` word-fill lyrics with auto-centering and pre-verse countdown cues, an ambient audio-reactive visualizer, floating crowd reaction bubbles, and persistent live `<audio>`/`<video>` + CD+G elements across `ROOM_STATE` updates (fixing mid-song audio glitches and stale-revision seek races). The Guest Remote adds a thumb-first fixed mobile bottom tab bar, instant debounced search with quick filter chips, and an interactive **Crowd** tab (Reaction Cannon, Crowd Boosters, Rhythm Pads, Stage Dedication).
+
+On the backend and audio layers, `broadcastRoomState` now sends full catalog/library only on join or library rescan and slim room snapshots on routine mutations; `server.js` has been decomposed into `lib/catalog.js`, `lib/persistence.js`, `lib/karaoke-utils.js`, `lib/ws-validation.js`, and `lib/media-meta.js`; local library scanning extracts real MP3 (ID3v2/APIC), FLAC (STREAMINFO/Vorbis/PICTURE), MP4/M4A (`mvhd`), and safe sidecar album art served via `GET /cover/:id`; and `public/js/audio-engine.js` prefers an off-main-thread `AudioWorkletNode` (`public/js/pitch-shift-worklet.js`) with automatic `ScriptProcessorNode` fallback. Launch Hub HTML rendering is now fully escaped against XSS.
 
 The launch and guest surfaces now expose an installable PWA manifest and a root-scoped static-shell service worker. It caches only allowlisted HTML/CSS/JavaScript/icon assets for a standalone phone/guest shell, never API responses, WebSocket state, authorized media, or provider URLs. The Electron kiosk package now uses a Node launcher that sets `KARAOKE_KIOSK` cross-platform instead of a Unix-only `KARAOKE_KIOSK=1 electron .` command.
 
