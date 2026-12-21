@@ -1,34 +1,34 @@
 :root {
-  --bg-canvas: #090b0f;
-  --bg-surface: #12161f;
-  --bg-elevated: #1a202c;
-  --bg-well: #0b0e14;
-  --bg-glass: rgba(18, 22, 31, 0.78);
+  --bg-canvas: #07090f;
+  --bg-surface: #111626;
+  --bg-elevated: #171d32;
+  --bg-well: #090c15;
+  --bg-glass: rgba(16, 20, 34, 0.84);
 
-  --border-subtle: rgba(255, 255, 255, 0.07);
-  --border-strong: rgba(255, 255, 255, 0.14);
-  --border-highlight: rgba(255, 255, 255, 0.1);
+  --border-subtle: rgba(196, 210, 255, 0.11);
+  --border-strong: rgba(196, 210, 255, 0.2);
+  --border-highlight: rgba(196, 210, 255, 0.14);
 
-  --text-primary: #f8f6f1;
-  --text-secondary: #a4acb9;
-  --text-muted: #697284;
+  --text-primary: #f7f8fc;
+  --text-secondary: #9aa5c4;
+  --text-muted: #6f7a9a;
 
   --gold: #f5b841;
-  --gold-bright: #ffd470;
+  --gold-bright: #ffd97d;
   --gold-deep: #c98d1a;
   --gold-dim: rgba(245, 184, 65, 0.14);
   --gold-ring: rgba(245, 184, 65, 0.34);
 
-  --coral: #f25f5c;
-  --coral-bright: #ff8582;
-  --coral-dim: rgba(242, 95, 92, 0.15);
+  --coral: #fb7185;
+  --coral-bright: #fda4af;
+  --coral-dim: rgba(251, 113, 133, 0.15);
 
-  --teal: #2ec4b6;
-  --teal-bright: #5ce1d4;
-  --teal-dim: rgba(46, 196, 182, 0.15);
+  --teal: #34d399;
+  --teal-bright: #6ee7b7;
+  --teal-dim: rgba(52, 211, 153, 0.15);
 
-  --amber-glow: rgba(245, 184, 65, 0.13);
-  --secondary-glow: rgba(46, 196, 182, 0.07);
+  --amber-glow: rgba(149, 124, 255, 0.16);
+  --secondary-glow: rgba(73, 168, 255, 0.1);
 
   --radius-xs: 6px;
   --radius-sm: 10px;
@@ -94,6 +94,16 @@
   --gold-dim: rgba(52, 211, 153, 0.16);
   --gold-ring: rgba(52, 211, 153, 0.35);
   --coral: #f5b841;
+}
+[data-vibe="colombia"] {
+  --amber-glow: rgba(252, 209, 22, 0.22);
+  --secondary-glow: rgba(0, 56, 147, 0.16);
+  --gold: #fcd116;
+  --gold-bright: #ffe566;
+  --gold-dim: rgba(252, 209, 22, 0.16);
+  --gold-ring: rgba(252, 209, 22, 0.4);
+  --coral: #ce1126;
+  --teal: #38bdf8;
 }
 
 *, *::before, *::after {

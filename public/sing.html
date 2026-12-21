@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-light-cue="off" data-vibe="gold">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#080a12" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#07090f" />
   <meta name="application-name" content="SundayRoom Sing" />
   <title>SundayRoom Sing</title>
   <link rel="manifest" href="/manifest.webmanifest" />
@@ -11,17 +11,37 @@
   <link rel="stylesheet" href="/css/sing.css" />
 </head>
 <body>
+  <div class="ambient-backdrop" aria-hidden="true">
+    <div class="ambient-orb orb-a"></div>
+    <div class="ambient-orb orb-b"></div>
+    <div class="ambient-orb orb-c"></div>
+  </div>
   <div class="app-shell">
     <header class="topbar">
-      <a class="brand" href="/sing.html?mode=host" aria-label="SundayRoom Sing home">
-        <span class="brand-mark">♪</span>
-        <span>SundayRoom <strong>Sing</strong></span>
-      </a>
-      <div class="mode-switch" role="tablist" aria-label="View mode">
-        <button class="mode-button" data-mode="host" role="tab">Host Stage</button>
-        <button class="mode-button" data-mode="guest" role="tab">Guest Remote</button>
+      <div class="topbar-left">
+        <a class="brand" href="/" aria-label="SundayRoom Sing home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+          </span>
+          <span class="brand-text">SundayRoom <strong>Sing</strong></span>
+        </a>
+        <div class="mode-switch" role="tablist" aria-label="View mode">
+          <button class="mode-button" data-mode="host" role="tab">Host Stage</button>
+          <button class="mode-button" data-mode="guest" role="tab">Guest Remote</button>
+        </div>
       </div>
-      <div class="connection" id="connectionBadge"><span class="status-dot"></span><span>Connecting</span></div>
+      <div class="topbar-right">
+        <select class="theme-select hidden" id="stageThemeSelect" aria-label="Stage theme">
+          <option value="gold">Velvet Concert</option>
+          <option value="christmas">Christmas Cozy</option>
+          <option value="colombia">Noche Colombiana</option>
+          <option value="club">Midnight Club</option>
+          <option value="retro">80s Synthwave</option>
+          <option value="emerald-vip">Emerald VIP</option>
+        </select>
+        <button class="ghost-button concert-toggle-btn hidden" id="btnConcertToggle" type="button" title="Toggle Concert Fullscreen (F)">Concert View</button>
+        <div class="connection" id="connectionBadge"><span class="status-dot"></span><span>Connecting</span></div>
+      </div>
     </header>
     <main id="screen" tabindex="-1"></main>
   </div>
@@ -44,6 +64,7 @@
   <script src="/js/lyrics-utils.js"></script>
   <script src="/js/cdg-player.js"></script>
   <script src="/js/audio-engine.js"></script>
+  <script src="/js/encore.js"></script>
   <script src="/js/vocal-range.js"></script>
   <script src="/js/sing.js"></script>
   <script>

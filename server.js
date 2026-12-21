@@ -22,9 +22,25 @@ const {
 const { extractZipEntry } = require('./lib/zip-read');
 const { createDownloadManager } = require('./lib/downloader');
 const { createSessionManager } = require('./lib/session-auth');
+const { CATALOG } = require('./lib/catalog');
+const { PERSISTENCE_VERSION, readPersistedJson, writeJsonAtomically } = require('./lib/persistence');
+const {
+  buildRoundRobinQueue,
+  computeSuperlatives,
+  generateMcLine,
+  generateRoomCode,
+  parseLrc,
+  sanitizeText
+} = require('./lib/karaoke-utils');
+const {
+  WS_ACTION_FIELDS,
+  WS_MESSAGE_TYPES,
+  hasOwn,
+  normalizeVocalRangeSnapshot,
+  validateWsMessage
+} = require('./lib/ws-validation');
 
 const VERSION = '10.0.0';
-const PERSISTENCE_VERSION = 1;
 const COOLDOWN_MS = 30_000;
 const MAX_WS_PAYLOAD_BYTES = 128 * 1024;
 const MAX_WS_MESSAGES_PER_SECOND = 120;
@@ -36,10 +52,6 @@ const ALLOWED_AVATARS = new Set(['🎤', '🎸', '👑', '🌟', '🔥', '🎧',
 const ALLOWED_BADGE_COLORS = new Set(['gold', 'coral', 'teal', 'emerald', 'amber']);
 const GIFT_AVATARS = new Set(['🎁', '💖', '🌟', '👑', '🎤', '🌹', '✨']);
 const ALLOWED_REACTIONS = new Set(['🔥', '🎤', '👏', '🎸', '💃', '🏆', '⭐', '🎉']);
-
-const PROFANITY_LIST = [
-  'fuck', 'shit', 'bitch', 'asshole', 'bastard', 'damn', 'crap', 'dick', 'piss', 'cunt', 'slut', 'whore'
-];
 
 const SABOTAGE_COSTS = {
   AIRHORN: 20,
@@ -89,7 +101,7 @@ const CROWD_EVENTS = new Set([
   'JOIN_STAGE', 'RADIO_EDIT', 'MADLIB', 'ROLE_SWAP', 'CHAIR_TURN', 'AIR_GUITAR'
 ]);
 
-const VALID_VIBES = new Set(['gold', 'club', 'lounge', 'arena', 'retro', 'neon-sunset', 'emerald-vip', 'christmas']);
+const VALID_VIBES = new Set(['gold', 'club', 'lounge', 'arena', 'retro', 'neon-sunset', 'emerald-vip', 'christmas', 'colombia']);
 const VALID_LIGHT_CUES = new Set(['off', 'warm', 'party', 'spotlight', 'cozy']);
 const VALID_MC_STYLES = new Set(['toast', 'roast', 'hype']);
 const HOST_ONLY_COMMANDS = new Set([
@@ -100,137 +112,6 @@ const HOST_ONLY_COMMANDS = new Set([
   'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'SET_ENCORE_SETTINGS', 'SET_GIFT_MODE', 'REVEAL_GIFT', 'ADD_GIFT_SONG', 'CLEAR_GIFT_QUEUE', 'REVEAL_GIFT_QUEUE', 'CALLOUT_PROMPT', 'PLAYBACK_UPDATE', 'MARK_FAVORITE', 'START_LYRIC_CHALLENGE', 'END_LYRIC_CHALLENGE', 'START_TRIVIA_ROUND', 'END_TRIVIA_ROUND'
 ]);
 
-const WS_MESSAGE_TYPES = new Set([
-  'PING', 'HOST_CREATE_ROOM', 'GUEST_JOIN', 'STAGE_JOIN', 'SAVE_PROFILE',
-  'PHONE_MIC_UPDATE', 'PHONE_MIC_SIGNAL', 'QUEUE_SONG', 'QUEUE_MYSTERY',
-  'START_MEDLEY', 'IMPORT_PLAYLIST', 'REMOVE_QUEUED_SONG', 'PLAYBACK_UPDATE',
-  'ADVANCE_SONG', 'SONG_WRAPUP', 'REACTION_BURST', 'SET_VIBE', 'SET_LIGHT_CUE', 'TOGGLE_APPROVAL',
-  'APPROVE_SONG', 'REJECT_SONG', 'VOTE_SKIP', 'TOGGLE_MC_STYLE',
-  'TOGGLE_BLIND_AUDITION', 'TURN_CHAIR', 'TOGGLE_HOT_POTATO', 'SPIN_HOT_POTATO',
-  'TOGGLE_ACAPPELLA', 'TOGGLE_SIP', 'TOGGLE_BILINGUAL', 'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'SET_ENCORE_SETTINGS', 'SET_GIFT_MODE', 'REVEAL_GIFT', 'ADD_GIFT_SONG', 'CLEAR_GIFT_QUEUE', 'REVEAL_GIFT_QUEUE', 'CROWD_EVENT', 'ROLE_SWAP', 'MARK_FAVORITE', 'START_LYRIC_CHALLENGE', 'SUBMIT_LYRIC_ANSWER', 'END_LYRIC_CHALLENGE', 'START_TRIVIA_ROUND', 'SUBMIT_TRIVIA_ANSWER', 'END_TRIVIA_ROUND',
-  'BATTLE_VOTE', 'RHYTHM_HIT', 'CHOIR_SWELL', 'SEND_DEDICATION', 'ADD_MADLIB',
-  'CLEAR_MADLIBS', 'CALLOUT_PROMPT'
-]);
-
-const WS_ACTION_FIELDS = Object.freeze({
-  PING: ['ts'],
-  HOST_CREATE_ROOM: ['code'],
-  GUEST_JOIN: ['code', 'guestId', 'name', 'avatar', 'badgeColor'],
-  STAGE_JOIN: ['code'],
-  SAVE_PROFILE: ['displayName', 'avatar', 'badgeColor', 'preferredTempo', 'preferredKey', 'favorites', 'vocalRange'],
-  PHONE_MIC_UPDATE: ['active', 'level', 'pitchHz'],
-  PHONE_MIC_SIGNAL: ['guestId', 'signal'],
-  QUEUE_SONG: ['songId', 'libraryId', 'lrcText', 'title', 'artist', 'customLyrics', 'singerName', 'mode', 'partnerName', 'dedication', 'team'],
-  QUEUE_MYSTERY: ['singerName'],
-  START_MEDLEY: ['teamA', 'teamB'],
-  IMPORT_PLAYLIST: ['songs'],
-  REMOVE_QUEUED_SONG: ['queueId'],
-  PLAYBACK_UPDATE: ['revision', 'isPlaying', 'positionSec', 'durationSec'],
-  MARK_FAVORITE: ['queueId', 'favorite'],
-  START_LYRIC_CHALLENGE: ['songId', 'durationSec'],
-  SUBMIT_LYRIC_ANSWER: ['roundId', 'choiceIndex'],
-  END_LYRIC_CHALLENGE: [],
-  START_TRIVIA_ROUND: ['questionIndex', 'durationSec', 'category'],
-  SUBMIT_TRIVIA_ANSWER: ['roundId', 'choiceIndex'],
-  END_TRIVIA_ROUND: [],
-  ADVANCE_SONG: ['skipRecord'],
-  SONG_WRAPUP: ['score', 'hype', 'pitchAccuracy', 'pitchSamplesTotal', 'pitchSamplesHit', 'heatmap', 'vocalTwin'],
-  REACTION_BURST: ['emoji', 'from'],
-  SET_VIBE: ['vibe'],
-  SET_LIGHT_CUE: ['cue'],
-  TOGGLE_APPROVAL: ['enabled'],
-  APPROVE_SONG: ['queueId'],
-  REJECT_SONG: ['queueId'],
-  VOTE_SKIP: [],
-  TOGGLE_MC_STYLE: ['style'],
-  TOGGLE_BLIND_AUDITION: ['enabled'],
-  TURN_CHAIR: ['name'],
-  TOGGLE_HOT_POTATO: ['enabled'],
-  SPIN_HOT_POTATO: [],
-  TOGGLE_ACAPPELLA: ['enabled'],
-  TOGGLE_SIP: ['enabled'],
-  TOGGLE_BILINGUAL: ['enabled'],
-  TOGGLE_CROWD_EVENTS: ['enabled'],
-  TOGGLE_COZY_MODE: ['enabled'],
-  SET_ENCORE_SETTINGS: ['enabled', 'difficulty', 'tapMode'],
-  SET_GIFT_MODE: ['enabled', 'honoreeName', 'honoreeAvatar', 'welcome', 'dedication', 'countdownSec'],
-  REVEAL_GIFT: [],
-  ADD_GIFT_SONG: ['songId', 'libraryId', 'partnerName', 'mode', 'dedication'],
-  CLEAR_GIFT_QUEUE: [],
-  REVEAL_GIFT_QUEUE: [],
-  CROWD_EVENT: ['event', 'from', 'payload'],
-  ROLE_SWAP: [],
-  BATTLE_VOTE: ['team'],
-  RHYTHM_HIT: ['instrument'],
-  CHOIR_SWELL: [],
-  SEND_DEDICATION: ['text', 'from'],
-  ADD_MADLIB: ['target', 'replacement'],
-  CLEAR_MADLIBS: [],
-  CALLOUT_PROMPT: ['prompt']
-});
-
-const WS_PLAYLIST_ITEM_FIELDS = new Set([
-  'songId', 'libraryId', 'lrcText', 'title', 'artist', 'customLyrics',
-  'singerName', 'mode', 'partnerName', 'dedication', 'team'
-]);
-
-const WS_STRING_LIMITS = {
-  sessionToken: 512,
-  code: 10,
-  guestId: 64,
-  name: 64,
-  displayName: 64,
-  avatar: 16,
-  badgeColor: 24,
-  singerName: 64,
-  partnerName: 64,
-  dedication: 240,
-  title: 160,
-  artist: 120,
-  lrcText: MAX_LRC_BYTES,
-  customLyrics: 6000,
-  songId: 80,
-  libraryId: 80,
-  queueId: 80,
-  roundId: 80,
-  team: 40,
-  teamA: 40,
-  teamB: 40,
-  style: 24,
-  vibe: 32,
-  cue: 24,
-  event: 32,
-  from: 64,
-  instrument: 24,
-  emoji: 16,
-  mode: 16,
-  text: 240,
-  target: 64,
-  replacement: 64,
-  prompt: 240,
-  honoreeName: 64,
-  welcome: 240
-};
-
-function hasOwn(object, key) {
-  return Object.prototype.hasOwnProperty.call(object, key);
-}
-
-function normalizeVocalRangeSnapshot(value) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const lowHz = Number(value.lowHz);
-  const highHz = Number(value.highHz);
-  const sampleCount = Number(value.sampleCount);
-  if (!Number.isFinite(lowHz) || !Number.isFinite(highHz) || lowHz < 65 || highHz > 1400 || lowHz > highHz) return null;
-  if (!Number.isFinite(sampleCount) || sampleCount < 0 || sampleCount > 10000) return null;
-  return {
-    lowHz: Number(lowHz.toFixed(2)),
-    highHz: Number(highHz.toFixed(2)),
-    sampleCount: Math.round(sampleCount),
-    ...(typeof value.updatedAt === 'string' ? { updatedAt: sanitizeText(value.updatedAt, 40) } : {})
-  };
-}
-
 function normalizeGiftAvatar(value) {
   return GIFT_AVATARS.has(value) ? value : '🎁';
 }
@@ -238,1041 +119,6 @@ function normalizeGiftAvatar(value) {
 function normalizeGiftCountdown(value) {
   const seconds = Number(value);
   return [0, 5, 10, 15].includes(seconds) ? seconds : 0;
-}
-
-function validateWsMessage(msg) {
-  if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return 'Message must be a JSON object.';
-  if (typeof msg.type !== 'string' || msg.type.length === 0 || msg.type.length > 48) {
-    return 'Message type must be a short string.';
-  }
-  if (!WS_MESSAGE_TYPES.has(msg.type)) return `Unknown message type: ${msg.type}`;
-
-  const allowedFields = new Set(['type', 'sessionToken', ...(WS_ACTION_FIELDS[msg.type] || [])]);
-  for (const field of Object.keys(msg)) {
-    if (!allowedFields.has(field)) return `Unexpected field for ${msg.type}: ${field}`;
-  }
-
-  for (const [field, maxLength] of Object.entries(WS_STRING_LIMITS)) {
-    if (hasOwn(msg, field) && (typeof msg[field] !== 'string' || msg[field].length > maxLength)) {
-      return `${field} must be a string of at most ${maxLength} characters.`;
-    }
-  }
-
-  if (hasOwn(msg, 'ts') && typeof msg.ts !== 'string' && !Number.isFinite(msg.ts)) {
-    return 'Heartbeat timestamp must be a number or string.';
-  }
-
-  const optionalBoolean = (field) => {
-    if (hasOwn(msg, field) && typeof msg[field] !== 'boolean') return `${field} must be a boolean.`;
-    return null;
-  };
-  const optionalNumber = (field, min, max, integer = false) => {
-    if (!hasOwn(msg, field)) return null;
-    if (!Number.isFinite(msg[field]) || (integer && !Number.isInteger(msg[field])) || msg[field] < min || msg[field] > max) {
-      return `${field} is outside its allowed range.`;
-    }
-    return null;
-  };
-
-  for (const field of ['autoQueue', 'enabled', 'active', 'isPlaying', 'skipRecord', 'favorite']) {
-    const error = optionalBoolean(field);
-    if (error) return error;
-  }
-  for (const [field, min, max, integer] of [
-    ['level', 0, 1, false],
-    ['pitchHz', 0, 1400, false],
-    ['positionSec', 0, 86400, false],
-    ['durationSec', 0, 86400, false],
-    ['revision', 0, Number.MAX_SAFE_INTEGER, true],
-    ['score', 0, 100, true],
-    ['hype', 0, 100, true],
-    ['pitchAccuracy', 0, 100, true],
-    ['pitchSamplesTotal', 0, 100000, true],
-    ['pitchSamplesHit', 0, 100000, true],
-    ['preferredTempo', 0.7, 1.4, false],
-    ['preferredKey', -6, 6, true],
-    ['choiceIndex', 0, 3, true],
-    ['questionIndex', 0, 99, true],
-    ['countdownSec', 0, 30, true]
-  ]) {
-    const error = optionalNumber(field, min, max, integer);
-    if (error) return error;
-  }
-
-  switch (msg.type) {
-    case 'PHONE_MIC_SIGNAL': {
-      if (!msg.signal || typeof msg.signal !== 'object' || Array.isArray(msg.signal)) return 'Microphone signal must be an object.';
-      for (const field of Object.keys(msg.signal)) {
-        if (!['kind', 'description', 'candidate'].includes(field)) return `Unexpected microphone signal field: ${field}`;
-      }
-      const signalKind = typeof msg.signal.kind === 'string' ? msg.signal.kind : '';
-      if (!['offer', 'answer', 'candidate', 'stop'].includes(signalKind)) return 'Invalid phone microphone signal.';
-      if (hasOwn(msg.signal, 'description')) {
-        if (!msg.signal.description || typeof msg.signal.description !== 'object' || Array.isArray(msg.signal.description)) {
-          return 'Microphone signal description must be an object.';
-        }
-        for (const field of Object.keys(msg.signal.description)) {
-          if (!['type', 'sdp'].includes(field)) return `Unexpected microphone description field: ${field}`;
-        }
-        if (hasOwn(msg.signal.description, 'type') && (typeof msg.signal.description.type !== 'string' || msg.signal.description.type.length > 16)) {
-          return 'Microphone description type is invalid.';
-        }
-        if (hasOwn(msg.signal.description, 'sdp') && (typeof msg.signal.description.sdp !== 'string' || msg.signal.description.sdp.length > 50000)) {
-          return 'Microphone description SDP is too large.';
-        }
-      }
-      if (hasOwn(msg.signal, 'candidate') && msg.signal.candidate !== null
-        && (typeof msg.signal.candidate !== 'object' || Array.isArray(msg.signal.candidate))) {
-        return 'Microphone ICE candidate must be an object or null.';
-      }
-      if (JSON.stringify(msg.signal).length > 120000) return 'Phone microphone signal is too large.';
-      break;
-    }
-    case 'PHONE_MIC_UPDATE':
-      if (!hasOwn(msg, 'level') || !hasOwn(msg, 'pitchHz') || !hasOwn(msg, 'active')) return 'Microphone samples require level, pitchHz, and active.';
-      break;
-    case 'SAVE_PROFILE':
-      if (hasOwn(msg, 'favorites')) {
-        if (!Array.isArray(msg.favorites) || msg.favorites.length > 50 || msg.favorites.some((id) => typeof id !== 'string' || id.length > 60)) {
-          return 'Favorites must contain at most 50 short string IDs.';
-        }
-      }
-      if (hasOwn(msg, 'vocalRange')) {
-        if (msg.vocalRange !== null && (typeof msg.vocalRange !== 'object' || Array.isArray(msg.vocalRange))) return 'Vocal range must be an object or null.';
-        if (msg.vocalRange) {
-          for (const field of Object.keys(msg.vocalRange)) {
-            if (!['lowHz', 'highHz', 'sampleCount'].includes(field)) return `Unexpected vocal range field: ${field}`;
-          }
-          if (!Number.isFinite(msg.vocalRange.lowHz) || !Number.isFinite(msg.vocalRange.highHz)
-            || msg.vocalRange.lowHz < 65 || msg.vocalRange.highHz > 1400
-            || msg.vocalRange.lowHz > msg.vocalRange.highHz) return 'Vocal range frequencies are invalid.';
-          if (!Number.isInteger(msg.vocalRange.sampleCount) || msg.vocalRange.sampleCount < 0 || msg.vocalRange.sampleCount > 10000) return 'Vocal range sample count is invalid.';
-        }
-      }
-      break;
-    case 'IMPORT_PLAYLIST':
-      if (!Array.isArray(msg.songs) || msg.songs.length > 20 || msg.songs.some((song) => !song || typeof song !== 'object' || Array.isArray(song))) {
-        return 'Playlist songs must contain at most 20 JSON objects.';
-      }
-      for (const song of msg.songs) {
-        for (const field of Object.keys(song)) {
-          if (!WS_PLAYLIST_ITEM_FIELDS.has(field)) return `Unexpected playlist field: ${field}`;
-        }
-        for (const [field, maxLength] of Object.entries(WS_STRING_LIMITS)) {
-          if (hasOwn(song, field) && (typeof song[field] !== 'string' || song[field].length > maxLength)) {
-            return `Playlist ${field} must be a string of at most ${maxLength} characters.`;
-          }
-        }
-        if (hasOwn(song, 'mode') && !['single', 'duet', 'multi'].includes(song.mode)) return 'Playlist mode is invalid.';
-      }
-      break;
-    case 'SONG_WRAPUP':
-      if (hasOwn(msg, 'heatmap') && (!Array.isArray(msg.heatmap) || msg.heatmap.length > 16
-        || msg.heatmap.some((sample) => sample !== null && (!Number.isFinite(sample) || sample < 0 || sample > 100)))) {
-        return 'Heatmap must contain at most 16 samples between 0 and 100.';
-      }
-      if (Number.isInteger(msg.pitchSamplesHit) && Number.isInteger(msg.pitchSamplesTotal)
-        && msg.pitchSamplesHit > msg.pitchSamplesTotal) return 'Pitch hits cannot exceed total pitch samples.';
-      if (hasOwn(msg, 'vocalTwin') && msg.vocalTwin !== null && (typeof msg.vocalTwin !== 'object' || Array.isArray(msg.vocalTwin))) return 'Vocal Twin data must be an object.';
-      if (msg.vocalTwin && typeof msg.vocalTwin === 'object') {
-        for (const field of Object.keys(msg.vocalTwin)) {
-          if (!['name', 'matchPct'].includes(field)) return `Unexpected Vocal Twin field: ${field}`;
-        }
-        if (hasOwn(msg.vocalTwin, 'name') && (typeof msg.vocalTwin.name !== 'string' || msg.vocalTwin.name.length > 64)) return 'Vocal Twin name is invalid.';
-        if (hasOwn(msg.vocalTwin, 'matchPct') && (!Number.isFinite(msg.vocalTwin.matchPct) || msg.vocalTwin.matchPct < 0 || msg.vocalTwin.matchPct > 100)) return 'Vocal Twin match percentage is invalid.';
-      }
-      break;
-    case 'CROWD_EVENT':
-      if (!hasOwn(msg, 'event') || typeof msg.event !== 'string') return 'Crowd events require an event name.';
-      if (hasOwn(msg, 'payload') && msg.payload !== null && (typeof msg.payload !== 'object' || Array.isArray(msg.payload))) return 'Crowd event payload must be an object or null.';
-      if (hasOwn(msg, 'payload') && JSON.stringify(msg.payload).length > 16000) return 'Crowd event payload is too large.';
-      break;
-    case 'QUEUE_SONG':
-      if (hasOwn(msg, 'mode') && !['single', 'duet', 'multi'].includes(msg.mode)) return 'Performance mode is invalid.';
-      break;
-    default:
-      break;
-  }
-
-  return null;
-}
-
-function readPersistedJson(filePath) {
-  const candidates = [filePath, `${filePath}.bak`];
-  let lastError = null;
-  for (let index = 0; index < candidates.length; index += 1) {
-    const candidate = candidates[index];
-    if (!fs.existsSync(candidate)) continue;
-    try {
-      const parsed = JSON.parse(fs.readFileSync(candidate, 'utf8'));
-      const isEnvelope = parsed && typeof parsed === 'object'
-        && Number.isInteger(parsed.version)
-        && Object.prototype.hasOwnProperty.call(parsed, 'data');
-      if (isEnvelope && parsed.version !== PERSISTENCE_VERSION) {
-        lastError = new Error(`Unsupported persistence version ${parsed.version}`);
-        continue;
-      }
-      return {
-        value: isEnvelope ? parsed.data : parsed,
-        recovered: index > 0,
-        version: isEnvelope ? parsed.version : 0
-      };
-    } catch (error) {
-      lastError = error;
-    }
-  }
-  if (lastError) throw lastError;
-  return null;
-}
-
-function writeJsonAtomically(filePath, value) {
-  const tempPath = `${filePath}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-  const backupPath = `${filePath}.bak`;
-  const content = JSON.stringify({
-    version: PERSISTENCE_VERSION,
-    updatedAt: new Date().toISOString(),
-    data: value
-  }, null, 2);
-  try {
-    fs.writeFileSync(tempPath, content, { encoding: 'utf8', mode: 0o600 });
-    if (fs.existsSync(filePath)) fs.copyFileSync(filePath, backupPath);
-    fs.renameSync(tempPath, filePath);
-  } catch (err) {
-    try { fs.rmSync(tempPath, { force: true }); } catch {}
-    throw err;
-  }
-}
-
-/**
- * 12-song built-in karaoke catalog (including Spanish Despacito & Korean Gangnam Style
- * with phonetics & English translations, duet tags A/B/ALL, and pitch guide targets).
- */
-const CATALOG = [
-  {
-    id: 'dont-stop-believin',
-    title: "Don't Stop Believin'",
-    artist: 'Journey',
-    genre: 'Rock Anthem',
-    bpm: 119,
-    beatStyle: '80s Synth',
-    durationSec: 64,
-    duetFriendly: true,
-    bilingual: false,
-    difficulty: 'Medium',
-    lines: [
-      { time: 2, part: 'A', targetHz: 330, text: 'Midnight train is rolling through the neon city light' },
-      { time: 8, part: 'A', targetHz: 370, text: 'Small town dreams are glowing in the cool electric night' },
-      { time: 14, part: 'B', targetHz: 392, text: 'Strangers waiting up and down the crowded boulevard' },
-      { time: 20, part: 'B', targetHz: 440, text: 'Shadows searching in the dark when chasing hope is hard' },
-      { time: 27, part: 'ALL', targetHz: 494, text: 'Hold on tight to that golden feeling in your soul' },
-      { time: 34, part: 'ALL', targetHz: 523, text: 'Streetlights shining brighter as the chorus starts to roll' },
-      { time: 41, part: 'A', targetHz: 440, text: 'Some will win and some will spin the living room tonight' },
-      { time: 48, part: 'B', targetHz: 494, text: 'Raise your mic and sing it out with every ounce of might' },
-      { time: 55, part: 'ALL', targetHz: 587, text: 'Never stop believing, hold on to the midnight light!' }
-    ]
-  },
-  {
-    id: 'bohemian-rhapsody',
-    title: 'Bohemian Rhapsody',
-    artist: 'Queen',
-    genre: 'Classic Rock Opera',
-    bpm: 72,
-    beatStyle: '80s Synth',
-    durationSec: 68,
-    duetFriendly: true,
-    bilingual: false,
-    difficulty: 'Showstopper',
-    lines: [
-      { time: 2, part: 'ALL', targetHz: 294, text: 'Is this the living room or is this pure stage fantasy?' },
-      { time: 9, part: 'A', targetHz: 330, text: 'Caught in a spotlight, no escape from karaoke glee' },
-      { time: 16, part: 'B', targetHz: 349, text: 'Open your eyes, look up to the TV screen and see' },
-      { time: 23, part: 'A', targetHz: 392, text: 'Easy come, easy go, hit the high note, hit the low' },
-      { time: 31, part: 'ALL', targetHz: 440, text: 'Thunderbolts and lightning, crowd is shouting very loud!' },
-      { time: 38, part: 'B', targetHz: 523, text: 'Galileo! Galileo! Raise the roof and thrill the crowd!' },
-      { time: 46, part: 'A', targetHz: 494, text: 'Headbang on the sofa when the heavy guitars roar' },
-      { time: 53, part: 'ALL', targetHz: 587, text: 'Nothing really matters when the room cries out encore!' },
-      { time: 60, part: 'ALL', targetHz: 330, text: 'Any way the melody blows...' }
-    ]
-  },
-  {
-    id: 'mr-brightside',
-    title: 'Mr. Brightside',
-    artist: 'The Killers',
-    genre: 'Indie Anthem',
-    bpm: 148,
-    beatStyle: 'Pop',
-    durationSec: 60,
-    duetFriendly: false,
-    bilingual: false,
-    difficulty: 'High Energy',
-    lines: [
-      { time: 2, part: 'ALL', targetHz: 370, text: 'Stepping to the mic and I am feeling pretty fine' },
-      { time: 8, part: 'ALL', targetHz: 370, text: 'Gotta gotta be loud because the whole stage is mine' },
-      { time: 14, part: 'ALL', targetHz: 415, text: 'Started with a verse, how did it turn into a roar?' },
-      { time: 20, part: 'ALL', targetHz: 440, text: 'Now everybody in the room is jumping off the floor' },
-      { time: 27, part: 'ALL', targetHz: 494, text: 'Destiny is calling me, open up those golden lungs' },
-      { time: 34, part: 'ALL', targetHz: 554, text: 'Spin the beat up faster till the final hook is sung' },
-      { time: 41, part: 'ALL', targetHz: 494, text: 'Jealousy, turning voices into champions tonight' },
-      { time: 48, part: 'ALL', targetHz: 554, text: 'Singing on the bright side under flashing party light!' }
-    ]
-  },
-  {
-    id: 'shallow',
-    title: 'Shallow',
-    artist: 'Lady Gaga & Bradley Cooper',
-    genre: 'Power Duet',
-    bpm: 96,
-    beatStyle: 'Lo-Fi',
-    durationSec: 64,
-    duetFriendly: true,
-    bilingual: false,
-    difficulty: 'Vocal Power',
-    lines: [
-      { time: 2, part: 'A', targetHz: 262, text: 'Tell me something partner, are you ready for the stage?' },
-      { time: 9, part: 'A', targetHz: 294, text: 'Or are you looking for a song that breaks out of the cage?' },
-      { time: 16, part: 'B', targetHz: 330, text: 'Tell me something singer, do you feel the spotlight glow?' },
-      { time: 23, part: 'B', targetHz: 392, text: 'In all the quiet moments we are ready for the show' },
-      { time: 31, part: 'ALL', targetHz: 440, text: 'We are diving off the deep end, watch the pitch meter climb' },
-      { time: 38, part: 'B', targetHz: 523, text: 'Crash through the ceiling, hold the high note right on time!' },
-      { time: 46, part: 'A', targetHz: 494, text: 'Far from the shallow now, our harmonies collide' },
-      { time: 54, part: 'ALL', targetHz: 587, text: 'In the golden spotlight, singing side by side!' }
-    ]
-  },
-  {
-    id: 'i-want-it-that-way',
-    title: 'I Want It That Way',
-    artist: 'Backstreet Boys',
-    genre: '90s Boyband Pop',
-    bpm: 99,
-    beatStyle: 'Pop',
-    durationSec: 60,
-    duetFriendly: true,
-    bilingual: false,
-    difficulty: 'Easy',
-    lines: [
-      { time: 2, part: 'A', targetHz: 330, text: 'You are the spotlight, the one golden melody' },
-      { time: 8, part: 'B', targetHz: 370, text: 'Believe when I sing, every lyric sets us free' },
-      { time: 15, part: 'ALL', targetHz: 415, text: 'Tell me why! Every chorus hits just like a spark' },
-      { time: 22, part: 'ALL', targetHz: 440, text: 'Tell me why! Every harmony lights up the dark' },
-      { time: 29, part: 'A', targetHz: 494, text: 'Tell me why I never want to hear the music fade' },
-      { time: 36, part: 'B', targetHz: 440, text: 'This living room tour is the finest ever made' },
-      { time: 43, part: 'ALL', targetHz: 494, text: 'Hands in the air, choir swell up to the sky' },
-      { time: 50, part: 'ALL', targetHz: 554, text: 'Cause we want our karaoke night that way!' }
-    ]
-  },
-  {
-    id: 'despacito',
-    title: 'Despacito',
-    artist: 'Luis Fonsi ft. Daddy Yankee',
-    genre: 'Latin Pop',
-    bpm: 89,
-    beatStyle: 'Pop',
-    durationSec: 64,
-    duetFriendly: true,
-    bilingual: true,
-    language: 'Spanish',
-    difficulty: 'Rhythmic',
-    lines: [
-      {
-        time: 2, part: 'A', targetHz: 370,
-        text: 'Sí, sabes que ya llevo un rato mirándote',
-        phonetic: 'See, sah-behs keh yah yeh-boh oon rah-toh mee-rahn-doh-teh',
-        translation: 'Yes, you know I have been watching the stage for a while'
-      },
-      {
-        time: 9, part: 'A', targetHz: 392,
-        text: 'Tengo que cantar contigo esta noche aquí',
-        phonetic: 'Tehn-goh keh kahn-tahr kohn-tee-goh ehs-tah noh-cheh ah-kee',
-        translation: 'I have to sing with you right here tonight'
-      },
-      {
-        time: 16, part: 'B', targetHz: 440,
-        text: 'Tu ritmo es el imán y la sala va a brillar',
-        phonetic: 'Too reet-moh ehs ehl ee-mahn ee lah sah-lah bah ah bree-yahr',
-        translation: 'Your rhythm is the magnet and the room is going to shine'
-      },
-      {
-        time: 23, part: 'ALL', targetHz: 494,
-        text: 'Des-pa-ci-to, vamos a cantar bajo la luz dorada',
-        phonetic: 'Dehs-pah-see-toh, bah-mohs ah kahn-tahr bah-hoh lah loos doh-rah-dah',
-        translation: 'Slowly, let us sing beneath the golden light'
-      },
-      {
-        time: 31, part: 'ALL', targetHz: 440,
-        text: 'Sube la música que la fiesta apenas va empezando',
-        phonetic: 'Soo-beh lah moo-see-kah keh lah fyehs-tah ah-peh-nahs bah ehm-peh-sahn-doh',
-        translation: 'Turn up the music because the party is just getting started'
-      },
-      {
-        time: 39, part: 'B', targetHz: 494,
-        text: 'Pasito a pasito, suave suavecito, con palmas y tambor',
-        phonetic: 'Pah-see-toh ah pah-see-toh, swah-beh swah-beh-see-toh, kohn pahl-mahs ee tahm-bohr',
-        translation: 'Step by step, nice and smooth, with claps and rhythm pads'
-      },
-      {
-        time: 47, part: 'A', targetHz: 523,
-        text: 'Que todo el salón repita el coro con mucho sabor',
-        phonetic: 'Keh toh-doh ehl sah-lohn reh-pee-tah ehl koh-roh kohn moo-choh sah-bohr',
-        translation: 'Let the whole living room repeat the chorus with full flavor'
-      },
-      {
-        time: 55, part: 'ALL', targetHz: 494,
-        text: '¡Despacito, hasta que pidan otra canción!',
-        phonetic: 'Dehs-pah-see-toh, ahs-tah keh pee-dahn oh-trah kahn-syohn!',
-        translation: 'Slowly, until they shout for an encore song!'
-      }
-    ]
-  },
-  {
-    id: 'gangnam-style',
-    title: 'Gangnam Style (강남스타일)',
-    artist: 'PSY',
-    genre: 'K-Pop Party',
-    bpm: 132,
-    beatStyle: 'Pop',
-    durationSec: 60,
-    duetFriendly: true,
-    bilingual: true,
-    language: 'Korean',
-    difficulty: 'Party Starter',
-    lines: [
-      {
-        time: 2, part: 'ALL', targetHz: 392,
-        text: '오빤 강남 스타일! 거실 무대 시작해!',
-        phonetic: 'Op-pan Gang-nam Seu-ta-il! Geo-sil mu-dae si-jak-hae!',
-        translation: 'Oppa is Gangnam Style! Start the living room stage!'
-      },
-      {
-        time: 9, part: 'A', targetHz: 415,
-        text: '낮에는 따사로운 노래 부르는 주인공',
-        phonetic: 'Na-je-neun tta-sa-ro-un no-rae bu-reu-neun ju-in-gong',
-        translation: 'A warm-hearted headliner singing sweet melodies by day'
-      },
-      {
-        time: 16, part: 'B', targetHz: 440,
-        text: '밤이 오면 심장이 뜨거워지는 파티 타임',
-        phonetic: 'Ba-mi o-myeon sim-jang-i tteu-geo-wo-ji-neun pa-ti ta-im',
-        translation: 'When night falls, party time turns up the heartbeat'
-      },
-      {
-        time: 23, part: 'ALL', targetHz: 494,
-        text: '아름다워 사랑스러워 그래 너, 바로 마이크 잡아!',
-        phonetic: 'A-reum-da-wo sa-rang-seu-reo-wo geu-rae neo, ba-ro ma-i-keu ja-ba!',
-        translation: 'Awesome and electric—yes you, grab the microphone right now!'
-      },
-      {
-        time: 31, part: 'ALL', targetHz: 523,
-        text: '지금부터 갈 데까지 가볼까! 다 같이 점프!',
-        phonetic: 'Ji-geum-bu-teo gal de-kka-ji ga-bol-kka! Da ga-chi jeom-peu!',
-        translation: 'Shall we take it all the way from here? Everybody jump!'
-      },
-      {
-        time: 39, part: 'ALL', targetHz: 494,
-        text: '오빤 강남 스타일! 에-에-에-에-에!',
-        phonetic: 'Op-pan Gang-nam Seu-ta-il! Eh-eh-eh-eh-eh!',
-        translation: 'Oppa is Gangnam Style! Hey-hey-hey-hey!'
-      },
-      {
-        time: 47, part: 'A', targetHz: 554,
-        text: '뛰는 놈 그 위에 나는 놈, 우리 모두 스타!',
-        phonetic: 'Ttwi-neun nom geu wi-e na-neun nom, u-ri mo-du seu-ta!',
-        translation: 'Above the crowd we soar, every singer here is a star!'
-      },
-      {
-        time: 53, part: 'ALL', targetHz: 587,
-        text: '오-오-오-오 오빤 강남 스타일!',
-        phonetic: 'Oh-oh-oh-oh Op-pan Gang-nam Seu-ta-il!',
-        translation: 'Oh-oh-oh-oh Oppa is Gangnam Style!'
-      }
-    ]
-  },
-  {
-    id: 'sweet-caroline',
-    title: 'Sweet Caroline',
-    artist: 'Neil Diamond',
-    genre: 'Crowd Singalong',
-    bpm: 126,
-    beatStyle: 'Pop',
-    durationSec: 58,
-    duetFriendly: false,
-    bilingual: false,
-    difficulty: 'Easy',
-    lines: [
-      { time: 2, part: 'ALL', targetHz: 330, text: 'Where it began, nobody knew the night would shine so bright' },
-      { time: 9, part: 'ALL', targetHz: 370, text: 'Then came the chorus and the whole room caught the light' },
-      { time: 16, part: 'ALL', targetHz: 415, text: 'Hands, clapping hands, reaching out to everyone in here' },
-      { time: 23, part: 'ALL', targetHz: 494, text: 'Sweet Caroline! [CROWD: BAH! BAH! BAH!]' },
-      { time: 30, part: 'ALL', targetHz: 440, text: 'Good times never seemed so good! [CROWD: SO GOOD! SO GOOD!]' },
-      { time: 38, part: 'ALL', targetHz: 494, text: 'We have been inclined to believe this party never ends' },
-      { time: 45, part: 'ALL', targetHz: 523, text: 'Sweet Caroline! Sing it louder with your friends!' },
-      { time: 52, part: 'ALL', targetHz: 440, text: 'Good times never seemed so golden good!' }
-    ]
-  },
-  {
-    id: 'livin-on-a-prayer',
-    title: "Livin' on a Prayer",
-    artist: 'Bon Jovi',
-    genre: '80s Arena Rock',
-    bpm: 123,
-    beatStyle: '80s Synth',
-    durationSec: 62,
-    duetFriendly: true,
-    bilingual: false,
-    difficulty: 'High Note',
-    lines: [
-      { time: 2, part: 'A', targetHz: 330, text: 'Once upon a Friday night we plugged the speakers in' },
-      { time: 9, part: 'B', targetHz: 370, text: 'Turned the stadium reverb up and let the show begin' },
-      { time: 16, part: 'A', targetHz: 415, text: 'We gotta hold on to the rhythm we have got' },
-      { time: 23, part: 'B', targetHz: 440, text: 'It does not make a difference if we hit the note or not!' },
-      { time: 30, part: 'ALL', targetHz: 523, text: 'Whoa-oh, we are halfway there! Whoa-oh, singing in the air!' },
-      { time: 38, part: 'ALL', targetHz: 587, text: 'Take my mic, we will make it I swear — key change up high!' },
-      { time: 46, part: 'ALL', targetHz: 622, text: 'Whoa-oh! Living room arena lighting up the sky!' },
-      { time: 54, part: 'ALL', targetHz: 659, text: 'Hold that golden high note till the confetti flies!' }
-    ]
-  },
-  {
-    id: 'dancing-queen',
-    title: 'Dancing Queen',
-    artist: 'ABBA',
-    genre: 'Disco Pop',
-    bpm: 101,
-    beatStyle: '80s Synth',
-    durationSec: 60,
-    duetFriendly: true,
-    bilingual: false,
-    difficulty: 'Medium',
-    lines: [
-      { time: 2, part: 'ALL', targetHz: 440, text: 'You can dance, you can jive, having the time of your life!' },
-      { time: 9, part: 'A', targetHz: 494, text: 'Ooh, see the mirror ball spin, watch the disco groove begin' },
-      { time: 16, part: 'B', targetHz: 415, text: 'Friday night and the lights are low, looking for a place to glow' },
-      { time: 23, part: 'A', targetHz: 440, text: 'Where they play the golden songs, getting in the swing all night' },
-      { time: 30, part: 'ALL', targetHz: 523, text: 'You are the Dancing Queen, bright and shining on the screen!' },
-      { time: 38, part: 'ALL', targetHz: 494, text: 'Feel the beat from the tambourine, oh yeah!' },
-      { time: 46, part: 'B', targetHz: 440, text: 'You can sing, you can shine, every chorus feels divine' },
-      { time: 53, part: 'ALL', targetHz: 554, text: 'Digging the Dancing Queen tonight!' }
-    ]
-  },
-  {
-    id: 'uptown-funk',
-    title: 'Uptown Funk',
-    artist: 'Mark Ronson ft. Bruno Mars',
-    genre: 'Funk Pop',
-    bpm: 115,
-    beatStyle: 'Pop',
-    durationSec: 60,
-    duetFriendly: true,
-    bilingual: false,
-    difficulty: 'Groovy',
-    lines: [
-      { time: 2, part: 'A', targetHz: 294, text: 'This hit, that gold mic, pure living room groove tonight' },
-      { time: 8, part: 'B', targetHz: 330, text: 'Got the bassline thumping and the crowd is feeling right' },
-      { time: 15, part: 'A', targetHz: 392, text: 'I am too hot! (Hot!) Call the hype crew and the brass' },
-      { time: 22, part: 'B', targetHz: 440, text: 'Say my name, you know who I am, top of the karaoke class' },
-      { time: 29, part: 'ALL', targetHz: 494, text: 'Girls and guys hit your hallelujah — Uptown funk you up!' },
-      { time: 37, part: 'ALL', targetHz: 523, text: 'Saturday night and we are in the spot, do not believe me just watch!' },
-      { time: 45, part: 'ALL', targetHz: 440, text: 'Stop! Wait a minute! Drop the cowbell, put some groove in it!' },
-      { time: 52, part: 'ALL', targetHz: 523, text: 'Uptown funk you up — living room legends!' }
-    ]
-  },
-  {
-    id: 'party-in-the-usa',
-    title: 'Party in the U.S.A.',
-    artist: 'Miley Cyrus',
-    genre: 'Pop Singalong',
-    bpm: 96,
-    beatStyle: 'Lo-Fi',
-    durationSec: 58,
-    duetFriendly: false,
-    bilingual: false,
-    difficulty: 'Easy',
-    lines: [
-      { time: 2, part: 'ALL', targetHz: 370, text: 'Stepped into the room with a song and a golden dream' },
-      { time: 9, part: 'ALL', targetHz: 415, text: 'Scanned the QR code glowing bright up on the TV screen' },
-      { time: 16, part: 'ALL', targetHz: 440, text: 'My tummy is turning and the beat begins to play' },
-      { time: 23, part: 'ALL', targetHz: 494, text: 'That is when the host turns up the crowd and then I say' },
-      { time: 30, part: 'ALL', targetHz: 554, text: 'So I put my hands up, they are playing my song tonight!' },
-      { time: 38, part: 'ALL', targetHz: 494, text: 'Nodding my head like yeah, moving my hips like yeah!' },
-      { time: 45, part: 'ALL', targetHz: 554, text: 'Got my hands up, everybody sing along today' },
-      { time: 51, part: 'ALL', targetHz: 587, text: 'Yeah, it is a party in the living room tonight!' }
-    ]
-  },
-  {
-    id: 'friends-in-low-places',
-    title: 'Friends in Low Places',
-    artist: 'Garth Brooks',
-    genre: 'Country Singalong',
-    bpm: 106,
-    beatStyle: 'Lo-Fi',
-    durationSec: 60,
-    duetFriendly: true,
-    bilingual: false,
-    difficulty: 'Crowd Classic',
-    lines: [
-      { time: 2, part: 'A', targetHz: 294, text: 'Blame it all on my roots, I walked into the room tonight' },
-      { time: 9, part: 'B', targetHz: 330, text: 'Grabbed the golden mic and stepped right underneath the light' },
-      { time: 16, part: 'A', targetHz: 370, text: 'Well I saw the surprise and the cheers on every face' },
-      { time: 23, part: 'ALL', targetHz: 440, text: 'Cause I have got friends in loud places where the chorus rings!' },
-      { time: 31, part: 'ALL', targetHz: 494, text: 'Raise your glass and sway along as everybody sings!' },
-      { time: 39, part: 'B', targetHz: 440, text: 'Oh I will be okay, just turn the reverb up real high' },
-      { time: 47, part: 'ALL', targetHz: 494, text: 'Got friends in loud places lighting up the Friday sky!' }
-    ]
-  },
-  {
-    id: 'i-will-survive',
-    title: 'I Will Survive',
-    artist: 'Gloria Gaynor',
-    genre: 'Disco Power',
-    bpm: 117,
-    beatStyle: '80s Synth',
-    durationSec: 62,
-    duetFriendly: false,
-    bilingual: false,
-    difficulty: 'Diva Belter',
-    lines: [
-      { time: 2, part: 'ALL', targetHz: 330, text: 'At first I was afraid, I was petrified to sing' },
-      { time: 9, part: 'ALL', targetHz: 392, text: 'Kept thinking I could never hit the high notes in this thing' },
-      { time: 16, part: 'ALL', targetHz: 440, text: 'Then I spent one chorus warming up my vocal chords' },
-      { time: 23, part: 'ALL', targetHz: 494, text: 'And I grew strong, and I learned how to own the stage!' },
-      { time: 31, part: 'ALL', targetHz: 523, text: 'Go on now go! Walk out the door — turn up the disco floor!' },
-      { time: 39, part: 'ALL', targetHz: 587, text: 'Oh no, not I — I will survive this high note tonight!' },
-      { time: 47, part: 'ALL', targetHz: 523, text: 'As long as we have got the rhythm we will shine so bright!' },
-      { time: 54, part: 'ALL', targetHz: 587, text: 'I will survive! Hey, hey! Encore!' }
-    ]
-  },
-  {
-    id: 'wonderwall',
-    title: 'Wonderwall',
-    artist: 'Oasis',
-    genre: '90s Britpop',
-    bpm: 87,
-    beatStyle: 'Lo-Fi',
-    durationSec: 58,
-    duetFriendly: true,
-    bilingual: false,
-    difficulty: 'Easy',
-    lines: [
-      { time: 2, part: 'A', targetHz: 330, text: 'Today is gonna be the day that we sing it back to you' },
-      { time: 9, part: 'B', targetHz: 370, text: 'By now you should have somehow heard this golden living room crew' },
-      { time: 16, part: 'A', targetHz: 392, text: 'I do not believe that anybody feels the groove the way we do' },
-      { time: 24, part: 'ALL', targetHz: 440, text: 'And all the roads we have to walk are winding to the stage' },
-      { time: 32, part: 'ALL', targetHz: 494, text: 'Because maybe — you are gonna be the one that saves the night!' },
-      { time: 41, part: 'ALL', targetHz: 523, text: 'And after all, you are my karaoke Wonderwall!' },
-      { time: 50, part: 'ALL', targetHz: 440, text: 'Sing it out together, you are our Wonderwall!' }
-    ]
-  },
-  {
-    id: 'shake-it-off',
-    title: 'Shake It Off',
-    artist: 'Taylor Swift',
-    genre: 'Upbeat Pop',
-    bpm: 160,
-    beatStyle: 'Pop',
-    durationSec: 58,
-    duetFriendly: true,
-    bilingual: false,
-    difficulty: 'High Energy',
-    lines: [
-      { time: 2, part: 'A', targetHz: 392, text: 'I stay out too late, got too many songs in my queue' },
-      { time: 8, part: 'B', targetHz: 440, text: 'That is what the crowd says, mm-mm, watch what we can do!' },
-      { time: 15, part: 'A', targetHz: 494, text: 'Cruising on the beat, cannot stop, will not stop moving' },
-      { time: 22, part: 'ALL', targetHz: 523, text: 'Cause the singers gonna sing, sing, sing, sing, sing!' },
-      { time: 29, part: 'ALL', targetHz: 587, text: 'And the sabotages gonna drop — baby just shake it off!' },
-      { time: 37, part: 'B', targetHz: 494, text: 'Shake it off! Woo-hoo! Clap those phone pads on the beat!' },
-      { time: 45, part: 'ALL', targetHz: 587, text: 'I shake it off, I shake it off — everybody on your feet!' }
-    ]
-  },
-  {
-    id: 'no-scrubs',
-    title: 'No Scrubs',
-    artist: 'TLC',
-    genre: '90s R&B Groove',
-    bpm: 93,
-    beatStyle: 'Lo-Fi',
-    durationSec: 58,
-    duetFriendly: true,
-    bilingual: false,
-    difficulty: 'Smooth',
-    lines: [
-      { time: 2, part: 'A', targetHz: 330, text: 'A smooth groove drops and everybody knows the 90s hook' },
-      { time: 9, part: 'B', targetHz: 370, text: 'Hanging on the sofa giving every singer that hype look' },
-      { time: 16, part: 'A', targetHz: 415, text: 'If you will not step up to the mic and bring your golden flow' },
-      { time: 24, part: 'ALL', targetHz: 440, text: 'No, we do not want no shy crowd — sing it loud and proud!' },
-      { time: 32, part: 'B', targetHz: 494, text: 'Hanging out the passenger side of your best friend’s ride' },
-      { time: 40, part: 'ALL', targetHz: 523, text: 'Trying to holler at the chorus — turn the spotlight wide!' },
-      { time: 49, part: 'ALL', targetHz: 440, text: 'Smooth 90s harmonies all living room long!' }
-    ]
-  },
-  {
-    id: 'la-bamba',
-    title: 'La Bamba',
-    artist: 'Ritchie Valens',
-    genre: 'Classic Latin Rock',
-    bpm: 149,
-    beatStyle: 'Pop',
-    durationSec: 56,
-    duetFriendly: true,
-    bilingual: true,
-    language: 'Spanish',
-    difficulty: 'Party Classic',
-    lines: [
-      {
-        time: 2, part: 'ALL', targetHz: 392,
-        text: 'Para bailar La Bamba se necesita una poca de gracia',
-        phonetic: 'Pah-rah bye-lahr Lah Bahm-bah seh neh-seh-see-tah oo-nah poh-kah deh grah-syah',
-        translation: 'To dance La Bamba you need a little bit of grace'
-      },
-      {
-        time: 10, part: 'A', targetHz: 440,
-        text: 'Una poca de gracia para mí, para ti, ¡ay arriba y arriba!',
-        phonetic: 'Oo-nah poh-kah deh grah-syah pah-rah mee, pah-rah tee, eye ah-ree-bah ee ah-ree-bah!',
-        translation: 'A little bit of grace for me, for you — up and higher!'
-      },
-      {
-        time: 18, part: 'B', targetHz: 494,
-        text: 'Y arriba y arriba, por ti seré, por ti seré, por ti seré',
-        phonetic: 'Ee ah-ree-bah ee ah-ree-bah, pohr tee seh-reh, pohr tee seh-reh, pohr tee seh-reh',
-        translation: 'Up and higher, for you I will sing, for you I will be!'
-      },
-      {
-        time: 26, part: 'ALL', targetHz: 523,
-        text: '¡Bamba, Bamba! ¡Bamba, Bamba! ¡Canta toda la sala!',
-        phonetic: 'Bahm-bah, Bahm-bah! Bahm-bah, Bahm-bah! Kahn-tah toh-dah lah sah-lah!',
-        translation: 'Bamba, Bamba! Sing it out across the entire living room!'
-      },
-      {
-        time: 35, part: 'A', targetHz: 440,
-        text: 'Yo no soy marinero, soy capitán, soy capitán, soy capitán',
-        phonetic: 'Yoh noh soy mah-ree-neh-roh, soy kah-pee-tahn, soy kah-pee-tahn',
-        translation: 'I am not a sailor, I am the captain of the stage!'
-      },
-      {
-        time: 45, part: 'ALL', targetHz: 523,
-        text: '¡Para bailar La Bamba — arriba y arriba otra vez!',
-        phonetic: 'Pah-rah bye-lahr Lah Bahm-bah — ah-ree-bah ee ah-ree-bah oh-trah behs!',
-        translation: 'To dance La Bamba — take it higher one more time!'
-      }
-    ]
-  },
-  {
-    id: 'take-me-home-country-roads',
-    title: 'Take Me Home, Country Roads',
-    artist: 'John Denver',
-    genre: 'Acoustic Singalong',
-    bpm: 82,
-    beatStyle: 'Lo-Fi',
-    durationSec: 60,
-    duetFriendly: true,
-    bilingual: false,
-    difficulty: 'Easy',
-    lines: [
-      { time: 2, part: 'A', targetHz: 330, text: 'Almost heaven, living room glow on a starry night' },
-      { time: 9, part: 'B', targetHz: 370, text: 'Warm golden harmonies shining down so soft and bright' },
-      { time: 17, part: 'A', targetHz: 415, text: 'Life is golden there, louder than the radio breeze' },
-      { time: 25, part: 'ALL', targetHz: 494, text: 'Country roads, take me home — to the stage where we belong!' },
-      { time: 34, part: 'ALL', targetHz: 554, text: 'West Virginia, mountain mama — everybody sing along!' },
-      { time: 43, part: 'ALL', targetHz: 494, text: 'All my memories gather round the chorus tonight' },
-      { time: 51, part: 'ALL', targetHz: 440, text: 'Take me home, country roads, shining golden and bright!' }
-    ]
-  },
-  {
-    id: 'september',
-    title: 'September',
-    artist: 'Earth, Wind & Fire',
-    genre: 'Funk Disco Party',
-    bpm: 126,
-    beatStyle: 'Pop',
-    durationSec: 58,
-    duetFriendly: true,
-    bilingual: false,
-    difficulty: 'Party Starter',
-    lines: [
-      { time: 2, part: 'A', targetHz: 370, text: 'Do you remember the twenty-first night of September?' },
-      { time: 9, part: 'B', targetHz: 415, text: 'Dancing in the golden spotlight while we chased the clouds away' },
-      { time: 16, part: 'A', targetHz: 440, text: 'Our voices were ringing in the key that our souls were singing' },
-      { time: 24, part: 'ALL', targetHz: 523, text: 'Ba-de-ya! Say do you remember! Ba-de-ya! Dancing tonight!' },
-      { time: 32, part: 'ALL', targetHz: 587, text: 'Ba-de-ya! Never was a cloudy day in this karaoke room!' },
-      { time: 41, part: 'B', targetHz: 494, text: 'Bell was ringing, crowd was clapping on the tambourine' },
-      { time: 49, part: 'ALL', targetHz: 587, text: 'Ba-de-ya! Golden living room groove — September forever!' }
-    ]
-  }
-];
-
-/**
- * Sanitize user-supplied text: strip HTML tags, control chars, cap length,
- * and mask profanity with asterisks.
- */
-function sanitizeText(input, maxLen = 160) {
-  if (input === null || input === undefined) return '';
-  let text = String(input)
-    .replace(/<[^>]*>/g, '')
-    .replace(/[\u0000-\u001F\u007F]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  if (text.length > maxLen) {
-    text = text.slice(0, maxLen).trim();
-  }
-
-  for (const bad of PROFANITY_LIST) {
-    const regex = new RegExp(`\\b${bad}\\b`, 'gi');
-    text = text.replace(regex, (m) => m[0] + '*'.repeat(Math.max(2, m.length - 1)));
-  }
-
-  return text;
-}
-
-/**
- * Parse standard .lrc timed lyrics text into structured metadata and timed lines.
- * Supports [ti:...], [ar:...], [mm:ss.xx] or [mm:ss], and optional [A]/[B]/[ALL] duet markers.
- */
-function parseLrc(lrcText) {
-  const result = {
-    title: '',
-    artist: '',
-    lines: []
-  };
-  if (!lrcText || typeof lrcText !== 'string') return result;
-
-  const rawLines = lrcText.slice(0, MAX_LRC_BYTES).split(/\r?\n/).slice(0, MAX_LRC_LINES);
-  const timeTagRegex = /\[(\d{1,3}):(\d{2})(?:\.(\d{1,3}))?\]/g;
-  const metaRegex = /^\[(ti|ar|al|by):([^\]]*)\]$/i;
-
-  for (const raw of rawLines) {
-    if (result.lines.length >= MAX_LRC_LINES) break;
-    const trimmed = raw.trim();
-    if (!trimmed) continue;
-
-    const metaMatch = trimmed.match(metaRegex);
-    if (metaMatch) {
-      const key = metaMatch[1].toLowerCase();
-      const val = sanitizeText(metaMatch[2], 120);
-      if (key === 'ti') result.title = val;
-      if (key === 'ar') result.artist = val;
-      continue;
-    }
-
-    const timestamps = [];
-    let match;
-    timeTagRegex.lastIndex = 0;
-    while ((match = timeTagRegex.exec(trimmed)) !== null && timestamps.length < 8) {
-      const mins = parseInt(match[1], 10);
-      const secs = parseInt(match[2], 10);
-      const fracRaw = match[3] || '0';
-      const frac = fracRaw.length === 3
-        ? parseInt(fracRaw, 10) / 1000
-        : fracRaw.length === 2
-          ? parseInt(fracRaw, 10) / 100
-          : parseInt(fracRaw, 10) / 10;
-      timestamps.push(Number((mins * 60 + secs + frac).toFixed(2)));
-    }
-
-    if (timestamps.length === 0) continue;
-
-    let lyricBody = trimmed.replace(timeTagRegex, '').trim();
-    let part = 'ALL';
-    const partMatch = lyricBody.match(/^\[(A|B|ALL)\]\s*/i);
-    if (partMatch) {
-      part = partMatch[1].toUpperCase();
-      lyricBody = lyricBody.slice(partMatch[0].length).trim();
-    }
-
-    // Parse optional Enhanced LRC inline word timestamps: <mm:ss.xx>word
-    const wordTagRegex = /<(\d{1,3}):(\d{2})(?:\.(\d{1,3}))?>/g;
-    let words = null;
-    if (wordTagRegex.test(lyricBody)) {
-      wordTagRegex.lastIndex = 0;
-      words = [];
-      const matches = [];
-      let wm;
-      while ((wm = wordTagRegex.exec(lyricBody)) !== null && matches.length < MAX_LRC_WORDS_PER_LINE) {
-        const mins = parseInt(wm[1], 10);
-        const secs = parseInt(wm[2], 10);
-        const fracRaw = wm[3] || '0';
-        const frac = fracRaw.length === 3
-          ? parseInt(fracRaw, 10) / 1000
-          : fracRaw.length === 2
-            ? parseInt(fracRaw, 10) / 100
-            : parseInt(fracRaw, 10) / 10;
-        matches.push({
-          time: Number((mins * 60 + secs + frac).toFixed(2)),
-          index: wm.index,
-          end: wm.index + wm[0].length
-        });
-      }
-      for (let i = 0; i < matches.length; i++) {
-        const start = matches[i].end;
-        const end = i + 1 < matches.length ? matches[i + 1].index : lyricBody.length;
-        const wText = sanitizeText(lyricBody.slice(start, end), 80);
-        if (wText) words.push({ time: matches[i].time, text: wText });
-      }
-      lyricBody = lyricBody.replace(wordTagRegex, ' ');
-    }
-
-    const cleanLyric = sanitizeText(lyricBody, 220);
-    if (!cleanLyric) continue;
-
-    for (const t of timestamps) {
-      if (result.lines.length >= MAX_LRC_LINES) break;
-      const lineObj = {
-        time: t,
-        part,
-        targetHz: 392 + ((Math.round(t) * 37) % 180),
-        text: cleanLyric
-      };
-      if (words && words.length > 0) lineObj.words = words;
-      result.lines.push(lineObj);
-    }
-  }
-
-  result.lines.sort((a, b) => a.time - b.time);
-  return result;
-}
-
-/**
- * Fair round-robin queue sorter: groups queued entries by singer (guestId or singerName)
- * preserving first-appearance turn order and interleaving rounds so no single singer
- * monopolizes consecutive stage slots.
- */
-function buildRoundRobinQueue(queue) {
-  if (!Array.isArray(queue) || queue.length <= 1) {
-    return Array.isArray(queue) ? [...queue] : [];
-  }
-
-  const buckets = new Map();
-  const singerOrder = [];
-
-  for (const item of queue) {
-    const key = (item.guestId || item.singerName || 'anonymous').toLowerCase();
-    if (!buckets.has(key)) {
-      buckets.set(key, []);
-      singerOrder.push(key);
-    }
-    buckets.get(key).push(item);
-  }
-
-  const sorted = [];
-  let remaining = true;
-  while (remaining) {
-    remaining = false;
-    for (const key of singerOrder) {
-      const list = buckets.get(key);
-      if (list && list.length > 0) {
-        sorted.push(list.shift());
-        if (list.length > 0) remaining = true;
-      }
-    }
-  }
-
-  return sorted;
-}
-
-function generateRoomCode(existingCodes) {
-  const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-  for (let attempt = 0; attempt < 200; attempt++) {
-    let code = '';
-    for (let i = 0; i < 4; i++) {
-      code += letters[Math.floor(Math.random() * letters.length)];
-    }
-    if (!existingCodes.has(code)) return code;
-  }
-  return 'GOLD';
-}
-
-function generateMcLine(style, entry) {
-  const singer = entry.singerName || 'The Headliner';
-  const title = entry.title || 'that track';
-  const parsedScore = Number(entry.score);
-  const score = Number.isFinite(parsedScore) ? parsedScore : null;
-  const scoreText = score === null ? 'unscored' : `${score}`;
-  const hype = Number(entry.hype || 0);
-
-  if (style === 'roast') {
-    if (score !== null && score >= 90) {
-      return `${singer} actually nailed "${title}" (${score} pts) — who swapped their mic for studio autotune?!`;
-    }
-    if (score !== null && score >= 75) {
-      return `${singer} survived "${title}" with ${score} pts — the neighbors only called twice!`;
-    }
-    return score === null
-      ? `${singer} brought the room to life with "${title}" — crowd energy only, no score recorded.`
-      : `${singer} turned "${title}" into experimental jazz (${score} pts). Bold artistic choices were made!`;
-  }
-
-  if (style === 'hype') {
-    return hype >= 90
-      ? `ABSOLUTE ARENA MELTDOWN! ${singer} tore the roof off "${title}" at ${hype}% hype — ENCORE TIME!`
-      : `MAKE SOME NOISE FOR ${singer.toUpperCase()}! ${scoreText} on "${title}" and the crowd is ELECTRIC!`;
-  }
-
-  // Default: 'toast'
-  if (score !== null && score >= 90) {
-    return `Raise a glass to ${singer}! Pure gold performance on "${title}" with a towering ${score} points!`;
-  }
-  return score === null
-    ? `Cheers to ${singer} for bringing heart and living-room magic to "${title}" (${hype}% crowd hype)!`
-    : `Cheers to ${singer} for bringing heart and living-room magic to "${title}" (${score} pts, ${hype}% hype)!`;
-}
-
-function computeSuperlatives(room) {
-  const history = room.history || [];
-  const guests = Object.values(room.guests || {});
-  const superlatives = [];
-
-  if (history.length > 0) {
-    const scoredHistory = history.filter((entry) => typeof entry.pitchAccuracy === 'number' && Number.isFinite(entry.pitchAccuracy));
-    const bestPitch = [...scoredHistory].sort((a, b) => b.pitchAccuracy - a.pitchAccuracy)[0];
-    if (bestPitch) {
-      superlatives.push({
-        award: 'Pitch Perfectionist',
-        winner: bestPitch.singerName,
-        detail: `${bestPitch.pitchAccuracy || 0}% pitch accuracy on "${bestPitch.title}"`
-      });
-    }
-
-    const bestHype = [...history].sort((a, b) => (b.hype || 0) - (a.hype || 0))[0];
-    if (bestHype) {
-      superlatives.push({
-        award: 'Crowd Ignition Award',
-        winner: bestHype.singerName,
-        detail: `${bestHype.hype || 0}% peak room hype during "${bestHype.title}"`
-      });
-    }
-
-    const songCounts = {};
-    for (const h of history) {
-      songCounts[h.singerName] = (songCounts[h.singerName] || 0) + 1;
-    }
-    const topIronLungs = Object.entries(songCounts).sort((a, b) => b[1] - a[1])[0];
-    if (topIronLungs) {
-      superlatives.push({
-        award: 'Iron Lungs MVP',
-        winner: topIronLungs[0],
-        detail: `Headlined ${topIronLungs[1]} song${topIronLungs[1] === 1 ? '' : 's'} on stage`
-      });
-    }
-  }
-
-  if (guests.length > 0) {
-    const topSaboteur = [...guests].sort((a, b) => (b.sabotagesUsed || 0) - (a.sabotagesUsed || 0))[0];
-    if (topSaboteur && (topSaboteur.sabotagesUsed || 0) > 0) {
-      superlatives.push({
-        award: 'Chaos Architect',
-        winner: topSaboteur.name,
-        detail: `Dropped ${topSaboteur.sabotagesUsed} sabotage card${topSaboteur.sabotagesUsed === 1 ? '' : 's'}`
-      });
-    }
-
-    const topPoints = [...guests].sort((a, b) => (b.points || 0) - (a.points || 0))[0];
-    if (topPoints) {
-      superlatives.push({
-        award: 'Party Points Mogul',
-        winner: topPoints.name,
-        detail: `Banked ${topPoints.points || 0} Party Points`
-      });
-    }
-  }
-
-  return superlatives;
 }
 
 function getLanIp() {
@@ -1879,7 +725,7 @@ function createServerInstance(options = {}) {
         persistRooms();
       }
       for (const code of state.rooms.keys()) {
-        broadcastRoomState(code);
+        broadcastRoomState(code, { includeLibrary: true });
       }
       return matched;
     }
@@ -2141,7 +987,7 @@ function createServerInstance(options = {}) {
     }
     rescanLibrary();
     for (const code of state.rooms.keys()) {
-      broadcastRoomState(code);
+      broadcastRoomState(code, { includeLibrary: true });
     }
     res.json({
       source: 'host-local',
@@ -2243,6 +1089,39 @@ function createServerInstance(options = {}) {
       res.end(cdgBuf);
     } catch (err) {
       res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Serve extracted embedded or sidecar album cover art for local library tracks
+  app.get('/cover/:id', (req, res) => {
+    const entry = localLibrary.byId.get(req.params.id);
+    if (!entry || (!entry.embeddedCover && !entry.coverPath)) {
+      return res.status(404).json({ error: 'Cover art not found' });
+    }
+    try {
+      if (entry.embeddedCover && Buffer.isBuffer(entry.embeddedCover.data)) {
+        res.writeHead(200, {
+          'Content-Type': entry.embeddedCover.mimeType,
+          'Content-Length': entry.embeddedCover.data.length,
+          'X-Content-Type-Options': 'nosniff',
+          'Cache-Control': 'public, max-age=3600'
+        });
+        return res.end(entry.embeddedCover.data);
+      }
+      const safeCoverPath = resolveSafeLibraryPath(entry.coverPath);
+      if (!safeCoverPath || !entry.coverMimeType) {
+        return res.status(404).json({ error: 'Cover art not found' });
+      }
+      const imgBuf = fs.readFileSync(safeCoverPath);
+      res.writeHead(200, {
+        'Content-Type': entry.coverMimeType,
+        'Content-Length': imgBuf.length,
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'public, max-age=3600'
+      });
+      res.end(imgBuf);
+    } catch {
+      res.status(404).json({ error: 'Cover art unavailable' });
     }
   });
 
@@ -2659,16 +1538,36 @@ function createServerInstance(options = {}) {
     }
   }
 
-  function broadcastRoomState(code) {
+  function sendFullRoomState(ws, code) {
     const room = state.rooms.get(code);
     if (!room) return;
     normalizePlaybackState(room);
-    broadcastRoom(code, {
+    sendJson(ws, {
       type: 'ROOM_STATE',
       room: publicRoomState(room),
       catalog: CATALOG,
       library: getPublicLibraryTracks()
     });
+  }
+
+  function broadcastRoomState(code, options = {}) {
+    const room = state.rooms.get(code);
+    if (!room) return;
+    normalizePlaybackState(room);
+    const payload = {
+      type: 'ROOM_STATE',
+      room: publicRoomState(room)
+    };
+    if (options.includeCatalog) payload.catalog = CATALOG;
+    if (options.includeLibrary) payload.library = getPublicLibraryTracks();
+    const set = roomSockets.get(code);
+    if (!set) return;
+    const data = JSON.stringify(payload);
+    for (const client of set) {
+      if (client !== options.excludeSocket && client.readyState === 1) {
+        client.send(data);
+      }
+    }
   }
 
   function getOrCreateProfile(guestId, displayName = 'Guest') {
@@ -2885,7 +1784,8 @@ function createServerInstance(options = {}) {
         ws._session = sessions.verify(ws._sessionToken);
         addSocketToRoom(code, ws);
         sendJson(ws, { type: 'SESSION', token: ws._sessionToken, role: 'host', roomCode: code });
-        broadcastRoomState(code);
+        sendFullRoomState(ws, code);
+        broadcastRoomState(code, { excludeSocket: ws });
         sendJson(ws, privateGiftState(state.rooms.get(code)));
         return;
       }
@@ -2948,7 +1848,8 @@ function createServerInstance(options = {}) {
 
         sendJson(ws, { type: 'SESSION', token: ws._sessionToken, role: 'guest', roomCode: code, guestId });
         sendJson(ws, { type: 'PROFILE_DATA', profile });
-        broadcastRoomState(code);
+        sendFullRoomState(ws, code);
+        broadcastRoomState(code, { excludeSocket: ws });
         return;
       }
 

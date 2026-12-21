@@ -141,6 +141,9 @@
       this.instrumentalPitchNode = null;
       this.pitchShiftUnavailable = false;
       this.pitchShiftGrainSize = 1024;
+      this.pitchWorkletLoaded = false;
+      this.pitchWorkletLoading = null;
+      this.pitchShiftEngine = 'none';
       this.stemSyncTimer = null;
       this.stemSyncToleranceSec = 0.06;
 
@@ -206,7 +209,26 @@
       this._freqBuf = new Uint8Array(this.masterAnalyser.frequencyBinCount);
 
       this._setupFxNodes();
+      this._preloadPitchWorklet();
       return this.ctx;
+    }
+
+    _preloadPitchWorklet() {
+      if (this.pitchWorkletLoaded || this.pitchWorkletLoading) return this.pitchWorkletLoading;
+      if (!this.ctx?.audioWorklet || typeof this.ctx.audioWorklet.addModule !== 'function' || typeof global.AudioWorkletNode !== 'function') {
+        return null;
+      }
+      this.pitchWorkletLoading = this.ctx.audioWorklet.addModule('/js/pitch-shift-worklet.js')
+        .then(() => {
+          this.pitchWorkletLoaded = true;
+          if (this._pitchShiftRequired() && this.pitchShiftEngine !== 'worklet') {
+            this._rebuildPitchShiftRouting();
+          }
+        })
+        .catch(() => {
+          this.pitchWorkletLoaded = false;
+        });
+      return this.pitchWorkletLoading;
     }
 
     getFrequencyData() {
@@ -579,11 +601,48 @@
     }
 
     _canPitchShift() {
-      return Boolean(this.ctx && typeof this.ctx.createScriptProcessor === 'function');
+      return Boolean(
+        this.ctx && (
+          (this.pitchWorkletLoaded && typeof global.AudioWorkletNode === 'function')
+          || typeof this.ctx.createScriptProcessor === 'function'
+        )
+      );
+    }
+
+    _currentPitchRatio() {
+      return Math.pow(2, (this.keySemitones + this.sabotagePitchShift) / 12);
+    }
+
+    _updateWorkletPitchParams() {
+      const ratio = this._currentPitchRatio();
+      const now = this.ctx ? this.ctx.currentTime : 0;
+      [this.backingPitchNode, this.vocalsPitchNode, this.instrumentalPitchNode].forEach((node) => {
+        const param = node?.parameters?.get?.('pitchRatio');
+        if (param) param.setTargetAtTime(ratio, now, 0.02);
+      });
     }
 
     _createPitchShiftNode(sourceNode, destination) {
       if (!this._canPitchShift()) return null;
+      if (this.pitchWorkletLoaded && typeof global.AudioWorkletNode === 'function') {
+        try {
+          const workletNode = new global.AudioWorkletNode(this.ctx, 'sundayroom-pitch-shifter', {
+            numberOfInputs: 1,
+            numberOfOutputs: 1,
+            outputChannelCount: [2],
+            processorOptions: { grainSize: this.pitchShiftGrainSize }
+          });
+          const param = workletNode.parameters?.get?.('pitchRatio');
+          if (param) param.setValueAtTime(this._currentPitchRatio(), this.ctx.currentTime);
+          sourceNode.connect(workletNode);
+          workletNode.connect(destination);
+          this.pitchShiftEngine = 'worklet';
+          return workletNode;
+        } catch {
+          // Fall through to ScriptProcessor fallback when worklet instantiation fails
+        }
+      }
+      if (typeof this.ctx.createScriptProcessor !== 'function') return null;
       const grainSize = this.pitchShiftGrainSize;
       const hopSize = Math.floor(grainSize / 2);
       const ringSize = grainSize * 4;
@@ -601,7 +660,7 @@
       processor.onaudioprocess = (event) => {
         const input = event.inputBuffer;
         const output = event.outputBuffer;
-        const ratio = Math.pow(2, (this.keySemitones + this.sabotagePitchShift) / 12);
+        const ratio = this._currentPitchRatio();
         for (let channel = 0; channel < output.numberOfChannels; channel++) {
           const outputData = output.getChannelData(channel);
           const inputData = input.numberOfChannels
@@ -641,6 +700,7 @@
       };
       sourceNode.connect(processor);
       processor.connect(destination);
+      this.pitchShiftEngine = 'script-processor';
       return processor;
     }
 
@@ -650,7 +710,12 @@
         { source: this.vocalsNode, destination: this.vocalsStemGain, node: 'vocalsPitchNode' },
         { source: this.instrumentalNode, destination: this.instrumentalStemGain, node: 'instrumentalPitchNode' }
       ];
+      if (this._pitchShiftRequired() && this.pitchShiftEngine === 'worklet' && routes.every((r) => !r.source || this[r.node]?.parameters?.get?.('pitchRatio'))) {
+        this._updateWorkletPitchParams();
+        return;
+      }
       this.pitchShiftUnavailable = false;
+      if (!this._pitchShiftRequired()) this.pitchShiftEngine = 'none';
       for (const route of routes) {
         if (!route.source || !route.destination) continue;
         try { route.source.disconnect(); } catch {}

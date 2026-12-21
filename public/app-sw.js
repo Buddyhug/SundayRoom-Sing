@@ -10,6 +10,7 @@ const CACHE_URLS = [
   '/css/stage.css',
   '/css/sing.css',
   '/js/audio-engine.js',
+  '/js/pitch-shift-worklet.js',
   '/js/cdg-player.js',
   '/js/encore.js',
   '/js/guest-link.js',
