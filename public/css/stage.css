@@ -95,6 +95,16 @@
   --gold-ring: rgba(52, 211, 153, 0.35);
   --coral: #f5b841;
 }
+[data-vibe="colombia"] {
+  --amber-glow: rgba(252, 209, 22, 0.22);
+  --secondary-glow: rgba(0, 56, 147, 0.16);
+  --gold: #fcd116;
+  --gold-bright: #ffe566;
+  --gold-dim: rgba(252, 209, 22, 0.16);
+  --gold-ring: rgba(252, 209, 22, 0.4);
+  --coral: #ce1126;
+  --teal: #38bdf8;
+}
 
 *, *::before, *::after {
   box-sizing: border-box;

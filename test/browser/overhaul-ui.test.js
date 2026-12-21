@@ -98,3 +98,67 @@ test('Host Stage preserves live audio across ROOM_STATE updates, toggles Concert
     await browser.close();
   }
 });
+
+test('Synced Theme Switcher (Noche Colombiana & Christmas Cozy) and Encore Pitch Highway work across Host Stage and Guest Remote', { timeout: 60000 }, async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'sundayroom-theme-encore-'));
+  const songsDir = path.join(root, 'songs');
+  await fs.mkdir(songsDir, { recursive: true });
+  const instance = createServerInstance({ dataDir: path.join(root, 'data'), songsDir, guestOrigin: '' });
+  t.after(async () => {
+    await instance.close();
+    await fs.rm(root, { recursive: true, force: true });
+  });
+  await new Promise((resolve) => instance.server.listen(0, '127.0.0.1', resolve));
+  const origin = `http://127.0.0.1:${instance.server.address().port}`;
+  const browser = await chromium.launch({
+    executablePath: process.env.SUNDAYROOM_TEST_CHROMIUM || undefined,
+    args: ['--no-proxy-server']
+  });
+
+  try {
+    const host = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const guest = await browser.newPage({ viewport: { width: 320, height: 740 }, isMobile: true, hasTouch: true });
+    const errors = [];
+    for (const page of [host, guest]) {
+      page.setDefaultTimeout(8000);
+      page.on('pageerror', (err) => errors.push(err.message));
+    }
+
+    await host.goto(`${origin}/sing.html?mode=host`, { waitUntil: 'domcontentloaded' });
+    const room = new URL(await host.getByRole('link', { name: 'open the guest link' }).getAttribute('href')).searchParams.get('room');
+    await guest.goto(`${origin}/sing.html?mode=guest&room=${room}`, { waitUntil: 'domcontentloaded' });
+    await guest.getByText(`Guest remote · Room ${room}`, { exact: true }).waitFor();
+
+    // 1. Switch theme to Noche Colombiana and verify sync to both Host Stage and Guest Remote
+    await host.locator('#stageThemeSelect').selectOption('colombia');
+    await host.waitForFunction(() => document.documentElement.getAttribute('data-vibe') === 'colombia');
+    await guest.waitForFunction(() => document.documentElement.getAttribute('data-vibe') === 'colombia');
+    await guest.locator('.guest-theme', { hasText: 'Noche Colombiana' }).waitFor();
+
+    // 2. Queue a demo track (with real targetHz melody bars), enable Encore Pitch Highway + Expert + Tap mode
+    await host.getByRole('button', { name: 'Queue demo lyric' }).first().click();
+    await host.getByRole('button', { name: 'Start demo lyric clock' }).click();
+    await host.locator('[data-action="toggle-encore"]').click();
+    await host.locator('#singEncoreLane').waitFor({ state: 'visible' });
+    await host.locator('[data-encore-difficulty]').selectOption('Expert');
+    await host.locator('[data-encore-tap]').check();
+    await guest.getByText('Encore is on · Expert · tap mode', { exact: true }).waitFor();
+
+    // 3. Score a note via tap-to-play and verify score + streak increment
+    await host.locator('[data-action="encore-tap"]').click();
+    await host.waitForFunction(() => Number((document.querySelector('[data-encore-score]')?.textContent || '0').replace(/,/g, '')) > 0);
+    await host.waitForFunction(() => (document.querySelector('[data-encore-streak]')?.textContent || '').includes('1 STREAK'));
+
+    // 4. Enable Christmas Cozy mode: theme switches to christmas and Encore Pitch Highway hides respectfully
+    await host.getByRole('button', { name: 'Christmas Cozy: Off' }).click();
+    await host.waitForFunction(() => document.documentElement.getAttribute('data-vibe') === 'christmas');
+    await guest.waitForFunction(() => document.documentElement.getAttribute('data-vibe') === 'christmas');
+    await host.locator('#singEncoreLane').waitFor({ state: 'detached' });
+
+    assert.equal(await guest.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+

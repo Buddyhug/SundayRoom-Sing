@@ -62,11 +62,24 @@
     preflight: { outputTested: false, giftPreviewed: false },
     concertMode: false,
     crowdDedication: '',
-    giftDraft: { songId: '', mode: 'single', partnerName: '', dedication: '' }
+    giftDraft: { songId: '', mode: 'single', partnerName: '', dedication: '' },
+    encore: {
+      queueId: '',
+      session: { score: 0, streak: 0, maxStreak: 0, samples: 0, hits: 0, lastPoints: 0, multiplier: 1, difficulty: 'Normal' },
+      lastSampleAt: 0,
+      trail: [],
+      currentHz: 0,
+      feedbackText: '',
+      feedbackKind: '',
+      feedbackUntil: 0,
+      tapActiveUntil: 0,
+      hitLines: new Set()
+    }
   };
 
   const screen = document.getElementById('screen');
   const connectionBadge = document.getElementById('connectionBadge');
+  const stageThemeSelect = document.getElementById('stageThemeSelect');
   const concertToggleBtn = document.getElementById('btnConcertToggle');
   const toast = document.getElementById('toast');
   const recoveryPanel = document.getElementById('connection-recovery');
@@ -95,6 +108,49 @@
   let guestSearchDebounce = null;
   let stageClockRaf = 0;
   const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+
+  function applyRoomTheme(vibe = 'gold') {
+    const normalized = String(vibe || 'gold').trim().toLowerCase() || 'gold';
+    document.documentElement.setAttribute('data-vibe', normalized);
+    if (stageThemeSelect && Array.from(stageThemeSelect.options).some((opt) => opt.value === normalized)) {
+      stageThemeSelect.value = normalized;
+    }
+  }
+
+  function resetEncoreSession(queueId = '') {
+    const difficulty = state.room?.settings?.encore?.difficulty || 'Normal';
+    state.encore = {
+      queueId,
+      session: { score: 0, streak: 0, maxStreak: 0, samples: 0, hits: 0, lastPoints: 0, multiplier: 1, difficulty },
+      lastSampleAt: 0,
+      trail: [],
+      currentHz: 0,
+      feedbackText: '',
+      feedbackKind: '',
+      feedbackUntil: 0,
+      tapActiveUntil: 0,
+      hitLines: new Set()
+    };
+  }
+
+  if (stageThemeSelect) {
+    stageThemeSelect.classList.toggle('hidden', state.mode !== 'host');
+    stageThemeSelect.addEventListener('change', () => {
+      if (state.mode !== 'host') return;
+      const nextVibe = stageThemeSelect.value || 'gold';
+      applyRoomTheme(nextVibe);
+      send({ type: 'SET_VIBE', vibe: nextVibe });
+      const labels = {
+        gold: 'Velvet Concert',
+        christmas: 'Christmas Cozy',
+        colombia: 'Noche Colombiana',
+        club: 'Midnight Club',
+        retro: '80s Synthwave',
+        'emerald-vip': 'Emerald VIP'
+      };
+      showToast(`Stage theme switched to ${labels[nextVibe] || nextVibe}.`);
+    });
+  }
 
   if (concertToggleBtn) {
     concertToggleBtn.classList.toggle('hidden', state.mode !== 'host');
@@ -312,6 +368,8 @@
         }
         state.room = message.room;
         document.documentElement.setAttribute('data-light-cue', state.room?.settings?.lightCue || 'off');
+        applyRoomTheme(state.room?.vibe || 'gold');
+        state.encore.session.difficulty = state.room?.settings?.encore?.difficulty || 'Normal';
         state.guestJoinError = '';
         if (state.mode === 'guest') setStatus('Connected', 'online');
         state.catalog = Array.isArray(message.catalog) ? message.catalog : state.catalog;
@@ -324,6 +382,7 @@
           && Boolean(nextQueueId);
         if (previousQueueId !== nextQueueId) {
           resetStageMedia();
+          resetEncoreSession(nextQueueId);
           state.playback = { startedAt: 0, mediaId: '', queueId: '', demo: false, autoStart: false, lastSyncAt: 0, mediaError: '' };
         }
         if (state.room?.code) {
@@ -793,12 +852,90 @@
     return `<details class="advanced-stage-tools"><summary>Advanced timing &amp; output</summary><div class="sync-controls"><label class="field-label">Output path<select data-stage-output-profile><option value="direct" ${!networkPath ? 'selected' : ''}>Direct / wired / HDMI</option><option value="network" ${networkPath ? 'selected' : ''}>Sonos / network speaker</option></select></label><label class="field-label">Lyric offset <span class="range-value" data-stage-offset-value>${state.stageOffsetMs >= 0 ? '+' : ''}${state.stageOffsetMs}ms</span><input data-stage-offset type="range" min="-1500" max="1500" step="50" value="${state.stageOffsetMs}" /></label><label class="field-label">Playback speed <span class="range-value" data-stage-tempo-value>${state.stageTempo.toFixed(2)}×</span><input data-stage-tempo type="range" min="0.75" max="1.25" step="0.05" value="${state.stageTempo}" /></label><div class="sync-test-row"><button class="ghost-button" data-action="sync-test" type="button">Play 4-beat sync test</button><span class="small-note" data-sync-test-status>Listen on the actual output, then tune the offset manually.</span></div><div class="small-note">Positive values delay lyrics relative to the room clock. Network speaker buffering is variable, so use the 4-beat test and tune this manually. Keep live mic monitoring local or off on Sonos.</div><div class="small-note">Playback speed preserves pitch for authorized local audio. The saved Host Stage key uses a browser granular pitch stage for compatible audio and stems; video and Guest Remote playback are unchanged.</div></div></details>`;
   }
 
+  function isEncoreActiveOnStage() {
+    return state.mode === 'host'
+      && state.room?.settings?.encore?.enabled === true
+      && state.room?.settings?.cozyMode !== true;
+  }
+
+  function hostGiftStageBanner() {
+    if (state.mode !== 'host' || !state.gift?.revealed) return '';
+    const avatar = escapeHtml(state.gift.honoreeAvatar || '🎁');
+    const name = state.gift.honoreeName ? `, ${escapeHtml(state.gift.honoreeName)}` : '';
+    const note = state.gift.welcome || 'Tonight is your stage · Christmas Gift Night';
+    return `<div class="stage-gift-banner" data-stage-gift-banner role="note"><strong>${avatar} Tonight is your stage${name}!</strong><span>${escapeHtml(note)}</span></div>`;
+  }
+
+  function encoreStageMarkup(current) {
+    if (!isEncoreActiveOnStage() || !current) return '';
+    const encore = state.room?.settings?.encore || {};
+    const difficulty = escapeHtml(encore.difficulty || 'Normal');
+    const tapMode = encore.tapMode === true;
+    const micReady = state.soundcheck.active || Boolean(state.remoteMic && Date.now() - Number(state.remoteMic.receivedAt || 0) < 2500);
+    const inputLabel = tapMode ? 'Tap Mode' : (micReady ? 'Mic Live' : 'Mic or Tap off');
+    const session = state.encore.session;
+    const tapButton = tapMode
+      ? '<button class="gold-button" type="button" data-action="encore-tap" style="padding:5px 12px;font-size:0.76rem;">Tap Note (T)</button>'
+      : '';
+    return `<div class="encore-stage-wrap" data-encore-stage>
+      <div class="encore-hud">
+        <div class="encore-hud-left">
+          <span class="eyebrow">Encore Pitch Highway</span>
+          <span class="pill pill-gold">${difficulty}</span>
+          <span class="pill" data-encore-input-badge>${escapeHtml(inputLabel)}</span>
+          ${tapButton}
+        </div>
+        <span class="encore-feedback-pill" data-encore-feedback aria-live="polite"></span>
+        <div class="encore-score-cluster" aria-label="Encore live score">
+          <strong class="encore-score-value" data-encore-score>${Number(session.score || 0).toLocaleString()}</strong>
+          <span class="encore-mult" data-encore-mult>${Number(session.multiplier || 1)}×</span>
+          <span class="encore-streak" data-encore-streak>${Number(session.streak || 0)} STREAK</span>
+        </div>
+      </div>
+      <canvas id="singEncoreLane" class="encore-highway" width="960" height="168" tabindex="0" role="img" aria-label="Encore scrolling vocal pitch highway"></canvas>
+    </div>`;
+  }
+
+  function hostEncorePanelMarkup() {
+    const cozyMode = state.room?.settings?.cozyMode === true;
+    const encore = state.room?.settings?.encore || { enabled: false, difficulty: 'Normal', tapMode: false };
+    const enabled = encore.enabled === true;
+    const difficulty = encore.difficulty || 'Normal';
+    const tapMode = encore.tapMode === true;
+    const statusPill = cozyMode ? 'Paused in Cozy' : (enabled ? `${difficulty} · On` : 'Off');
+    const micLabel = state.soundcheck.active ? 'Mic listening' : 'Start mic pitch';
+    return `<section class="panel section-gap" id="encoreControlPanel" data-encore-panel>
+      <div class="panel-header">
+        <div><div class="eyebrow">SingStar Pitch Game</div><h2>Encore Pitch Highway</h2></div>
+        <span class="pill ${enabled && !cozyMode ? 'pill-gold' : ''}">${escapeHtml(statusPill)}</span>
+      </div>
+      <p class="small-note">${cozyMode ? 'Christmas Cozy mode keeps scoring paused for supportive play. Turn Cozy off to activate the pitch highway.' : 'Scrolling melody bars, 2× gold bonus notes, and live mic pitch tracking. Scores only record when real mic or tap samples are measured.'}</p>
+      <div class="stage-controls">
+        <button class="${enabled && !cozyMode ? 'gold-button' : 'primary-button'}" type="button" data-action="toggle-encore" ${cozyMode ? 'disabled' : ''}>${enabled ? 'Disable Encore' : 'Enable Encore'}</button>
+        <button class="ghost-button" type="button" data-action="toggle-soundcheck">${micLabel}</button>
+      </div>
+      <div class="encore-controls-grid">
+        <label class="field-label">Difficulty
+          <select data-encore-difficulty aria-label="Encore difficulty" ${cozyMode ? 'disabled' : ''}>
+            <option value="Easy" ${difficulty === 'Easy' ? 'selected' : ''}>Easy</option>
+            <option value="Normal" ${difficulty === 'Normal' ? 'selected' : ''}>Normal</option>
+            <option value="Expert" ${difficulty === 'Expert' ? 'selected' : ''}>Expert</option>
+          </select>
+        </label>
+        <label class="filter-toggle" style="align-self:end;min-height:42px;">
+          <input type="checkbox" data-encore-tap ${tapMode ? 'checked' : ''} ${cozyMode ? 'disabled' : ''} /> Tap-to-play mode
+        </label>
+      </div>
+    </section>`;
+  }
+
   function currentStage() {
     const current = state.room?.nowPlaying;
     const isHostStage = state.mode === 'host';
     const nextUp = state.room?.queue?.[0];
+    const giftBanner = hostGiftStageBanner();
     if (!current) {
-      return `${isHostStage ? '<canvas id="stageVisualizer" class="stage-visualizer" width="900" height="120" aria-hidden="true"></canvas><div id="singReactionLayer" class="stage-reactions" aria-hidden="true"></div>' : ''}<div class="stage-content"><div class="stage-idle"><div class="stage-idle-badge">♪ Stage ready · Local-first karaoke</div><h2 class="stage-title">Every song. Your stage.</h2><p class="stage-artist">Pick a track from your local library or scan the room QR to start the night. One authoritative stage, zero cloud lock-in.</p>${isHostStage ? serverCapabilityMarkup() : ''}</div></div>`;
+      return `${isHostStage ? '<canvas id="stageVisualizer" class="stage-visualizer" width="900" height="120" aria-hidden="true"></canvas><div id="singReactionLayer" class="stage-reactions" aria-hidden="true"></div>' : ''}<div class="stage-content">${giftBanner}<div class="stage-idle"><div class="stage-idle-badge">♪ Stage ready · Local-first karaoke</div><h2 class="stage-title">Every song. Your stage.</h2><p class="stage-artist">Pick a track from your local library or scan the room QR to start the night. One authoritative stage, zero cloud lock-in.</p>${isHostStage ? serverCapabilityMarkup() : ''}</div></div>`;
     }
     const lines = Array.isArray(current.lines) ? current.lines : [];
     const showBilingual = state.room?.settings?.bilingual !== false;
@@ -840,10 +977,11 @@
       : `<div class="stage-controls"><span class="small-note" data-playback-status>${escapeHtml(playbackStatus)}</span><span class="small-note mono" data-playback-time></span></div>`;
     const mediaNote = isHostStage ? 'Guests receive the synchronized room clock.' : 'Audio and media stay on the Host Stage.';
     const dedicationCard = current.dedication ? `<div class="stage-dedication" role="note">“${escapeHtml(current.dedication)}”</div>` : '';
+    const encoreLane = encoreStageMarkup(current);
     const stageLayers = isHostStage
       ? '<canvas id="stageVisualizer" class="stage-visualizer" width="900" height="120" aria-hidden="true"></canvas><div id="singReactionLayer" class="stage-reactions" aria-hidden="true"></div>'
       : '';
-    return `${stageLayers}<div class="stage-content"><div class="stage-top-meta"><div><div class="eyebrow">Now singing${isHostStage ? ` · ${mediaLabel}` : ''}</div><h2 class="stage-title">${escapeHtml(current.title)}</h2><div class="stage-artist">${escapeHtml(current.artist || 'SundayRoom Sing')} · ${escapeHtml(current.singerName || 'Singer')}${performanceMode}</div>${durationNote ? `<div class="stage-media-note">${durationNote}</div>` : ''}</div>${upNextChip}</div>${dedicationCard}<div class="stage-media-slot" data-stage-media-slot>${stageGraphics}${mediaElement}</div><div class="stage-countdown hidden" data-stage-countdown aria-hidden="true"><span data-countdown-label>Get ready</span><span class="countdown-dots"><span class="countdown-dot"></span><span class="countdown-dot"></span><span class="countdown-dot"></span><span class="countdown-dot"></span></span></div><div class="lyrics-viewport" data-lyrics-viewport><div class="lyrics" id="lyrics">${lyricMarkup}</div></div><div class="stage-next-line" data-next-lyric role="status" aria-live="polite">Next: —</div><div class="stage-dock"><div class="progress"><span id="stageProgress"></span></div>${stageControls}<div class="stage-media-note section-gap" style="margin-top:8px;">${mediaNote}</div></div></div>`;
+    return `${stageLayers}<div class="stage-content">${giftBanner}<div class="stage-top-meta"><div><div class="eyebrow">Now singing${isHostStage ? ` · ${mediaLabel}` : ''}</div><h2 class="stage-title">${escapeHtml(current.title)}</h2><div class="stage-artist">${escapeHtml(current.artist || 'SundayRoom Sing')} · ${escapeHtml(current.singerName || 'Singer')}${performanceMode}</div>${durationNote ? `<div class="stage-media-note">${durationNote}</div>` : ''}</div>${upNextChip}</div>${dedicationCard}<div class="stage-media-slot" data-stage-media-slot>${stageGraphics}${mediaElement}</div>${encoreLane}<div class="stage-countdown hidden" data-stage-countdown aria-hidden="true"><span data-countdown-label>Get ready</span><span class="countdown-dots"><span class="countdown-dot"></span><span class="countdown-dot"></span><span class="countdown-dot"></span><span class="countdown-dot"></span></span></div><div class="lyrics-viewport" data-lyrics-viewport><div class="lyrics" id="lyrics">${lyricMarkup}</div></div><div class="stage-next-line" data-next-lyric role="status" aria-live="polite">Next: —</div><div class="stage-dock"><div class="progress"><span id="stageProgress"></span></div>${stageControls}<div class="stage-media-note section-gap" style="margin-top:8px;">${mediaNote}</div></div></div>`;
   }
 
   function wrapupMarkup() {
@@ -988,7 +1126,7 @@
     const pending = state.room?.pendingQueue || [];
     const catalog = state.catalog.length ? state.catalog : [];
     const library = state.library.length ? state.library : [];
-    return `<div class="page"><div class="layout"><div><section class="panel stage">${currentStage()}</section>${wrapupMarkup()}<section class="panel section-gap host-library-panel"><div class="panel-header"><div><div class="eyebrow">Song Library</div><h2>Browse &amp; queue</h2></div><button class="ghost-button" data-action="rescan">Rescan host media</button></div>${songBrowserControls(true)}<div class="small-note section-gap">Setlist mode adds the first eight filtered songs through the host-only playlist action.</div><div class="section-gap">${library.length ? songGrid(library, 'Queue local track') : '<div class="muted-box">No authorized media found in the host songs folder yet. Add a local track, then rescan. Demo lyric fixtures remain available below for protocol testing.</div>'}</div><div class="section-gap"><div class="eyebrow" style="margin-bottom:10px;">Demo catalog</div>${songGrid(browseCatalog(catalog), 'Queue demo lyric')}</div></section></div><aside><section class="panel">${roomCodeCard()}</section><section class="panel section-gap"><div class="panel-header"><div><div class="eyebrow">Room control</div><h2>Up next</h2></div><span class="pill">${state.room?.settings?.approvalRequired ? 'Approval on' : 'Auto-queue'}</span></div>${queue.length ? `<ul class="queue-list">${queue.map((item) => queueItem(item)).join('')}</ul>` : '<div class="queue-empty">The queue is clear.</div>'}<div class="section-gap"><h3>Pending requests</h3>${pending.length ? `<ul class="queue-list section-gap">${pending.map((item) => queueItem(item, true)).join('')}</ul>` : '<div class="queue-empty section-gap">Nothing waiting for approval.</div>'}</div><div class="stage-controls"><button class="ghost-button" data-action="toggle-approval">${state.room?.settings?.approvalRequired ? 'Turn approval off' : 'Require approval'}</button><button class="ghost-button" data-action="toggle-crowd">${state.room?.settings?.crowdEventsEnabled === false ? 'Enable crowd effects' : 'Disable crowd effects'}</button><button class="ghost-button" data-action="toggle-cozy">${state.room?.settings?.cozyMode ? 'Christmas Cozy: On' : 'Christmas Cozy: Off'}</button>${state.room?.nowPlaying ? '<button class="danger-button" data-action="next">Advance stage</button>' : ''}</div></section>${hostGiftMarkup()}${advancedHostToolsMarkup()}<section class="panel section-gap"><div class="panel-header"><div><div class="eyebrow">People</div><h2>In the room</h2></div><span class="pill">${Object.keys(state.room?.guests || {}).length}</span></div>${peopleMarkup()}</section></aside></div></div>`;
+    return `<div class="page"><div class="layout"><div><section class="panel stage">${currentStage()}</section>${wrapupMarkup()}<section class="panel section-gap host-library-panel"><div class="panel-header"><div><div class="eyebrow">Song Library</div><h2>Browse &amp; queue</h2></div><button class="ghost-button" data-action="rescan">Rescan host media</button></div>${songBrowserControls(true)}<div class="small-note section-gap">Setlist mode adds the first eight filtered songs through the host-only playlist action.</div><div class="section-gap">${library.length ? songGrid(library, 'Queue local track') : '<div class="muted-box">No authorized media found in the host songs folder yet. Add a local track, then rescan. Demo lyric fixtures remain available below for protocol testing.</div>'}</div><div class="section-gap"><div class="eyebrow" style="margin-bottom:10px;">Demo catalog</div>${songGrid(browseCatalog(catalog), 'Queue demo lyric')}</div></section></div><aside><section class="panel">${roomCodeCard()}</section><section class="panel section-gap"><div class="panel-header"><div><div class="eyebrow">Room control</div><h2>Up next</h2></div><span class="pill">${state.room?.settings?.approvalRequired ? 'Approval on' : 'Auto-queue'}</span></div>${queue.length ? `<ul class="queue-list">${queue.map((item) => queueItem(item)).join('')}</ul>` : '<div class="queue-empty">The queue is clear.</div>'}<div class="section-gap"><h3>Pending requests</h3>${pending.length ? `<ul class="queue-list section-gap">${pending.map((item) => queueItem(item, true)).join('')}</ul>` : '<div class="queue-empty section-gap">Nothing waiting for approval.</div>'}</div><div class="stage-controls"><button class="ghost-button" data-action="toggle-approval">${state.room?.settings?.approvalRequired ? 'Turn approval off' : 'Require approval'}</button><button class="ghost-button" data-action="toggle-crowd">${state.room?.settings?.crowdEventsEnabled === false ? 'Enable crowd effects' : 'Disable crowd effects'}</button><button class="ghost-button" data-action="toggle-cozy">${state.room?.settings?.cozyMode ? 'Christmas Cozy: On' : 'Christmas Cozy: Off'}</button>${state.room?.nowPlaying ? '<button class="danger-button" data-action="next">Advance stage</button>' : ''}</div></section>${hostEncorePanelMarkup()}${hostGiftMarkup()}${advancedHostToolsMarkup()}<section class="panel section-gap"><div class="panel-header"><div><div class="eyebrow">People</div><h2>In the room</h2></div><span class="pill">${Object.keys(state.room?.guests || {}).length}</span></div>${peopleMarkup()}</section></aside></div></div>`;
   }
 
   function guestJoinView() {
@@ -1111,6 +1249,9 @@
     const guestId = localStorage.getItem(`${storageKey}guest.id`);
     const guestRecord = guestId ? room.guests?.[guestId] : null;
     const sections = [['songs', 'Songs'], ['queue', 'Queue'], ['crowd', 'Crowd'], ['profile', 'Profile']];
+    const themeChip = room.vibe === 'colombia'
+      ? '<span class="guest-theme">🇨🇴 Noche Colombiana</span>'
+      : '';
     return `<div class="page guest-page">
       <header class="guest-room-heading">
         <p class="eyebrow">Guest remote · Room ${escapeHtml(room.code)}</p>
@@ -1118,6 +1259,7 @@
         <div class="guest-room-meta">
           <span>${escapeHtml(profile.avatar || '🎤')} ${escapeHtml(profile.displayName || state.name || 'Singer')}</span>
           ${guestRecord ? `<span>${Number(guestRecord.points || 0)} pts</span>` : ''}
+          ${themeChip}
           ${room.settings?.approvalRequired ? '<span>Host approval required</span>' : ''}
           ${room.settings?.cozyMode ? '<span class="guest-cozy">🎄 Christmas Cozy mode is on · supportive play</span>' : ''}
           ${encore?.enabled ? `<span class="guest-encore">Encore is on · ${escapeHtml(encore.difficulty || 'Normal')}${encore.tapMode ? ' · tap mode' : ''}</span>` : ''}
@@ -1218,6 +1360,7 @@
     document.querySelectorAll('[data-mode]').forEach((button) => {
       button.setAttribute('aria-selected', button.dataset.mode === state.mode ? 'true' : 'false');
     });
+    if (stageThemeSelect) stageThemeSelect.classList.toggle('hidden', state.mode !== 'host');
     if (concertToggleBtn) concertToggleBtn.classList.toggle('hidden', state.mode !== 'host');
 
     screen.innerHTML = state.mode === 'host' ? hostView() : guestView();
@@ -1251,6 +1394,36 @@
       }
     }
     if (state.mode === 'host') {
+      screen.querySelector('[data-encore-difficulty]')?.addEventListener('change', (event) => {
+        const encore = state.room?.settings?.encore || {};
+        send({
+          type: 'SET_ENCORE_SETTINGS',
+          enabled: encore.enabled === true,
+          difficulty: event.currentTarget.value || 'Normal',
+          tapMode: encore.tapMode === true
+        });
+      });
+      screen.querySelector('[data-encore-tap]')?.addEventListener('change', (event) => {
+        const encore = state.room?.settings?.encore || {};
+        send({
+          type: 'SET_ENCORE_SETTINGS',
+          enabled: encore.enabled === true,
+          difficulty: encore.difficulty || 'Normal',
+          tapMode: event.currentTarget.checked === true
+        });
+      });
+      const encoreCanvas = document.getElementById('singEncoreLane');
+      if (encoreCanvas) {
+        encoreCanvas.addEventListener('pointerdown', () => triggerEncoreTap());
+        encoreCanvas.addEventListener('keydown', (event) => {
+          if (event.code === 'Space' || event.key === 'Enter') {
+            event.preventDefault();
+            event.stopPropagation();
+            triggerEncoreTap();
+          }
+        });
+      }
+      updateEncoreHud();
       screen.querySelectorAll('[data-gift-field]').forEach((field) => {
         const key = field.dataset.giftField;
         const draftValue = savedGiftDraft && Object.prototype.hasOwnProperty.call(savedGiftDraft, key) ? savedGiftDraft[key] : undefined;
@@ -2437,6 +2610,22 @@
     if (action === 'toggle-approval') send({ type: 'TOGGLE_APPROVAL', enabled: !state.room?.settings?.approvalRequired });
     if (action === 'toggle-crowd') send({ type: 'TOGGLE_CROWD_EVENTS', enabled: state.room?.settings?.crowdEventsEnabled === false });
     if (action === 'toggle-cozy') send({ type: 'TOGGLE_COZY_MODE', enabled: state.room?.settings?.cozyMode !== true });
+    if (action === 'toggle-encore' && state.mode === 'host') {
+      if (state.room?.settings?.cozyMode) {
+        showToast('Turn Christmas Cozy off first to enable Encore Pitch Highway.');
+        return;
+      }
+      const encore = state.room?.settings?.encore || { enabled: false, difficulty: 'Normal', tapMode: false };
+      send({
+        type: 'SET_ENCORE_SETTINGS',
+        enabled: !encore.enabled,
+        difficulty: encore.difficulty || 'Normal',
+        tapMode: encore.tapMode === true
+      });
+    }
+    if (action === 'encore-tap' && state.mode === 'host') {
+      triggerEncoreTap();
+    }
     if (action === 'rescan') fetch('/api/library/rescan', { method: 'POST', headers: { 'X-SundayRoom-Session': state.token } }).then((response) => { if (!response.ok) throw new Error('rescan failed'); return response.json(); }).then(() => showToast('Host library rescanned.')).catch(() => showToast('Library rescan failed.'));
     if (action === 'copy-link') {
       const link = document.querySelector('[data-guest-join-link]')?.href;
@@ -2563,8 +2752,20 @@
       updateStageClock();
     }
     if (action === 'finish-stage' && state.mode === 'host') {
-      if (!state.room?.nowPlaying) return;
-      if (send({ type: 'SONG_WRAPUP', pitchSamplesTotal: 0, pitchSamplesHit: 0 })) {
+      const current = state.room?.nowPlaying;
+      if (!current) return;
+      const canSendMeasured = !state.room?.settings?.cozyMode
+        && state.encore.queueId === current.queueId
+        && state.encore.session.samples > 0;
+      const wrapupPayload = canSendMeasured
+        ? {
+            type: 'SONG_WRAPUP',
+            pitchSamplesTotal: state.encore.session.samples,
+            pitchSamplesHit: state.encore.session.hits,
+            pitchAccuracy: Math.round((state.encore.session.hits / state.encore.session.samples) * 100)
+          }
+        : { type: 'SONG_WRAPUP', pitchSamplesTotal: 0, pitchSamplesHit: 0 };
+      if (send(wrapupPayload)) {
         window.setTimeout(() => send({ type: 'ADVANCE_SONG' }), 100);
       }
     }
@@ -2572,6 +2773,299 @@
       if (wrapupTimer) clearTimeout(wrapupTimer);
       state.wrapup = null;
       render();
+    }
+  }
+
+  function getEncoreBars(current) {
+    const lines = Array.isArray(current?.lines) ? current.lines : [];
+    const bars = [];
+    for (let index = 0; index < lines.length; index += 1) {
+      const line = lines[index];
+      const targetHz = Number(line?.targetHz || 0);
+      if (!Number.isFinite(targetHz) || targetHz <= 0) continue;
+      const start = Number(line.time) || 0;
+      const nextTime = lines[index + 1] ? Number(lines[index + 1].time) : Number(current?.durationSec || start + 4.5);
+      const end = Math.max(start + 1.1, Math.min(start + 5.2, nextTime - 0.18));
+      bars.push({ index, start, end, targetHz, gold: index % 4 === 3 });
+    }
+    return bars;
+  }
+
+  function hzToNoteName(hz) {
+    if (!Number.isFinite(hz) || hz < 55) return '';
+    const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    const midi = Math.round(69 + 12 * Math.log2(hz / 440));
+    const octave = Math.floor(midi / 12) - 1;
+    return `${names[((midi % 12) + 12) % 12]}${octave}`;
+  }
+
+  function pitchToLaneY(hz, height) {
+    const minLog = Math.log2(150);
+    const maxLog = Math.log2(740);
+    const clamped = Math.max(150, Math.min(740, Number(hz) || 330));
+    const ratio = (Math.log2(clamped) - minLog) / (maxLog - minLog);
+    const padY = 24;
+    return height - padY - ratio * (height - padY * 2);
+  }
+
+  function updateEncoreHud() {
+    const scoreEl = document.querySelector('[data-encore-score]');
+    const multEl = document.querySelector('[data-encore-mult]');
+    const streakEl = document.querySelector('[data-encore-streak]');
+    const feedbackEl = document.querySelector('[data-encore-feedback]');
+    const inputBadge = document.querySelector('[data-encore-input-badge]');
+    const session = state.encore.session;
+    if (scoreEl) scoreEl.textContent = Number(session.score || 0).toLocaleString();
+    if (multEl) multEl.textContent = `${Number(session.multiplier || 1)}×`;
+    if (streakEl) streakEl.textContent = `${Number(session.streak || 0)} STREAK`;
+    if (feedbackEl) {
+      const visible = Boolean(state.encore.feedbackText) && performance.now() < state.encore.feedbackUntil;
+      feedbackEl.textContent = visible ? state.encore.feedbackText : '';
+      feedbackEl.className = `encore-feedback-pill${visible ? ` visible ${state.encore.feedbackKind}` : ''}`;
+    }
+    if (inputBadge) {
+      const tapMode = state.room?.settings?.encore?.tapMode === true;
+      const micReady = state.soundcheck.active || Boolean(state.remoteMic && Date.now() - Number(state.remoteMic.receivedAt || 0) < 2500);
+      inputBadge.textContent = tapMode ? 'Tap Mode' : (micReady ? 'Mic Live' : 'Mic or Tap off');
+    }
+  }
+
+  function recordEncoreSample(actualHz, activeBar, lyricPosition) {
+    if (!window.SundayRoomEncore?.sample || !activeBar) return;
+    const prevHits = state.encore.session.hits;
+    const nextSession = window.SundayRoomEncore.sample(state.encore.session, actualHz, activeBar.targetHz, activeBar.gold);
+    state.encore.session = nextSession;
+    const hit = nextSession.hits > prevHits;
+    if (hit) {
+      state.encore.hitLines.add(activeBar.index);
+      const cents = Math.abs(1200 * Math.log2(actualHz / activeBar.targetHz));
+      if (cents <= 22) {
+        state.encore.feedbackText = activeBar.gold ? 'GOLD PERFECT!' : 'PERFECT';
+        state.encore.feedbackKind = 'perfect';
+      } else if (cents <= 45) {
+        state.encore.feedbackText = 'GREAT';
+        state.encore.feedbackKind = 'great';
+      } else {
+        state.encore.feedbackText = 'GOOD';
+        state.encore.feedbackKind = 'good';
+      }
+      state.encore.feedbackUntil = performance.now() + 950;
+    }
+    state.encore.trail.push({ t: lyricPosition, hz: actualHz, hit });
+    if (state.encore.trail.length > 90) state.encore.trail.shift();
+    updateEncoreHud();
+  }
+
+  function triggerEncoreTap() {
+    if (!isEncoreActiveOnStage()) return;
+    const encore = state.room?.settings?.encore || {};
+    if (!encore.tapMode) {
+      showToast('Enable Tap-to-play mode or Start mic pitch in the Encore panel to score.');
+      return;
+    }
+    const current = state.room?.nowPlaying;
+    if (!current) return;
+    const bars = getEncoreBars(current);
+    if (!bars.length) return;
+    const audio = document.getElementById('stageAudio');
+    const pos = Math.max(0, stagePosition(current, audio) - state.stageOffsetMs / 1000);
+    const targetBar = bars.find((bar) => pos >= bar.start - 0.65 && pos <= bar.end + 0.35)
+      || bars.find((bar) => bar.start >= pos)
+      || bars[0];
+    if (!targetBar) return;
+    state.encore.queueId = current.queueId;
+    state.encore.tapActiveUntil = performance.now() + 300;
+    state.encore.currentHz = targetBar.targetHz;
+    recordEncoreSample(targetBar.targetHz, targetBar, pos);
+  }
+
+  function drawEncoreHighway(current, lyricPosition, isPlaying) {
+    const canvas = document.getElementById('singEncoreLane');
+    if (!canvas || !current) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    if (state.encore.queueId !== current.queueId) {
+      resetEncoreSession(current.queueId);
+    }
+    const width = canvas.width;
+    const height = canvas.height;
+    ctx.clearRect(0, 0, width, height);
+
+    const bars = getEncoreBars(current);
+    const vibe = state.room?.vibe || 'gold';
+    const playheadX = Math.round(width * 0.28);
+    const lookBehindSec = 1.8;
+    const lookAheadSec = 4.8;
+    const pxPerSec = (width - playheadX) / lookAheadSec;
+
+    // 1. Subtle staff pitch rails
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.065)';
+    ctx.lineWidth = 1;
+    for (let rail = 1; rail <= 5; rail += 1) {
+      const y = Math.round((height / 6) * rail) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+      ctx.stroke();
+    }
+
+    if (!bars.length) {
+      ctx.fillStyle = 'rgba(154, 165, 196, 0.8)';
+      ctx.font = '600 14px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('No melody pitch map on this local file — Encore scores tracks with melody targets.', width / 2, height / 2 + 5);
+      return;
+    }
+
+    // 2. Sample real mic or tap pitch at ~150ms cadence while playing
+    const now = performance.now();
+    const activeBar = bars.find((bar) => lyricPosition >= bar.start && lyricPosition <= bar.end) || null;
+    const tapActive = state.room?.settings?.encore?.tapMode === true && now <= state.encore.tapActiveUntil;
+    let liveHz = 0;
+    if (state.soundcheck.active && hostAudioEngine?.samplePitch) {
+      const micSample = hostAudioEngine.samplePitch();
+      if (Number(micSample?.hz || 0) >= 75 && Number(micSample?.rms || 0) >= 0.01) {
+        liveHz = Number(micSample.hz);
+      }
+    } else if (state.remoteMic && Date.now() - Number(state.remoteMic.receivedAt || 0) < 2500 && Number(state.remoteMic.pitchHz || 0) >= 75) {
+      liveHz = Number(state.remoteMic.pitchHz);
+    } else if (tapActive && activeBar) {
+      liveHz = activeBar.targetHz;
+    }
+    state.encore.currentHz = liveHz;
+
+    if (isPlaying && activeBar && liveHz > 0 && now - state.encore.lastSampleAt >= 150) {
+      state.encore.lastSampleAt = now;
+      recordEncoreSample(liveHz, activeBar, lyricPosition);
+    } else if (now >= state.encore.feedbackUntil && state.encore.feedbackText) {
+      state.encore.feedbackText = '';
+      updateEncoreHud();
+    }
+
+    // 3. Draw scrolling target pitch bars
+    const barHeight = 20;
+    for (const bar of bars) {
+      if (bar.end < lyricPosition - lookBehindSec || bar.start > lyricPosition + lookAheadSec) continue;
+      const x1 = playheadX + (bar.start - lyricPosition) * pxPerSec;
+      const x2 = playheadX + (bar.end - lyricPosition) * pxPerSec;
+      const bw = Math.max(24, x2 - x1);
+      const y = pitchToLaneY(bar.targetHz, height) - barHeight / 2;
+      const wasHit = state.encore.hitLines.has(bar.index);
+
+      // Base upcoming bar
+      ctx.save();
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x1, y, bw, barHeight, 10);
+      else ctx.rect(x1, y, bw, barHeight);
+      if (bar.gold) {
+        const goldGrad = ctx.createLinearGradient(x1, y, x1 + bw, y);
+        goldGrad.addColorStop(0, 'rgba(245, 184, 65, 0.36)');
+        goldGrad.addColorStop(1, 'rgba(255, 229, 153, 0.24)');
+        ctx.fillStyle = goldGrad;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 224, 125, 0.85)';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = vibe === 'colombia' ? 'rgba(37, 99, 235, 0.28)' : 'rgba(99, 126, 255, 0.25)';
+        ctx.fill();
+        ctx.strokeStyle = vibe === 'colombia' ? 'rgba(96, 165, 250, 0.72)' : 'rgba(149, 124, 255, 0.72)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
+
+      // Filled progress portion to the left of playhead
+      const progressW = Math.max(0, Math.min(bw, playheadX - x1));
+      if (progressW > 2) {
+        ctx.save();
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(x1, y, progressW, barHeight, 10);
+        else ctx.rect(x1, y, progressW, barHeight);
+        ctx.clip();
+        const fillGrad = ctx.createLinearGradient(x1, y, x1 + bw, y);
+        if (bar.gold || wasHit) {
+          fillGrad.addColorStop(0, '#f5b841');
+          fillGrad.addColorStop(1, '#ffe599');
+        } else {
+          fillGrad.addColorStop(0, '#49a8ff');
+          fillGrad.addColorStop(1, '#957cff');
+        }
+        ctx.fillStyle = fillGrad;
+        ctx.fillRect(x1, y, progressW, barHeight);
+        ctx.restore();
+      }
+
+      if (bar.gold) {
+        ctx.fillStyle = '#ffe699';
+        ctx.font = '800 10px "JetBrains Mono", monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText('2×', x1 + bw - 7, y + 13.5);
+      }
+      ctx.restore();
+    }
+
+    // 4. Draw vertical glowing playhead
+    ctx.save();
+    const headGrad = ctx.createLinearGradient(playheadX, 0, playheadX, height);
+    headGrad.addColorStop(0, 'rgba(255, 229, 153, 0.1)');
+    headGrad.addColorStop(0.5, 'rgba(255, 240, 195, 0.92)');
+    headGrad.addColorStop(1, 'rgba(255, 229, 153, 0.1)');
+    ctx.strokeStyle = headGrad;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(playheadX, 4);
+    ctx.lineTo(playheadX, height - 4);
+    ctx.stroke();
+    ctx.restore();
+
+    // 5. Draw glowing pitch trail
+    const visibleTrail = state.encore.trail.filter((pt) => pt.t >= lyricPosition - lookBehindSec && pt.t <= lyricPosition + 0.1);
+    if (visibleTrail.length > 1) {
+      ctx.save();
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#ffd97d';
+      ctx.shadowColor = 'rgba(245, 184, 65, 0.85)';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      visibleTrail.forEach((pt, idx) => {
+        const px = playheadX + (pt.t - lyricPosition) * pxPerSec;
+        const py = pitchToLaneY(pt.hz, height);
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 6. Draw live singer pitch cursor orb at playhead
+    const displayHz = liveHz || (activeBar ? activeBar.targetHz : 0);
+    if (displayHz > 0) {
+      const cy = pitchToLaneY(displayHz, height);
+      const isLiveInput = liveHz > 0;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(playheadX, cy, isLiveInput ? 11 : 6, 0, Math.PI * 2);
+      ctx.fillStyle = isLiveInput ? 'rgba(255, 229, 153, 0.28)' : 'rgba(149, 124, 255, 0.22)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(playheadX, cy, isLiveInput ? 6 : 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = isLiveInput ? '#fff4cc' : 'rgba(196, 210, 255, 0.7)';
+      ctx.shadowColor = isLiveInput ? '#f5b841' : '#957cff';
+      ctx.shadowBlur = isLiveInput ? 14 : 6;
+      ctx.fill();
+      if (isLiveInput) {
+        const noteName = hzToNoteName(liveHz);
+        if (noteName) {
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = '#ffe599';
+          ctx.font = '700 11px "JetBrains Mono", monospace';
+          ctx.textAlign = 'left';
+          ctx.fillText(noteName, playheadX + 12, cy + 4);
+        }
+      }
+      ctx.restore();
     }
   }
 
@@ -2589,10 +3083,20 @@
     const t = performance.now() / 1000;
     const beatPulse = isPlaying ? 0.55 + 0.45 * Math.pow(Math.abs(Math.sin(t * Math.PI * (bpm / 60))), 2) : 0.16;
     const freqData = hostAudioEngine?.getFrequencyData ? hostAudioEngine.getFrequencyData() : null;
+    const vibe = state.room?.vibe || 'gold';
+    const palettes = {
+      christmas: ['rgba(52, 211, 153, 0.72)', 'rgba(245, 196, 81, 0.82)', 'rgba(255, 229, 153, 0.78)'],
+      colombia: ['rgba(252, 209, 22, 0.85)', 'rgba(0, 56, 147, 0.85)', 'rgba(206, 17, 38, 0.85)'],
+      club: ['rgba(34, 211, 238, 0.78)', 'rgba(192, 38, 211, 0.78)', 'rgba(99, 102, 241, 0.78)'],
+      retro: ['rgba(236, 72, 153, 0.8)', 'rgba(251, 146, 60, 0.8)', 'rgba(56, 189, 248, 0.8)'],
+      'emerald-vip': ['rgba(16, 185, 129, 0.78)', 'rgba(110, 231, 183, 0.75)', 'rgba(245, 196, 81, 0.82)'],
+      gold: ['rgba(149, 124, 255, 0.72)', 'rgba(73, 168, 255, 0.72)', 'rgba(245, 184, 65, 0.72)']
+    };
+    const colors = palettes[vibe] || palettes.gold;
     const gradient = ctx.createLinearGradient(0, height, width, 0);
-    gradient.addColorStop(0, 'rgba(149, 124, 255, 0.72)');
-    gradient.addColorStop(0.5, 'rgba(73, 168, 255, 0.72)');
-    gradient.addColorStop(1, 'rgba(245, 184, 65, 0.72)');
+    gradient.addColorStop(0, colors[0]);
+    gradient.addColorStop(0.5, colors[1]);
+    gradient.addColorStop(1, colors[2]);
     ctx.fillStyle = gradient;
     for (let index = 0; index < barCount; index += 1) {
       let amplitude = 0.08;
@@ -2646,6 +3150,7 @@
       seek.value = String(Math.min(duration, position));
     }
     const lyricPosition = Math.max(0, position - (state.mode === 'host' ? state.stageOffsetMs / 1000 : 0));
+    if (isEncoreActiveOnStage()) drawEncoreHighway(current, lyricPosition, isPlaying);
     const lyricElements = Array.from(document.querySelectorAll('[data-lyric-index]'));
     const activeLyricIndex = lyricElements.reduce((activeIndex, line, index) => {
       return lyricPosition >= Number(line.dataset.time || 0) ? index : activeIndex;
@@ -2738,6 +3243,9 @@
     if (event.key === 'f' || event.key === 'F') {
       event.preventDefault();
       concertToggleBtn?.click();
+    } else if ((event.key === 't' || event.key === 'T') && isEncoreActiveOnStage() && state.room?.settings?.encore?.tapMode) {
+      event.preventDefault();
+      triggerEncoreTap();
     } else if (event.code === 'Space' && state.room?.nowPlaying) {
       event.preventDefault();
       screen.querySelector('[data-action="toggle-stage"]')?.click();

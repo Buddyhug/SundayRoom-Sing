@@ -191,3 +191,35 @@ test('AudioWorklet pitch-shift processor and Launch Hub XSS escaping are present
   assert.match(indexHtml, /escapeHtml\(e\.singerName\)/);
   assert.match(indexHtml, /escapeHtml\(e\.title\)/);
 });
+
+test('SET_VIBE supports Noche Colombiana (colombia) and sing.html loads + caches Encore module', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sundayroom-vibe-'));
+  const instance = createServerInstance({ dataDir: path.join(root, 'data'), songsDir: path.join(root, 'songs') });
+  let hostWs = null;
+  t.after(async () => {
+    hostWs?.close();
+    await instance.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  await new Promise((resolve) => instance.server.listen(0, '127.0.0.1', resolve));
+  const port = instance.server.address().port;
+
+  hostWs = new WebSocket(`ws://127.0.0.1:${port}`);
+  await new Promise((resolve) => hostWs.once('open', resolve));
+  const initP = waitForMessage(hostWs, (m) => m.type === 'ROOM_STATE');
+  hostWs.send(JSON.stringify({ type: 'HOST_CREATE_ROOM', code: 'COL1' }));
+  await initP;
+
+  const colombiaP = waitForMessage(hostWs, (m) => m.type === 'ROOM_STATE' && m.room.vibe === 'colombia');
+  hostWs.send(JSON.stringify({ type: 'SET_VIBE', vibe: 'colombia' }));
+  const colombiaState = await colombiaP;
+  assert.equal(colombiaState.room.vibe, 'colombia');
+
+  const protocolTypes = fs.readFileSync(path.join(__dirname, '..', 'types', 'protocol.d.ts'), 'utf8');
+  const singHtml = fs.readFileSync(path.join(__dirname, '..', 'public', 'sing.html'), 'utf8');
+  const singSw = fs.readFileSync(path.join(__dirname, '..', 'public', 'sing-sw.js'), 'utf8');
+  assert.match(protocolTypes, /'colombia'/);
+  assert.match(singHtml, /\/js\/encore\.js/);
+  assert.match(singSw, /\/js\/encore\.js/);
+});
+

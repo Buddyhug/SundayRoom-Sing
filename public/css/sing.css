@@ -1256,6 +1256,330 @@ select option { background: var(--surface-solid); color: var(--ink); }
 .guest-profile { display: grid; gap: 12px; }
 .guest-profile > button { justify-self: start; min-height: 44px; }
 
+/* ==========================================================================
+   SYNCED ROOM VIBE THEMES & STAGE SWITCHER
+   ========================================================================== */
+.theme-select {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 650;
+  padding: 7px 30px 7px 14px;
+  cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--gold-bright) 50%), linear-gradient(135deg, var(--gold-bright) 50%, transparent 50%);
+  background-position: calc(100% - 16px) 52%, calc(100% - 11px) 52%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+.theme-select:hover {
+  border-color: var(--gold);
+  background-color: rgba(255, 255, 255, 0.1);
+}
+.theme-select option {
+  background: #101524;
+  color: #f7f8fc;
+}
+
+/* Christmas Cozy — Candlelight Gold & Velvet Midnight Pine */
+html[data-vibe="christmas"] {
+  --bg: #07100d;
+  --bg-elevated: #0c1915;
+  --surface: rgba(13, 25, 21, 0.88);
+  --surface-solid: #0d1a16;
+  --surface-2: #142620;
+  --surface-3: #1c352d;
+  --panel: #0c1915;
+  --violet: #34d399;
+  --blue: #f5c451;
+  --gold: #f5c451;
+  --gold-bright: #ffe599;
+  --teal: #34d399;
+  --coral: #fb7185;
+  --border: rgba(245, 196, 81, 0.18);
+  --border-strong: rgba(245, 196, 81, 0.34);
+}
+html[data-vibe="christmas"] .ambient-backdrop {
+  background:
+    radial-gradient(ellipse 85% 55% at 50% -10%, rgba(245, 196, 81, 0.22), transparent 64%),
+    radial-gradient(ellipse 65% 48% at 15% 95%, rgba(16, 185, 129, 0.18), transparent 58%),
+    radial-gradient(ellipse 50% 42% at 88% 85%, rgba(225, 29, 72, 0.12), transparent 55%),
+    var(--bg);
+}
+html[data-vibe="christmas"] .orb-a { background: rgba(245, 196, 81, 0.44); opacity: 0.36; }
+html[data-vibe="christmas"] .orb-b { background: rgba(16, 185, 129, 0.38); opacity: 0.34; }
+html[data-vibe="christmas"] .orb-c { background: rgba(251, 113, 133, 0.22); opacity: 0.2; }
+html[data-vibe="christmas"] .stage {
+  border-color: rgba(245, 196, 81, 0.36);
+  background:
+    radial-gradient(ellipse 80% 56% at 50% 24%, rgba(245, 196, 81, 0.16), transparent 65%),
+    radial-gradient(circle at 14% 86%, rgba(16, 185, 129, 0.15), transparent 46%),
+    radial-gradient(circle at 86% 20%, rgba(245, 196, 81, 0.14), transparent 40%),
+    #081310;
+}
+html[data-vibe="christmas"] .stage::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 44px;
+  pointer-events: none;
+  z-index: 1;
+  background-image:
+    radial-gradient(circle at 6% 12px, rgba(255, 229, 153, 0.95) 0 3px, rgba(245, 196, 81, 0.28) 6px, transparent 16px),
+    radial-gradient(circle at 16% 18px, rgba(255, 214, 102, 0.88) 0 2.5px, rgba(245, 196, 81, 0.22) 6px, transparent 15px),
+    radial-gradient(circle at 27% 11px, rgba(255, 240, 180, 0.95) 0 3px, rgba(245, 196, 81, 0.28) 7px, transparent 17px),
+    radial-gradient(circle at 39% 19px, rgba(255, 214, 102, 0.86) 0 2.5px, rgba(245, 196, 81, 0.22) 6px, transparent 15px),
+    radial-gradient(circle at 51% 12px, rgba(255, 236, 168, 0.95) 0 3px, rgba(245, 196, 81, 0.28) 7px, transparent 17px),
+    radial-gradient(circle at 63% 18px, rgba(255, 214, 102, 0.88) 0 2.5px, rgba(245, 196, 81, 0.22) 6px, transparent 15px),
+    radial-gradient(circle at 74% 11px, rgba(255, 240, 180, 0.95) 0 3px, rgba(245, 196, 81, 0.28) 7px, transparent 17px),
+    radial-gradient(circle at 85% 18px, rgba(255, 214, 102, 0.88) 0 2.5px, rgba(245, 196, 81, 0.22) 6px, transparent 15px),
+    radial-gradient(circle at 95% 12px, rgba(255, 229, 153, 0.95) 0 3px, rgba(245, 196, 81, 0.28) 6px, transparent 16px);
+  opacity: 0.85;
+}
+html[data-vibe="christmas"] .primary-button,
+html[data-vibe="christmas"] .mode-button[aria-selected="true"] {
+  background: linear-gradient(135deg, #059669, #0f766e);
+  color: #f8fffc;
+  box-shadow: 0 8px 22px rgba(5, 150, 105, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+/* Noche Colombiana — Cartagena Twilight Sapphire & Tricolor Fiesta Gold */
+html[data-vibe="colombia"] {
+  --bg: #070a17;
+  --bg-elevated: #0d1328;
+  --surface: rgba(13, 19, 39, 0.88);
+  --surface-solid: #0e152c;
+  --surface-2: #152042;
+  --surface-3: #1d2c58;
+  --panel: #0d1428;
+  --violet: #2563eb;
+  --blue: #38bdf8;
+  --gold: #fcd116;
+  --gold-bright: #ffe66d;
+  --teal: #38bdf8;
+  --coral: #e11d48;
+  --border: rgba(252, 209, 22, 0.2);
+  --border-strong: rgba(252, 209, 22, 0.36);
+}
+html[data-vibe="colombia"] .ambient-backdrop {
+  background:
+    radial-gradient(ellipse 85% 52% at 50% -10%, rgba(252, 209, 22, 0.22), transparent 62%),
+    radial-gradient(ellipse 65% 48% at 12% 96%, rgba(0, 56, 147, 0.28), transparent 58%),
+    radial-gradient(ellipse 55% 44% at 90% 90%, rgba(206, 17, 38, 0.22), transparent 58%),
+    var(--bg);
+}
+html[data-vibe="colombia"] .orb-a { background: rgba(252, 209, 22, 0.42); opacity: 0.34; }
+html[data-vibe="colombia"] .orb-b { background: rgba(37, 99, 235, 0.44); opacity: 0.38; }
+html[data-vibe="colombia"] .orb-c { background: rgba(206, 17, 38, 0.34); opacity: 0.26; }
+html[data-vibe="colombia"] .topbar {
+  border-top: 3px solid transparent;
+  border-image: linear-gradient(90deg, #fcd116 0%, #fcd116 50%, #003893 50%, #003893 75%, #ce1126 75%, #ce1126 100%) 1 0 0 0;
+}
+html[data-vibe="colombia"] .stage {
+  border-color: rgba(252, 209, 22, 0.38);
+  background:
+    radial-gradient(ellipse 82% 58% at 50% 24%, rgba(252, 209, 22, 0.14), transparent 64%),
+    radial-gradient(circle at 14% 88%, rgba(0, 56, 147, 0.24), transparent 48%),
+    radial-gradient(circle at 88% 82%, rgba(206, 17, 38, 0.18), transparent 44%),
+    #080c1c;
+}
+html[data-vibe="colombia"] .stage::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  pointer-events: none;
+  z-index: 4;
+  background: linear-gradient(90deg, #fcd116 0%, #fcd116 50%, #003893 50%, #003893 75%, #ce1126 75%, #ce1126 100%);
+  box-shadow: 0 2px 18px rgba(252, 209, 22, 0.4);
+}
+html[data-vibe="colombia"] .primary-button,
+html[data-vibe="colombia"] .mode-button[aria-selected="true"] {
+  background: linear-gradient(135deg, #1d4ed8, #0284c7);
+}
+
+/* Midnight Club */
+html[data-vibe="club"] {
+  --bg: #050712;
+  --violet: #c026d3;
+  --blue: #06b6d4;
+  --gold: #22d3ee;
+  --gold-bright: #67e8f9;
+  --teal: #22d3ee;
+}
+html[data-vibe="club"] .orb-a { background: rgba(192, 38, 211, 0.45); opacity: 0.4; }
+html[data-vibe="club"] .orb-b { background: rgba(6, 182, 212, 0.42); opacity: 0.38; }
+
+/* 80s Synthwave */
+html[data-vibe="retro"] {
+  --bg: #0c0618;
+  --surface: rgba(20, 11, 38, 0.88);
+  --panel: #140b26;
+  --violet: #ec4899;
+  --blue: #38bdf8;
+  --gold: #fb923c;
+  --gold-bright: #fdba74;
+  --border: rgba(236, 72, 153, 0.22);
+  --border-strong: rgba(236, 72, 153, 0.38);
+}
+html[data-vibe="retro"] .orb-a { background: rgba(236, 72, 153, 0.46); opacity: 0.4; }
+html[data-vibe="retro"] .orb-b { background: rgba(56, 189, 248, 0.4); opacity: 0.36; }
+html[data-vibe="retro"] .orb-c { background: rgba(251, 146, 60, 0.32); opacity: 0.28; }
+
+/* Emerald VIP */
+html[data-vibe="emerald-vip"] {
+  --bg: #050f0c;
+  --surface: rgba(9, 24, 19, 0.88);
+  --panel: #091813;
+  --violet: #10b981;
+  --blue: #34d399;
+  --gold: #f5c451;
+  --gold-bright: #fde68a;
+  --border: rgba(52, 211, 153, 0.2);
+  --border-strong: rgba(52, 211, 153, 0.36);
+}
+html[data-vibe="emerald-vip"] .orb-a { background: rgba(16, 185, 129, 0.42); opacity: 0.38; }
+html[data-vibe="emerald-vip"] .orb-b { background: rgba(245, 196, 81, 0.34); opacity: 0.32; }
+
+/* Revealed Gift Night Host Stage Banner */
+.stage-gift-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(245, 196, 81, 0.46);
+  background: linear-gradient(135deg, rgba(245, 196, 81, 0.18), rgba(52, 211, 153, 0.14));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+}
+.stage-gift-banner strong {
+  color: var(--gold-bright);
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  letter-spacing: -0.01em;
+}
+.stage-gift-banner span {
+  color: var(--ink);
+  font-size: 0.8rem;
+  opacity: 0.9;
+}
+
+/* ==========================================================================
+   SINGSTAR-STYLE ENCORE PITCH HIGHWAY
+   ========================================================================== */
+.encore-stage-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 10px;
+  border-radius: 18px;
+  border: 1px solid rgba(149, 124, 255, 0.34);
+  background: linear-gradient(180deg, rgba(10, 14, 28, 0.88), rgba(8, 11, 22, 0.92));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 14px 36px rgba(0, 0, 0, 0.42);
+}
+.encore-hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.encore-hud-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.encore-feedback-pill {
+  min-width: 84px;
+  text-align: center;
+  padding: 3px 12px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0;
+  transform: scale(0.9);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.encore-feedback-pill.visible {
+  opacity: 1;
+  transform: scale(1);
+}
+.encore-feedback-pill.perfect {
+  background: rgba(245, 196, 81, 0.2);
+  border: 1px solid rgba(245, 196, 81, 0.65);
+  color: var(--gold-bright);
+  box-shadow: 0 0 16px rgba(245, 196, 81, 0.32);
+}
+.encore-feedback-pill.great {
+  background: rgba(52, 211, 153, 0.18);
+  border: 1px solid rgba(52, 211, 153, 0.55);
+  color: var(--teal-bright);
+}
+.encore-feedback-pill.good {
+  background: rgba(73, 168, 255, 0.18);
+  border: 1px solid rgba(73, 168, 255, 0.5);
+  color: #93c5fd;
+}
+.encore-score-cluster {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.encore-score-value {
+  font-family: var(--font-mono);
+  font-size: 1.28rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.encore-mult {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(245, 184, 65, 0.26), rgba(149, 124, 255, 0.24));
+  border: 1px solid rgba(245, 184, 65, 0.5);
+  color: var(--gold-bright);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+.encore-streak {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+}
+.encore-highway {
+  display: block;
+  width: 100%;
+  height: 148px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(5, 8, 16, 0.72);
+  cursor: pointer;
+}
+.encore-controls-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
 /* Responsive Breakpoints */
 @media (max-width: 1040px) {
   .layout { grid-template-columns: 1fr; }

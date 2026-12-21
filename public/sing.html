@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-light-cue="off">
+<html lang="en" data-light-cue="off" data-vibe="gold">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -31,6 +31,14 @@
         </div>
       </div>
       <div class="topbar-right">
+        <select class="theme-select hidden" id="stageThemeSelect" aria-label="Stage theme">
+          <option value="gold">Velvet Concert</option>
+          <option value="christmas">Christmas Cozy</option>
+          <option value="colombia">Noche Colombiana</option>
+          <option value="club">Midnight Club</option>
+          <option value="retro">80s Synthwave</option>
+          <option value="emerald-vip">Emerald VIP</option>
+        </select>
         <button class="ghost-button concert-toggle-btn hidden" id="btnConcertToggle" type="button" title="Toggle Concert Fullscreen (F)">Concert View</button>
         <div class="connection" id="connectionBadge"><span class="status-dot"></span><span>Connecting</span></div>
       </div>
@@ -56,6 +64,7 @@
   <script src="/js/lyrics-utils.js"></script>
   <script src="/js/cdg-player.js"></script>
   <script src="/js/audio-engine.js"></script>
+  <script src="/js/encore.js"></script>
   <script src="/js/vocal-range.js"></script>
   <script src="/js/sing.js"></script>
   <script>

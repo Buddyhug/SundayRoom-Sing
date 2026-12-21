@@ -101,7 +101,7 @@ const CROWD_EVENTS = new Set([
   'JOIN_STAGE', 'RADIO_EDIT', 'MADLIB', 'ROLE_SWAP', 'CHAIR_TURN', 'AIR_GUITAR'
 ]);
 
-const VALID_VIBES = new Set(['gold', 'club', 'lounge', 'arena', 'retro', 'neon-sunset', 'emerald-vip', 'christmas']);
+const VALID_VIBES = new Set(['gold', 'club', 'lounge', 'arena', 'retro', 'neon-sunset', 'emerald-vip', 'christmas', 'colombia']);
 const VALID_LIGHT_CUES = new Set(['off', 'warm', 'party', 'spotlight', 'cozy']);
 const VALID_MC_STYLES = new Set(['toast', 'roast', 'hype']);
 const HOST_ONLY_COMMANDS = new Set([

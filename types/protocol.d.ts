@@ -2,7 +2,7 @@
  * karaoke-mvp v10.0 Gold Edition — TypeScript Protocol & Domain Definitions
  */
 
-export type RoomVibe = 'gold' | 'club' | 'lounge' | 'arena' | 'retro' | 'neon-sunset' | 'emerald-vip' | 'christmas';
+export type RoomVibe = 'gold' | 'club' | 'lounge' | 'arena' | 'retro' | 'neon-sunset' | 'emerald-vip' | 'christmas' | 'colombia';
 export type McStyle = 'toast' | 'roast' | 'hype';
 export type PerformanceMode = 'single' | 'duet' | 'multi';
 export type DuetPart = 'A' | 'B' | 'ALL';
