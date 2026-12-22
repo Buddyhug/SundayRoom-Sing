@@ -223,8 +223,8 @@ test('buildRoundRobinQueue fairly interleaves multiple singers preserving per-si
   assert.deepEqual(sorted, ['A1', 'B1', 'C1', 'A2', 'B2', 'A3']);
 });
 
-test('built-in catalog has 20 songs including bilingual Spanish & Korean tracks', () => {
-  assert.equal(CATALOG.length, 20);
+test('built-in catalog has 24 songs including bilingual Spanish & Korean tracks', () => {
+  assert.equal(CATALOG.length, 24);
   const despacito = CATALOG.find((s) => s.id === 'despacito');
   const gangnam = CATALOG.find((s) => s.id === 'gangnam-style');
   const labamba = CATALOG.find((s) => s.id === 'la-bamba');
