@@ -282,6 +282,7 @@ test('Gift Night reveals its welcome and opening countdown only after host revea
     await host.getByLabel('Opening countdown').selectOption('15');
     await host.getByPlaceholder('Welcome message').fill('A private welcome for you.');
     await host.getByRole('button', { name: 'Save privately', exact: true }).click();
+    await host.locator('[data-gift-panel] .pill', { hasText: 'Private' }).waitFor();
     await host.locator('[data-gift-song] option').first().waitFor({ state: 'attached' });
     await host.getByLabel('Gift song performance mode').selectOption('duet');
     await host.getByLabel('Gift duet partner').fill('Host');
