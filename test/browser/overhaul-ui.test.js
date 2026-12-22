@@ -173,3 +173,69 @@ test('Synced Theme Switcher (Noche Colombiana & Christmas Cozy) and Encore Pitch
   }
 });
 
+test('TV Lobby, lyric-line search, Guest Your Turn card, 15s Intermission ring, 5s Queue Peek, and Host Emergency Mute work end-to-end', { timeout: 60000 }, async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'sundayroom-couchside-ux-'));
+  const songsDir = path.join(root, 'songs');
+  await fs.mkdir(songsDir, { recursive: true });
+  const instance = createServerInstance({ dataDir: path.join(root, 'data'), songsDir, guestOrigin: '' });
+  t.after(async () => {
+    await instance.close();
+    await fs.rm(root, { recursive: true, force: true });
+  });
+  await new Promise((resolve) => instance.server.listen(0, '127.0.0.1', resolve));
+  const origin = `http://127.0.0.1:${instance.server.address().port}`;
+  const browser = await chromium.launch({
+    executablePath: process.env.SUNDAYROOM_TEST_CHROMIUM || undefined,
+    args: ['--no-proxy-server']
+  });
+
+  try {
+    const host = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const guest = await browser.newPage({ viewport: { width: 320, height: 740 }, isMobile: true, hasTouch: true });
+    const errors = [];
+    for (const page of [host, guest]) {
+      page.setDefaultTimeout(8000);
+      page.on('pageerror', (err) => errors.push(err.message));
+    }
+
+    await host.goto(`${origin}/sing.html?mode=host`, { waitUntil: 'domcontentloaded' });
+    await host.locator('[data-stage-lobby]').waitFor({ state: 'visible' });
+    const room = new URL(await host.getByRole('link', { name: 'open the guest link' }).getAttribute('href')).searchParams.get('room');
+
+    // Guest joins -> appears in TV Lobby live feed
+    await guest.goto(`${origin}/sing.html?mode=guest&room=${room}`, { waitUntil: 'domcontentloaded' });
+    await guest.getByText(`Guest remote · Room ${room}`, { exact: true }).waitFor();
+    await host.locator('[data-lobby-feed]').waitFor({ state: 'visible' });
+
+    // Search by a lyric line ("neon city light" -> Don't Stop Believin')
+    await guest.locator('#guest-song-search').fill('neon city light');
+    await guest.locator('[data-lyric-match]').first().waitFor({ state: 'visible' });
+    await guest.locator('#guest-song-search').fill('');
+    await guest.waitForFunction(() => document.querySelectorAll('[data-action="queue"]').length >= 3);
+
+    // Host queues first song, Guest queues second song -> Guest sees "Your Turn" hero card
+    await host.getByRole('button', { name: 'Queue demo lyric' }).first().click();
+    await guest.getByRole('button', { name: 'Request demo lyric' }).nth(1).click();
+    await guest.locator('[data-guest-turn-card]').waitFor({ state: 'visible' });
+
+    // Host peeks at the queue via button/ArrowDown and toggles Emergency Mute
+    await host.locator('[data-action="peek-queue"]').click();
+    await host.locator('#singQueuePeek').waitFor({ state: 'visible' });
+    await host.locator('[data-action="toggle-mute-all"]').click();
+    await host.waitForFunction(() => document.querySelector('[data-action="toggle-mute-all"]')?.getAttribute('aria-pressed') === 'true');
+    await host.locator('[data-action="toggle-mute-all"]').click();
+
+    // Host ends song 1 -> 15-second TV Intermission countdown ring appears for song 2
+    await host.getByRole('button', { name: 'End song' }).click();
+    await host.locator('[data-stage-intermission]').waitFor({ state: 'visible' });
+    await host.locator('[data-action="intermission-start"]').click();
+    await host.locator('[data-stage-intermission]').waitFor({ state: 'detached' });
+
+    assert.equal(await guest.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+

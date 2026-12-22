@@ -223,3 +223,73 @@ test('SET_VIBE supports Noche Colombiana (colombia) and sing.html loads + caches
   assert.match(singSw, /\/js\/encore\.js/);
 });
 
+test('MOVE_QUEUE_ITEM, PASS_TURN, HOLD_INTERMISSION, and activityFeed enforce permissions and update room state', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sundayroom-livingroom-'));
+  const instance = createServerInstance({ dataDir: path.join(root, 'data'), songsDir: path.join(root, 'songs') });
+  let hostWs = null;
+  let guestWs = null;
+  t.after(async () => {
+    guestWs?.close();
+    hostWs?.close();
+    await instance.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  await new Promise((resolve) => instance.server.listen(0, '127.0.0.1', resolve));
+  const port = instance.server.address().port;
+
+  hostWs = new WebSocket(`ws://127.0.0.1:${port}`);
+  await new Promise((resolve) => hostWs.once('open', resolve));
+  const initP = waitForMessage(hostWs, (m) => m.type === 'ROOM_STATE');
+  hostWs.send(JSON.stringify({ type: 'HOST_CREATE_ROOM', code: 'LIV1' }));
+  const initState = await initP;
+
+  guestWs = new WebSocket(`ws://127.0.0.1:${port}`);
+  await new Promise((resolve) => guestWs.once('open', resolve));
+  const guestJoinP = waitForMessage(guestWs, (m) => m.type === 'ROOM_STATE' && m.room.code === 'LIV1');
+  guestWs.send(JSON.stringify({ type: 'GUEST_JOIN', code: 'LIV1', name: 'Diana' }));
+  const joined = await guestJoinP;
+  assert.ok(joined.room.activityFeed.some((e) => e.who === 'Diana' && /joined/i.test(e.text)));
+
+  // Queue 3 songs: first goes to nowPlaying, next 2 go to queue
+  const s0 = initState.catalog[0].id;
+  const s1 = initState.catalog[1].id;
+  const s2 = initState.catalog[2].id;
+  const npP = waitForMessage(hostWs, (m) => m.type === 'ROOM_STATE' && Boolean(m.room.nowPlaying));
+  hostWs.send(JSON.stringify({ type: 'QUEUE_SONG', songId: s0, singerName: 'Host' }));
+  await npP;
+  const q1P = waitForMessage(hostWs, (m) => m.type === 'ROOM_STATE' && m.room.queue.length === 1);
+  guestWs.send(JSON.stringify({ type: 'QUEUE_SONG', songId: s1, singerName: 'Diana' }));
+  await q1P;
+  const q2P = waitForMessage(hostWs, (m) => m.type === 'ROOM_STATE' && m.room.queue.length === 2);
+  hostWs.send(JSON.stringify({ type: 'QUEUE_SONG', songId: s2, singerName: 'Host' }));
+  const q2 = await q2P;
+
+  const firstId = q2.room.queue[0].queueId;
+  const secondId = q2.room.queue[1].queueId;
+
+  // Guest cannot call host-only MOVE_QUEUE_ITEM
+  const denyP = waitForMessage(guestWs, (m) => m.type === 'ERROR' && /only the host/i.test(m.message));
+  guestWs.send(JSON.stringify({ type: 'MOVE_QUEUE_ITEM', queueId: secondId, direction: 'up' }));
+  await denyP;
+
+  // Host can move second item up to index 0
+  const movedP = waitForMessage(hostWs, (m) => m.type === 'ROOM_STATE' && m.room.queue[0]?.queueId === secondId);
+  hostWs.send(JSON.stringify({ type: 'MOVE_QUEUE_ITEM', queueId: secondId, direction: 'up' }));
+  await movedP;
+
+  // Move Diana back to index 0, then Diana passes her turn -> moves to end without losing her song
+  const moveBackP = waitForMessage(hostWs, (m) => m.type === 'ROOM_STATE' && m.room.queue[0]?.queueId === firstId);
+  hostWs.send(JSON.stringify({ type: 'MOVE_QUEUE_ITEM', queueId: firstId, direction: 'up' }));
+  await moveBackP;
+
+  const passP = waitForMessage(hostWs, (m) => m.type === 'ROOM_STATE' && m.room.queue[m.room.queue.length - 1]?.queueId === firstId);
+  guestWs.send(JSON.stringify({ type: 'PASS_TURN' }));
+  await passP;
+
+  // Guest can request +30s Hold Intermission
+  const holdP = waitForMessage(hostWs, (m) => m.type === 'INTERMISSION_HOLD' && m.seconds === 30 && m.from === 'Diana');
+  guestWs.send(JSON.stringify({ type: 'HOLD_INTERMISSION', seconds: 30 }));
+  await holdP;
+});
+
+

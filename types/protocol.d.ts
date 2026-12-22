@@ -63,7 +63,10 @@ export type ClientMessageType =
   | 'END_LYRIC_CHALLENGE'
   | 'START_TRIVIA_ROUND'
   | 'SUBMIT_TRIVIA_ANSWER'
-  | 'END_TRIVIA_ROUND';
+  | 'END_TRIVIA_ROUND'
+  | 'MOVE_QUEUE_ITEM'
+  | 'PASS_TURN'
+  | 'HOLD_INTERMISSION';
 
 export interface ClientMessageBase {
   sessionToken?: string;
@@ -103,6 +106,9 @@ export type ClientMessage =
   | (ClientMessageBase & { type: 'START_MEDLEY'; teamA?: string; teamB?: string })
   | (ClientMessageBase & { type: 'IMPORT_PLAYLIST'; songs: PlaylistSongRequest[] })
   | (ClientMessageBase & { type: 'REMOVE_QUEUED_SONG'; queueId: string })
+  | (ClientMessageBase & { type: 'MOVE_QUEUE_ITEM'; queueId: string; direction?: 'up' | 'down' })
+  | (ClientMessageBase & { type: 'PASS_TURN' })
+  | (ClientMessageBase & { type: 'HOLD_INTERMISSION'; seconds?: number })
   | (ClientMessageBase & { type: 'PLAYBACK_UPDATE'; revision?: number; isPlaying?: boolean; positionSec?: number; durationSec?: number })
   | (ClientMessageBase & { type: 'ADVANCE_SONG'; skipRecord?: boolean })
   | (ClientMessageBase & { type: 'SONG_WRAPUP'; score?: number; hype?: number; pitchAccuracy?: number; pitchSamplesTotal?: number; pitchSamplesHit?: number; heatmap?: Array<number | null>; vocalTwin?: { name?: string; matchPct?: number } | null })
