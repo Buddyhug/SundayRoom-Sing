@@ -117,7 +117,7 @@ test('ROOM_STATE sends full catalog/library on join and slim room updates on mut
   hostWs.send(JSON.stringify({ type: 'HOST_CREATE_ROOM', code: 'SLIM' }));
   const initState = await initP;
   const session = await sessionP;
-  assert.ok(Array.isArray(initState.catalog) && initState.catalog.length === 20);
+  assert.ok(Array.isArray(initState.catalog) && initState.catalog.length === 24);
   assert.ok(Array.isArray(initState.library));
 
   const vibeP = waitForMessage(hostWs, (m) => m.type === 'ROOM_STATE' && m.room.vibe === 'club');
