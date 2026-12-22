@@ -966,7 +966,7 @@
           <span class="encore-streak" data-encore-streak>${Number(session.streak || 0)} STREAK</span>
         </div>
       </div>
-      <canvas id="singEncoreLane" class="encore-highway" width="960" height="168" tabindex="0" role="img" aria-label="Encore scrolling vocal pitch highway"></canvas>
+      <canvas id="singEncoreLane" class="encore-highway" width="960" height="216" tabindex="0" role="img" aria-label="Encore scrolling vocal pitch highway with inline lyrics"></canvas>
     </div>`;
   }
 
@@ -3044,7 +3044,57 @@
       const nextTime = lines[index + 1] ? Number(lines[index + 1].time) : Number(current?.durationSec || start + 4.5);
       const end = Math.max(start + 1.1, Math.min(start + 5.2, nextTime - 0.18));
       const part = ['A', 'B', 'ALL'].includes(line?.part) ? line.part : 'ALL';
-      bars.push({ index, start, end, targetHz, part, gold: index % 4 === 3 });
+      const isGoldLine = index % 4 === 3;
+      const timedWords = Array.isArray(line?.words) && line.words.length
+        ? line.words.filter((w) => w && String(w.text || '').trim())
+        : null;
+      if (timedWords) {
+        for (let wi = 0; wi < timedWords.length; wi += 1) {
+          const w = timedWords[wi];
+          const ws = Math.max(start, Number(w.time ?? w.start ?? start));
+          const we = timedWords[wi + 1]
+            ? Math.max(ws + 0.14, Number(timedWords[wi + 1].time ?? timedWords[wi + 1].start ?? end) - 0.04)
+            : Math.max(ws + 0.18, end);
+          bars.push({
+            index,
+            wordIndex: wi,
+            key: `${index}:${wi}`,
+            word: String(w.text).trim(),
+            start: ws,
+            end: we,
+            targetHz,
+            part,
+            gold: isGoldLine
+          });
+        }
+        continue;
+      }
+      const words = String(line?.text || '').trim().split(/\s+/).filter(Boolean);
+      if (!words.length) {
+        bars.push({ index, wordIndex: 0, key: `${index}:0`, word: '', start, end, targetHz, part, gold: isGoldLine });
+        continue;
+      }
+      const weights = words.map((w) => Math.max(3, w.replace(/[^a-zA-Z0-9]/g, '').length + 1));
+      const totalWeight = weights.reduce((sum, w) => sum + w, 0) || 1;
+      const totalSpan = Math.max(0.8, end - start);
+      let cursor = start;
+      for (let wi = 0; wi < words.length; wi += 1) {
+        const span = totalSpan * (weights[wi] / totalWeight);
+        const ws = cursor;
+        const we = wi === words.length - 1 ? end : Math.max(ws + 0.14, cursor + span - 0.045);
+        bars.push({
+          index,
+          wordIndex: wi,
+          key: `${index}:${wi}`,
+          word: words[wi],
+          start: ws,
+          end: we,
+          targetHz,
+          part,
+          gold: isGoldLine
+        });
+        cursor += span;
+      }
     }
     return bars;
   }
@@ -3062,8 +3112,9 @@
     const maxLog = Math.log2(740);
     const clamped = Math.max(150, Math.min(740, Number(hz) || 330));
     const ratio = (Math.log2(clamped) - minLog) / (maxLog - minLog);
-    const padY = 24;
-    return height - padY - ratio * (height - padY * 2);
+    const padTop = 26;
+    const padBottom = 56;
+    return height - padBottom - ratio * (height - padTop - padBottom);
   }
 
   function updateEncoreHud() {
@@ -3095,7 +3146,7 @@
     state.encore.session = nextSession;
     const hit = nextSession.hits > prevHits;
     if (hit) {
-      state.encore.hitLines.add(activeBar.index);
+      state.encore.hitLines.add(activeBar.key || String(activeBar.index));
       const cents = Math.abs(1200 * Math.log2(actualHz / activeBar.targetHz));
       if (cents <= 22) {
         state.encore.feedbackText = activeBar.gold ? 'GOLD PERFECT!' : 'PERFECT';
@@ -3153,15 +3204,17 @@
     const isDuetSong = current.mode === 'duet' || bars.some((bar) => bar.part === 'A' || bar.part === 'B');
     const vibe = state.room?.vibe || 'gold';
     const playheadX = Math.round(width * 0.28);
-    const lookBehindSec = 1.8;
-    const lookAheadSec = 4.8;
+    const lookBehindSec = 1.4;
+    const lookAheadSec = 3.4;
     const pxPerSec = (width - playheadX) / lookAheadSec;
 
-    // 1. Subtle staff pitch rails
+    // 1. Subtle staff pitch rails across the pitch zone
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.065)';
     ctx.lineWidth = 1;
-    for (let rail = 1; rail <= 5; rail += 1) {
-      const y = Math.round((height / 6) * rail) + 0.5;
+    const laneTop = 20;
+    const laneBottom = height - 48;
+    for (let rail = 0; rail <= 4; rail += 1) {
+      const y = Math.round(laneTop + ((laneBottom - laneTop) / 4) * rail) + 0.5;
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(width, y);
@@ -3220,20 +3273,24 @@
       updateEncoreHud();
     }
 
-    // 3. Draw scrolling target pitch bars (color-coded by Duet Part A / Part B / ALL + 2× Gold Bonus)
-    const barHeight = 20;
+    // 3. Draw scrolling word-synced pitch bubbles + inline word labels directly beneath each bubble
+    const barHeight = 22;
+    let lastLabelRightX = -999;
+    let staggerRow = false;
     for (const bar of bars) {
       if (bar.end < lyricPosition - lookBehindSec || bar.start > lyricPosition + lookAheadSec) continue;
       const x1 = playheadX + (bar.start - lyricPosition) * pxPerSec;
       const x2 = playheadX + (bar.end - lyricPosition) * pxPerSec;
-      const bw = Math.max(28, x2 - x1);
+      const bw = Math.max(26, x2 - x1);
       const y = pitchToLaneY(bar.targetHz, height) - barHeight / 2;
-      const wasHit = state.encore.hitLines.has(bar.index);
+      const wasHit = state.encore.hitLines.has(bar.key || String(bar.index));
+      const isCurrentWord = lyricPosition >= bar.start && lyricPosition <= bar.end;
+      const isPastWord = lyricPosition > bar.end;
 
-      // Base upcoming bar
+      // Base upcoming note bubble
       ctx.save();
       ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(x1, y, bw, barHeight, 10);
+      if (ctx.roundRect) ctx.roundRect(x1, y, bw, barHeight, 11);
       else ctx.rect(x1, y, bw, barHeight);
       if (bar.gold) {
         const goldGrad = ctx.createLinearGradient(x1, y, x1 + bw, y);
@@ -3242,25 +3299,25 @@
         ctx.fillStyle = goldGrad;
         ctx.fill();
         ctx.strokeStyle = 'rgba(255, 224, 125, 0.88)';
-        ctx.lineWidth = 1.7;
+        ctx.lineWidth = isCurrentWord ? 2.2 : 1.6;
         ctx.stroke();
       } else if (isDuetSong && bar.part === 'A') {
         ctx.fillStyle = 'rgba(56, 189, 248, 0.24)';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(125, 211, 252, 0.8)';
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.85)';
+        ctx.lineWidth = isCurrentWord ? 2.2 : 1.5;
         ctx.stroke();
       } else if (isDuetSong && bar.part === 'B') {
         ctx.fillStyle = 'rgba(244, 114, 182, 0.24)';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(249, 168, 212, 0.82)';
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = 'rgba(249, 168, 212, 0.85)';
+        ctx.lineWidth = isCurrentWord ? 2.2 : 1.5;
         ctx.stroke();
       } else {
         ctx.fillStyle = vibe === 'colombia' ? 'rgba(37, 99, 235, 0.28)' : 'rgba(99, 126, 255, 0.25)';
         ctx.fill();
-        ctx.strokeStyle = vibe === 'colombia' ? 'rgba(96, 165, 250, 0.72)' : 'rgba(149, 124, 255, 0.72)';
-        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = vibe === 'colombia' ? 'rgba(96, 165, 250, 0.78)' : 'rgba(149, 124, 255, 0.78)';
+        ctx.lineWidth = isCurrentWord ? 2.2 : 1.4;
         ctx.stroke();
       }
 
@@ -3269,7 +3326,7 @@
       if (progressW > 2) {
         ctx.save();
         ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(x1, y, progressW, barHeight, 10);
+        if (ctx.roundRect) ctx.roundRect(x1, y, progressW, barHeight, 11);
         else ctx.rect(x1, y, progressW, barHeight);
         ctx.clip();
         const fillGrad = ctx.createLinearGradient(x1, y, x1 + bw, y);
@@ -3291,17 +3348,55 @@
         ctx.restore();
       }
 
-      if (isDuetSong && bw >= 42) {
+      if (isDuetSong && bar.wordIndex === 0 && bw >= 34) {
         ctx.fillStyle = bar.part === 'A' ? '#e0f2fe' : (bar.part === 'B' ? '#fce7f3' : '#fef3c7');
         ctx.font = '800 10px "JetBrains Mono", monospace';
         ctx.textAlign = 'left';
-        ctx.fillText(bar.part, x1 + 8, y + 13.5);
+        ctx.fillText(bar.part, x1 + 8, y + 14.5);
       }
-      if (bar.gold) {
+      if (bar.gold && bar.wordIndex === 0 && bw >= 44) {
         ctx.fillStyle = '#ffe699';
         ctx.font = '800 10px "JetBrains Mono", monospace';
         ctx.textAlign = 'right';
-        ctx.fillText('2×', x1 + bw - 7, y + 13.5);
+        ctx.fillText('2×', x1 + bw - 7, y + 14.5);
+      }
+
+      // Inline word label paired directly underneath the pitch bubble
+      if (bar.word) {
+        ctx.font = isCurrentWord
+          ? '800 17px Inter, system-ui, sans-serif'
+          : (isPastWord ? '700 14px Inter, system-ui, sans-serif' : '650 15px Inter, system-ui, sans-serif');
+        ctx.textAlign = 'left';
+        const textWidth = ctx.measureText(bar.word).width;
+        const labelX = x1 + 2;
+        if (labelX < lastLabelRightX + 8) {
+          staggerRow = !staggerRow;
+        } else {
+          staggerRow = false;
+        }
+        lastLabelRightX = labelX + textWidth;
+        const baseLabelY = Math.min(height - 26, y + barHeight + 20);
+        const labelY = staggerRow ? Math.min(height - 8, baseLabelY + 17) : baseLabelY;
+        if (isCurrentWord) {
+          ctx.fillStyle = isDuetSong && bar.part === 'A'
+            ? '#e0f2fe'
+            : (isDuetSong && bar.part === 'B' ? '#fce7f3' : '#fff7d6');
+          ctx.shadowColor = isDuetSong && bar.part === 'A'
+            ? 'rgba(56, 189, 248, 0.9)'
+            : (isDuetSong && bar.part === 'B' ? 'rgba(244, 114, 182, 0.9)' : 'rgba(245, 184, 65, 0.9)');
+          ctx.shadowBlur = 10;
+        } else if (isPastWord) {
+          ctx.fillStyle = bar.gold
+            ? 'rgba(255, 229, 153, 0.78)'
+            : (isDuetSong && bar.part === 'A'
+              ? 'rgba(125, 211, 252, 0.72)'
+              : (isDuetSong && bar.part === 'B' ? 'rgba(249, 168, 212, 0.72)' : 'rgba(245, 184, 65, 0.72)'));
+          ctx.shadowBlur = 0;
+        } else {
+          ctx.fillStyle = bar.gold ? 'rgba(255, 236, 179, 0.9)' : 'rgba(241, 238, 246, 0.86)';
+          ctx.shadowBlur = 0;
+        }
+        ctx.fillText(bar.word, labelX, labelY);
       }
       ctx.restore();
     }
