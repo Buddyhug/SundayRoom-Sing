@@ -109,7 +109,7 @@ const HOST_ONLY_COMMANDS = new Set([
   'TOGGLE_APPROVAL', 'APPROVE_SONG', 'REJECT_SONG', 'TOGGLE_MC_STYLE',
   'TOGGLE_BLIND_AUDITION', 'SPIN_HOT_POTATO', 'TOGGLE_HOT_POTATO',
   'TOGGLE_ACAPPELLA', 'TOGGLE_SIP', 'TOGGLE_BILINGUAL', 'CLEAR_MADLIBS',
-  'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'SET_ENCORE_SETTINGS', 'SET_GIFT_MODE', 'REVEAL_GIFT', 'ADD_GIFT_SONG', 'CLEAR_GIFT_QUEUE', 'REVEAL_GIFT_QUEUE', 'CALLOUT_PROMPT', 'PLAYBACK_UPDATE', 'MARK_FAVORITE', 'START_LYRIC_CHALLENGE', 'END_LYRIC_CHALLENGE', 'START_TRIVIA_ROUND', 'END_TRIVIA_ROUND'
+  'TOGGLE_CROWD_EVENTS', 'TOGGLE_COZY_MODE', 'SET_ENCORE_SETTINGS', 'SET_GIFT_MODE', 'REVEAL_GIFT', 'ADD_GIFT_SONG', 'CLEAR_GIFT_QUEUE', 'REVEAL_GIFT_QUEUE', 'CALLOUT_PROMPT', 'PLAYBACK_UPDATE', 'MARK_FAVORITE', 'START_LYRIC_CHALLENGE', 'END_LYRIC_CHALLENGE', 'START_TRIVIA_ROUND', 'END_TRIVIA_ROUND', 'MOVE_QUEUE_ITEM'
 ]);
 
 function normalizeGiftAvatar(value) {
@@ -405,6 +405,13 @@ function publicRoomState(room) {
       from: publicText(item?.from, 64),
       text: publicText(item?.text, 240),
       sentAt: publicText(item?.sentAt, 64)
+    })),
+    activityFeed: (Array.isArray(room?.activityFeed) ? room.activityFeed : []).slice(-8).map((item) => ({
+      id: publicText(item?.id, 40),
+      who: publicText(item?.who, 48),
+      avatar: publicText(item?.avatar, 16, '🎤'),
+      text: publicText(item?.text, 140),
+      at: publicNumber(item?.at, 0, Number.MAX_SAFE_INTEGER, Date.now())
     })),
     skipVotes: Array.isArray(room?.skipVotes) ? room.skipVotes.slice(0, 500).map((id) => publicText(id, 64)).filter(Boolean) : [],
     chairsTurned: Array.isArray(room?.chairsTurned) ? room.chairsTurned.slice(0, 500).map((name) => publicText(name, 64)).filter(Boolean) : [],
@@ -1842,6 +1849,15 @@ function createServerInstance(options = {}) {
           room.guests[guestId].badgeColor = profile.badgeColor;
           room.guests[guestId].online = true;
         }
+        room.activityFeed = Array.isArray(room.activityFeed) ? room.activityFeed : [];
+        room.activityFeed.push({
+          id: 'act_' + crypto.randomBytes(4).toString('hex'),
+          who: name,
+          avatar: profile.avatar || '🎤',
+          text: 'joined from their phone',
+          at: Date.now()
+        });
+        if (room.activityFeed.length > 8) room.activityFeed = room.activityFeed.slice(-8);
 
         persistProfiles();
         persistRooms();
@@ -2021,6 +2037,15 @@ function createServerInstance(options = {}) {
 
           enqueueSong(room, entry);
           awardPoints(room, guestId, HYPE_REWARDS.QUEUE_SONG);
+          room.activityFeed = Array.isArray(room.activityFeed) ? room.activityFeed : [];
+          room.activityFeed.push({
+            id: 'act_' + crypto.randomBytes(4).toString('hex'),
+            who: singerName,
+            avatar: entry.singerAvatar || '🎤',
+            text: `added ${entry.title}`,
+            at: Date.now()
+          });
+          if (room.activityFeed.length > 8) room.activityFeed = room.activityFeed.slice(-8);
           if (guestId && state.profiles.has(guestId)) {
             state.profiles.get(guestId).songsQueued = (state.profiles.get(guestId).songsQueued || 0) + 1;
             persistProfiles();
@@ -2123,6 +2148,72 @@ function createServerInstance(options = {}) {
           room.queue = room.queue.filter((s) => s.queueId !== qid);
           room.pendingQueue = room.pendingQueue.filter((s) => s.queueId !== qid);
           persistRooms();
+          broadcastRoomState(code);
+          break;
+        }
+
+        case 'MOVE_QUEUE_ITEM': {
+          const qid = sanitizeText(msg.queueId, 64);
+          const direction = msg.direction === 'down' ? 'down' : 'up';
+          const idx = room.queue.findIndex((s) => s.queueId === qid);
+          if (idx === -1) break;
+          const targetIdx = direction === 'up' ? Math.max(0, idx - 1) : Math.min(room.queue.length - 1, idx + 1);
+          if (targetIdx !== idx) {
+            const [item] = room.queue.splice(idx, 1);
+            room.queue.splice(targetIdx, 0, item);
+            room.activityFeed = Array.isArray(room.activityFeed) ? room.activityFeed : [];
+            room.activityFeed.push({
+              id: 'act_' + crypto.randomBytes(4).toString('hex'),
+              who: item.singerName || 'Singer',
+              avatar: item.singerAvatar || '🎤',
+              text: `moved ${direction} in the rotation`,
+              at: Date.now()
+            });
+            if (room.activityFeed.length > 8) room.activityFeed = room.activityFeed.slice(-8);
+            persistRooms();
+            broadcastRoomState(code);
+          }
+          break;
+        }
+
+        case 'PASS_TURN': {
+          const callerId = guestId || 'host';
+          const idx = room.queue.findIndex((s) => s.guestId === callerId);
+          if (idx === -1) {
+            return sendJson(ws, { type: 'ERROR', message: 'You have no queued song to pass right now.' });
+          }
+          if (idx < room.queue.length - 1) {
+            const [item] = room.queue.splice(idx, 1);
+            room.queue.push(item);
+            room.activityFeed = Array.isArray(room.activityFeed) ? room.activityFeed : [];
+            room.activityFeed.push({
+              id: 'act_' + crypto.randomBytes(4).toString('hex'),
+              who: item.singerName || (guest ? guest.name : 'Host'),
+              avatar: item.singerAvatar || (guest ? guest.avatar : '🎤'),
+              text: 'passed this round (kept their song)',
+              at: Date.now()
+            });
+            if (room.activityFeed.length > 8) room.activityFeed = room.activityFeed.slice(-8);
+            persistRooms();
+            broadcastRoomState(code);
+          }
+          break;
+        }
+
+        case 'HOLD_INTERMISSION': {
+          const seconds = Math.max(5, Math.min(60, Number(msg.seconds) || 30));
+          const who = guest ? guest.name : 'Host';
+          const avatar = guest ? (guest.avatar || '🎤') : '🎤';
+          room.activityFeed = Array.isArray(room.activityFeed) ? room.activityFeed : [];
+          room.activityFeed.push({
+            id: 'act_' + crypto.randomBytes(4).toString('hex'),
+            who,
+            avatar,
+            text: `asked for +${seconds}s before starting`,
+            at: Date.now()
+          });
+          if (room.activityFeed.length > 8) room.activityFeed = room.activityFeed.slice(-8);
+          broadcastRoom(code, { type: 'INTERMISSION_HOLD', seconds, from: who });
           broadcastRoomState(code);
           break;
         }

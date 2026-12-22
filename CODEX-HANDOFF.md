@@ -4,7 +4,7 @@
 
 - GitHub: https://github.com/Buddyhug/SundayRoom-Sing
 - Branch: `overhaul/ui-audio-architecture`
-- Latest overhaul: Unified Velvet Concert Hall UI overhaul, synced live Theme Switcher (Velvet Concert, Christmas Cozy, Noche Colombiana, Midnight Club, 80s Synthwave, Emerald VIP), 60fps SingStar-style Encore Pitch Highway with 2-player Duet Part A/B/ALL lanes & dual-mic orbs on `/sing.html`, themed printable Keepsake Recap poster (`public/recap.html`), zero-glitch persistent stage media, 60fps lyrics/visualizer, Guest Crowd tab, slim WS broadcasts, modularized server helpers, `AudioWorklet` pitch shifter, and MP3/FLAC/MP4 metadata + `/cover/:id` cover-art extraction.
+- Latest overhaul: Unified Velvet Concert Hall UI overhaul, synced live Theme Switcher (Velvet Concert, Christmas Cozy, Noche Colombiana, Midnight Club, 80s Synthwave, Emerald VIP), 60fps SingStar-style Encore Pitch Highway with 2-player Duet Part A/B/ALL lanes & dual-mic orbs on `/sing.html`, themed printable Keepsake Recap poster (`public/recap.html`), Couchside-inspired living-room UX (TV Lobby with live activity feed & big QR, 15-second SVG Intermission countdown ring with Hold +30s, final-20s "You're up next" whisper, `↓` 5-second Queue Peek, Guest "Your Turn" hero card with Hold 30s & Pass this round, search-by-lyric-line, Host queue `↑ Move Up`, and Host Music Volume / Guide Vocal / Emergency Mute `M`), zero-glitch persistent stage media, 60fps lyrics/visualizer, Guest Crowd tab, slim WS broadcasts, modularized server helpers, `AudioWorklet` pitch shifter, and MP3/FLAC/MP4 metadata + `/cover/:id` cover-art extraction.
 
 ## Current State
 
